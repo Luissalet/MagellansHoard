@@ -4,6 +4,8 @@ Local web research, source comparison and versioned reading lists. [Manual en es
 
 Search the web, news, scholarly works or code. Inspect the final address and readable body, follow matching links on the same host, save notes, monitor pages and export citations. Collections are grouped by the originating application. A collection is an organization aid within one local installation. Search responses share a ten-minute memory cache. Reading uses the family's public web and browser service. A successful read does not establish that a listing is available.
 
+Choose **Navegar** on a public HTTPS source to work with a live screenshot, controls, tab groups, text changes and structured page data. Install Node 22, Chrome and run `npm ci` beside the executable for interactive navigation. The Playwright worker uses temporary profiles, public IPv4 HTTPS and GET or HEAD requests. Each session expires after eight idle minutes. Set `MAGELLAN_LIVE_BROWSER=1` for the optional external browser smoke test.
+
 ## Running
 
 Build with the Go toolchain specified in go.mod using `go build -trimpath -o magellan.exe .`. Run `magellan.exe serve` and open http://127.0.0.1:5297. Rebuild the embedded frontend with `npm ci` and `npm run build` before compiling after changes in src. The browser UI is in Spanish.

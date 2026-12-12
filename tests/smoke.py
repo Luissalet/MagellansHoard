@@ -39,7 +39,19 @@ async def tools(binary,env):
     async with stdio_client(params) as (read,write):
         async with ClientSession(read,write) as session:
             await session.initialize()
-            assert len((await session.list_tools()).tools)>=5
+            assert "magellan_browser" in [t.name for t in (await session.list_tools()).tools]
+            if os.getenv("MAGELLAN_LIVE_BROWSER"):
+                result=await session.call_tool("magellan_browser",{"op":"open","url":"https://example.org","image":True})
+                assert not result.isError and result.content[1].type=="image",result.content[0].text[:200]
+                sid=result.structuredContent["session"]
+                try:
+                    ref=result.structuredContent["items"][0]["ref"]
+                    visit=await session.call_tool("magellan_browser",{"op":"click","session":sid,"ref":ref})
+                    assert not visit.isError and visit.structuredContent["url"]!=result.structuredContent["url"]
+                    stale=await session.call_tool("magellan_browser",{"op":"click","session":sid,"ref":ref})
+                    assert stale.isError
+                finally:
+                    await session.call_tool("magellan_browser",{"op":"close","session":sid})
             for name,args in [("search",{"query":"maps"}),("research",{"queries":["maps","atlas"]}),
                               ("read",{"url":"https://example.org/map"}),("library",{"action":"list","scope":"demo"}),
                               ("status",{})]:
@@ -92,6 +104,11 @@ def check():
                     p.get_by_role("button",name="Buscar",exact=True).click()
                     p.get_by_text("Cartografía de los océanos",exact=True).first.click()
                     expect(p.get_by_text("Página leída",exact=True).first).to_be_visible()
+                    if os.getenv("MAGELLAN_LIVE_BROWSER"):
+                        p.get_by_role("button",name="Navegar",exact=True).click()
+                        expect(p.locator("dialog img")).to_be_visible(timeout=30000)
+                        shot("live")
+                        p.get_by_role("button",name="Cerrar navegación").click()
                     if width==1440:
                         p.get_by_role("button",name="Guardar",exact=True).click()
                         p.get_by_label("Frecuencia").select_option("60")

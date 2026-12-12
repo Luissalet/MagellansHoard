@@ -10,6 +10,12 @@ Buscador local y biblioteca de fuentes. La mesa de investigación permite consul
 - **Guardar** conserva una página y admite notas locales. Selecciona una frecuencia para vigilarla mientras el servicio está activo. El primer registro es silencioso. **Biblioteca** conserva hasta ocho versiones por página, con fragmentos añadidos y retirados. Una retirada, un cambio de destino y un bloqueo de acceso tienen estados distintos. Los errores y las copias obsoletas no sustituyen una versión válida.
 - Usa **Citar** para copiar un título y su dirección. Exporta la selección visible como Markdown desde el listado.
 
+## Navegación en vivo
+
+Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lista contigua permite buscar controles, seguir enlaces, escribir en campos de búsqueda y pulsar Intro. El botón + abre otra pestaña. **Extraer datos** reúne encabezados, tablas y ofertas declaradas en JSON-LD. El texto y los datos estructurados proceden del sitio. Contrasta el precio, la disponibilidad y la fecha con la ficha. **Leer fuente** devuelve la dirección elegida al lector y su biblioteca.
+
+Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. Opera sobre HTTPS público con IPv4 y solicitudes GET o HEAD. Quedan fuera las descargas, el envío por POST, los perfiles personales y las páginas que requieran esos mecanismos. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.
+
 ## Instalación y configuración
 
 Con Go de la versión indicada en `go.mod`, ejecuta `go build -trimpath -o magellan.exe .` y `magellan.exe serve`. Abre http://127.0.0.1:5297. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio.

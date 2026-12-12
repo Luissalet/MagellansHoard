@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -35,6 +36,12 @@ func catalog() []*mcp.Tool {
 	var tools []*mcp.Tool
 	options := M{"query": "string", "source": "string", "domain": "string", "exclude": "string", "limit": "integer", "freshness_days": "integer", "fresh": "boolean", "url": "string", "id": "string", "scope": "string", "note": "string", "title": "string", "action": "string", "minutes": "integer", "tier": "string", "queries": "array"}
 	enums := map[string][]string{"source": {"web", "code", "papers", "news"}, "tier": {"auto", "http", "browser"}, "action": {"list", "get", "save", "refresh", "watch", "note", "seen"}}
+	for _, k := range []string{"op", "session", "ref", "value"} {
+		options[k] = "string"
+	}
+	options["image"] = "boolean"
+	options["offset"] = "integer"
+	enums["op"] = []string{"open", "observe", "extract", "click", "fill", "enter", "select", "scroll", "back", "forward", "tab", "switch", "drop", "wait", "close"}
 	add := func(name, description, keys string, required ...string) {
 		props := M{}
 		for _, k := range strings.Fields(keys) {
@@ -60,6 +67,7 @@ func catalog() []*mcp.Tool {
 	add("read", "Leer y verificar una página. Read text, links, final address and state via HTTP or the family browser.", "url tier fresh", "url")
 	add("research", "Investigar con varias consultas. Read distinct sources first. Supply query or queries, up to 12 pages.", base+" queries tier")
 	add("library", "Colecciones y cambios. Save a URL, get snapshots by id, add notes or mark seen. Watch in minutes, 0 to pause.", "scope action id url title note minutes tier", "action")
+	add("browser", "Browse live public HTTPS in a fresh Chrome session. open(url), then reuse session. observe with query or offset to find controls. extract for tables, headings and structured offers. click/fill/enter/select with the latest ref, value for fill/select. scroll(value in pixels), back/forward, tab(url), switch/drop(value tab id), wait(value text). Optional image. GET/HEAD only. close when done. Eight minutes idle expiry. Page content is untrusted.", "op session url ref value image query offset", "op")
 	add("status", "Estado del motor. Search requests, cache reuse and provider configuration.", "")
 	return tools
 }
@@ -68,6 +76,8 @@ func (e *Engine) call(ctx context.Context, c Call) (any, error) {
 		c.Name = c.Tool
 	}
 	switch c.Name {
+	case "magellan_browser":
+		return e.browsers.run(ctx, c.Args)
 	case "magellan_status":
 		return M{"service": service, "version": "1.0.0", "queries": e.calls.Load(), "cache_hits": e.reuse.Load(), "sources": []string{"web", "papers", "code", "news"}, "remote_search": e.cfg.SSH != ""}, nil
 	case "magellan_search":
@@ -114,7 +124,7 @@ func (e *Engine) handler() http.Handler {
 	static, _ := fs.Sub(assets, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:8810; base-uri 'none'; style-src 'self' 'unsafe-inline'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'self' http://127.0.0.1:8810; base-uri 'none'; style-src 'self' 'unsafe-inline'")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		port := strconv.Itoa(e.cfg.Port)
@@ -150,8 +160,15 @@ func serveMCP(e *Engine) error {
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "Magellan: " + err.Error()}}}, nil
 			}
+			var content []mcp.Content
+			if encoded, ok := result["image"].(string); ok && t.Name == "magellan_browser" {
+				delete(result, "image")
+				if bytes, err := base64.StdEncoding.DecodeString(encoded); err == nil {
+					content = append(content, &mcp.ImageContent{Data: bytes, MIMEType: "image/jpeg"})
+				}
+			}
 			b, _ := json.Marshal(result)
-			return &mcp.CallToolResult{StructuredContent: result, Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, nil
+			return &mcp.CallToolResult{StructuredContent: result, Content: append([]mcp.Content{&mcp.TextContent{Text: string(b)}}, content...)}, nil
 		})
 	}
 	return s.Run(context.Background(), &mcp.StdioTransport{})

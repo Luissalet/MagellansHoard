@@ -1,0 +1,190 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Each live page belongs to a private, expiring browser process. The proxy
+// resolves once per connection and dials the checked address, including redirects.
+func publicIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsUnspecified() {
+		return false
+	}
+	for _, prefix := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001::/23", "2001:db8::/32", "2002::/16", "64:ff9b::/96", "64:ff9b:1::/48"} {
+		if netip.MustParsePrefix(prefix).Contains(ip) {
+			return false
+		}
+	}
+	return ip.Is4() || netip.MustParsePrefix("2000::/3").Contains(ip)
+}
+func tunnel(key string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Proxy-Authorization") != key {
+			w.Header().Set("Proxy-Authenticate", "Basic realm=\"Magellan\"")
+			w.WriteHeader(407)
+			return
+		}
+		host, port, err := net.SplitHostPort(r.Host)
+		if r.Method != "CONNECT" || err != nil || port != "443" || !strings.Contains(host, ".") {
+			w.WriteHeader(403)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
+		defer cancel()
+		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
+		if err != nil || len(ips) == 0 {
+			w.WriteHeader(502)
+			return
+		}
+		for _, ip := range ips {
+			if !publicIP(ip) {
+				w.WriteHeader(403)
+				return
+			}
+		}
+		upstream, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(ips[0].String(), port))
+		if err != nil {
+			w.WriteHeader(502)
+			return
+		}
+		defer upstream.Close()
+		downstream, buf, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			return
+		}
+		defer downstream.Close()
+		downstream.SetDeadline(time.Now().Add(2 * time.Minute))
+		upstream.SetDeadline(time.Now().Add(2 * time.Minute))
+		io.WriteString(downstream, "HTTP/1.1 200 Connection Established\r\n\r\n")
+		go func() { io.Copy(upstream, buf); upstream.Close() }()
+		io.Copy(downstream, upstream)
+	}
+}
+
+type voyage struct {
+	lock   sync.Mutex
+	in     io.WriteCloser
+	out    *bufio.Scanner
+	timer  *time.Timer
+	cancel context.CancelFunc
+}
+type fleet struct {
+	sync.Mutex
+	sessions map[string]*voyage
+}
+
+func (f *fleet) launch() (string, *voyage, error) {
+	f.Lock()
+	defer f.Unlock()
+	if len(f.sessions) >= 4 {
+		return "", nil, fmt.Errorf("four active sessions, close a tab group first")
+	}
+	if f.sessions == nil {
+		f.sessions = map[string]*voyage{}
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return "", nil, err
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return "", nil, err
+	}
+	token := randomID()
+	auth := http.Request{Header: make(http.Header)}
+	auth.SetBasicAuth("magellan", token)
+	proxy := http.Server{Handler: tunnel(auth.Header.Get("Authorization")), ReadHeaderTimeout: 8 * time.Second}
+	go proxy.Serve(listener)
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, "node", "browser.cjs")
+	cmd.Dir = filepath.Dir(exe)
+	hideWindow(cmd)
+	stdin, err := cmd.StdinPipe()
+	stdout, err2 := cmd.StdoutPipe()
+	if err != nil || err2 != nil || cmd.Start() != nil {
+		cancel()
+		proxy.Close()
+		return "", nil, fmt.Errorf("browser unavailable, check Node and npm ci")
+	}
+	id := randomID()
+	v := &voyage{in: stdin, out: bufio.NewScanner(stdout), cancel: cancel}
+	v.out.Buffer(make([]byte, 8192), 3000000)
+	f.sessions[id] = v
+	v.timer = time.AfterFunc(8*time.Minute, func() { f.close(id, v) })
+	go func() { cmd.Wait(); proxy.Close(); f.close(id, v) }()
+	json.NewEncoder(stdin).Encode(M{"proxy": "http://" + listener.Addr().String(), "key": token})
+	return id, v, nil
+}
+func (f *fleet) close(id string, v *voyage) {
+	f.Lock()
+	defer f.Unlock()
+	if f.sessions[id] == v {
+		delete(f.sessions, id)
+		v.timer.Stop()
+		v.in.Close()
+		v.cancel()
+	}
+}
+func (f *fleet) run(ctx context.Context, r Request) (M, error) {
+	id := r.Session
+	f.Lock()
+	v := f.sessions[id]
+	f.Unlock()
+	if r.Op == "open" || r.Op == "tab" {
+		u, ok := valid(r.URL)
+		if !ok || u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") {
+			return nil, fmt.Errorf("interactive navigation requires a public HTTPS address")
+		}
+	}
+	initial := r.Op == "open"
+	if initial {
+		var err error
+		id, v, err = f.launch()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if v == nil {
+		return nil, fmt.Errorf("unknown or expired browser session")
+	}
+	if r.Op == "close" {
+		f.close(id, v)
+		return M{"closed": true}, nil
+	}
+	if !v.lock.TryLock() {
+		return nil, fmt.Errorf("session busy")
+	}
+	defer v.lock.Unlock()
+	v.timer.Reset(8 * time.Minute)
+	timeout, stop := context.WithTimeout(ctx, 42*time.Second)
+	defer stop()
+	interrupted := context.AfterFunc(timeout, func() { f.close(id, v) })
+	defer interrupted()
+	var result M
+	if json.NewEncoder(v.in).Encode(r) != nil || !v.out.Scan() || json.Unmarshal(v.out.Bytes(), &result) != nil || result == nil {
+		f.close(id, v)
+		return nil, fmt.Errorf("browser worker stopped, check Node, Chrome and playwright-core")
+	}
+	if msg, ok := result["error"].(string); ok {
+		if initial {
+			f.close(id, v)
+		}
+		return nil, fmt.Errorf("%s", clip(msg, 380))
+	}
+	result["session"] = id
+	return result, nil
+}

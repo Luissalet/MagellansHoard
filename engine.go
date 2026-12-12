@@ -28,6 +28,12 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Op      string   `json:"op"`
+	Session string   `json:"session"`
+	Ref     string   `json:"ref"`
+	Value   string   `json:"value"`
+	Image   bool     `json:"image"`
+	Offset  int      `json:"offset"`
 	Query   string   `json:"query"`
 	Queries []string `json:"queries"`
 	URL     string   `json:"url"`
@@ -62,6 +68,7 @@ type Results struct {
 	Cached  bool              `json:"cached"`
 }
 type Engine struct {
+	browsers     fleet
 	cfg          Config
 	client       *http.Client
 	token, dir   string

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,26 @@ import (
 	"testing"
 	"time"
 )
+
+func TestBrowserDestinations(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "169.254.169.254", "100.64.10.20", "10.0.0.1", "192.168.10.2", "::1", "fc00::1", "::ffff:127.0.0.1", "0.1.2.3", "192.0.2.3"} {
+		if publicIP(netip.MustParseAddr(host)) {
+			t.Fatal(host)
+		}
+	}
+	if !publicIP(netip.MustParseAddr("1.1.1.1")) {
+		t.Fatal("public")
+	}
+	var f fleet
+	for _, u := range []string{"http://example.org", "https://example.org:8080", "https://localhost", "file:///local", "https://user@example.org"} {
+		if _, err := f.run(t.Context(), Request{Op: "open", URL: u}); err == nil {
+			t.Fatal(u)
+		}
+	}
+	if _, err := f.run(t.Context(), Request{Session: "missing", Op: "click"}); err == nil {
+		t.Fatal("expired session")
+	}
+}
 
 func TestSearchSingleFlight(t *testing.T) {
 	var n atomic.Int32

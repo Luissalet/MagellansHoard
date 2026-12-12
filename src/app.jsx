@@ -114,7 +114,9 @@ function Source({ h, active, onPick, children }) {
     </button>
   );
 }
+import {Voyage} from "./voyage.jsx";
 function App() {
+  const [live, setLive] = useState("");
   const [tab, setTab] = useState("search"),
     [text, input] = useState(""),
     [data, set] = useState(null),
@@ -309,6 +311,10 @@ function App() {
   const home = tab === "search" && !data;
   return (
     <>
+      {live && <Voyage url={live} api={api} done={()=>setLive("")} keep={h=>{
+        setLive(""); clear(); find(""); input(h.url); setTab("search"); set({hits:[h]}); pick(h);
+        run("Leyendo página", () => api("read", {url:h.url}),read);
+      }}/>}
       <header>
         <div className="bar">
           <button
@@ -648,6 +654,7 @@ function App() {
                       <Browser />
                       Renderizar
                     </button>
+                    {item.url.startsWith("https://") && <button onClick={()=>setLive(item.url)} disabled={!!busy}><CompassRose/> Navegar</button>}
                     <button
                       onClick={async () => {
                         try {

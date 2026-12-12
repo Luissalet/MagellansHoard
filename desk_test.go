@@ -158,3 +158,23 @@ func TestSnapshotWindows(t *testing.T) {
 		t.Fatal("mismatched source")
 	}
 }
+func TestDocumentQuoteStaysInUnit(t *testing.T) {
+	first := "mapping " + strings.Repeat("abc ", 200)
+	second := "New map of continents. " + strings.Repeat("def ", 200)
+	body := first + "\n\n" + second
+	p := Page{Text: body, State: "readable", Units: []Unit{{1, 0, len(first)}, {2, len(first) + 2, len(body)}}}
+	p.find([]string{"map", "abc continents", "new map"}, false)
+	if len(p.Passages) != 3 || p.Passages[0].Page != 2 || !strings.Contains(p.Passages[0].Text, "New map") || p.Coverage[1].Match != "partial" || p.Passages[2].Page != 2 {
+		t.Fatalf("wrong page or cross-page match: %+v", p.Coverage)
+	}
+	for _, s := range p.Passages {
+		u := p.Units[s.Page-1]
+		if s.Start < u.Start || s.End > u.End || body[s.Start:s.End] != s.Text {
+			t.Fatal("incorrect quote bounds")
+		}
+	}
+	p.find([]string{"abc \n\nNew"}, true)
+	if len(p.Passages) > 0 {
+		t.Fatal("literal crosses the page boundary")
+	}
+}

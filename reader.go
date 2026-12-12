@@ -78,6 +78,10 @@ func (p *Page) find(qs []string, exact bool) {
 		return
 	}
 	text := []rune(p.Text)
+	if len(p.Units) > 0 {
+		p.findInUnits(text, qs, exact)
+		return
+	}
 	words := tokenize(text)
 	lower := strings.ToLower(p.Text)
 	for i, q := range qs {
@@ -113,24 +117,46 @@ func (p *Page) find(qs []string, exact bool) {
 				}
 			}
 			c.Match = span.Kind
-			for _, u := range p.Units {
-				if u.Start <= span.Start && span.End <= u.End {
-					span.Page = u.Number
-					break
-				}
-				if u.Start < span.End && u.End > span.Start && strings.Contains(strings.ToLower(string(text[u.Start:u.End])), term) {
-					span.Start = max(u.Start, span.Start)
-					span.End = min(u.End, span.End)
-					span.Text = string(text[span.Start:span.End])
-					span.Page = u.Number
-					break
-				}
-			}
 			p.Passages = append(p.Passages, span)
 		}
 		p.Coverage = append(p.Coverage, c)
 	}
 }
+
+// Rank within each extracted unit so that a quote cannot borrow terms
+// from an adjacent page. Restore offsets in the complete reader text.
+func (p *Page) findInUnits(text []rune, qs []string, exact bool) {
+	best := make([]Passage, len(qs))
+	for i := range qs {
+		p.Coverage = append(p.Coverage, Coverage{Index: i + 1, Match: "none"})
+	}
+	rank := map[string]int{"phrase": 3, "terms": 2, "partial": 1}
+	for _, u := range p.Units {
+		if u.Start < 0 || u.End > len(text) || u.End <= u.Start {
+			continue
+		}
+		section := Page{State: "readable", Text: string(text[u.Start:u.End])}
+		section.find(qs, exact)
+		for _, span := range section.Passages {
+			i := span.Query - 1
+			old := best[i]
+			if rank[span.Kind] < rank[old.Kind] || (span.Kind == old.Kind && len(span.Matched) <= len(old.Matched)) {
+				continue
+			}
+			span.Start += u.Start
+			span.End += u.Start
+			span.Page = u.Number
+			best[i] = span
+			p.Coverage[i] = section.Coverage[i]
+		}
+	}
+	for _, span := range best {
+		if span.Query > 0 {
+			p.Passages = append(p.Passages, span)
+		}
+	}
+}
+
 func (p *Page) window(start, size int) {
 	t := []rune(p.Text)
 	start = max(0, min(start, len(t)))

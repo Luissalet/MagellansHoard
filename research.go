@@ -25,6 +25,10 @@ type Page struct {
 }
 
 func links(src, base string) []Hit {
+	return pageLinks(src, base, 60)
+}
+
+func pageLinks(src, base string, limit int) []Hit {
 	root, err := html.Parse(strings.NewReader(src))
 	if err != nil {
 		return nil
@@ -68,7 +72,7 @@ func links(src, base string) []Hit {
 		}
 		seen[key] = true
 		result = append(result, Hit{URL: v.String(), Title: clip(label, 130), Host: v.Hostname(), Rank: len(result) + 1})
-		if len(result) == 60 {
+		if len(result) == limit {
 			break
 		}
 	}
@@ -141,7 +145,12 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	if raw.OK {
 		p.Title = clip(clean(raw.Extract.Title), 300)
 		p.Text = clip(strings.TrimSpace(raw.Extract.Text), 48000)
-		p.Links = links(raw.Text, p.Final)
+		if r.exploring {
+			// Search the whole bounded HTML response before selecting the top results.
+			p.Links = pageLinks(raw.Text, p.Final, 0)
+		} else {
+			p.Links = links(raw.Text, p.Final)
+		}
 	}
 	p.State = pageState(p, raw.Blocked, raw.OK)
 	if raw.Stale {
@@ -149,11 +158,37 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	}
 	return p, nil
 }
+
+var fold = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u")
+
+func searchText(s string) string { return fold.Replace(strings.ToLower(s)) }
+
+func scoreLink(h Hit, words []string) int {
+	title, address := searchText(h.Title), searchText(h.URL)
+	score := 0
+	for _, w := range words {
+		switch {
+		case title == w:
+			score += 5
+		case strings.Contains(title, w):
+			score += 3
+		case strings.Contains(address, w):
+			score += 2
+		case len(w) >= 5 && strings.HasSuffix(w, "s") && strings.Contains(title, strings.TrimSuffix(w, "s")):
+			score++
+		}
+	}
+	return score
+}
 func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
-	words := strings.Fields(strings.ToLower(r.Query))
+	words := strings.Fields(searchText(r.Query))
+	if len(words) > 50 || len(r.Query) > 3000 {
+		return nil, fmt.Errorf("query too long")
+	}
 	if len(words) == 0 {
 		return nil, fmt.Errorf("query is required")
 	}
+	r.exploring = true
 	p, err := e.read(ctx, r)
 	if err != nil {
 		return nil, err
@@ -167,14 +202,7 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 		if !strings.EqualFold(h.Host, base.Hostname()) || identity(h.URL) == identity(p.Final) {
 			continue
 		}
-		score := 0
-		for _, w := range words {
-			if strings.Contains(strings.ToLower(h.Title), w) {
-				score += 2
-			} else if strings.Contains(strings.ToLower(h.URL), w) {
-				score++
-			}
-		}
+		score := scoreLink(h, words)
 		if score > 0 {
 			h.Rank = score
 			h.Engine = "links"

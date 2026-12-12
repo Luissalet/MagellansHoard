@@ -33,6 +33,21 @@ func TestBrowserDestinations(t *testing.T) {
 	}
 }
 
+func TestExplorePastNavigation(t *testing.T) {
+	var doc strings.Builder
+	for i := 0; i < 80; i++ {
+		doc.WriteString(`<a href="/` + strings.Repeat("x", i+1) + `">Menu</a>`)
+	}
+	doc.WriteString(`<a href="/map">Mapa</a>`)
+	if len(links(doc.String(), "https://example.org")) != 60 {
+		t.Fatal("reader budget")
+	}
+	all := pageLinks(doc.String(), "https://example.org", 0)
+	if len(all) != 81 || scoreLink(all[80], []string{"mapas"}) == 0 || scoreLink(Hit{Title: "Cartografía"}, []string{"cartografia"}) == 0 {
+		t.Fatal("missed body link")
+	}
+}
+
 func TestSearchSingleFlight(t *testing.T) {
 	var n atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

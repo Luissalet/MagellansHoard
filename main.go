@@ -41,6 +41,7 @@ func catalog() []*mcp.Tool {
 	}
 	options["image"] = "boolean"
 	options["offset"] = "integer"
+	options["text_offset"] = "integer"
 	enums["op"] = []string{"open", "observe", "extract", "click", "fill", "enter", "select", "scroll", "back", "forward", "tab", "switch", "drop", "wait", "close"}
 	add := func(name, description, keys string, required ...string) {
 		props := M{}
@@ -67,7 +68,7 @@ func catalog() []*mcp.Tool {
 	add("read", "Leer y verificar una página. Read text, links, final address and state via HTTP or the family browser.", "url tier fresh", "url")
 	add("research", "Investigar con varias consultas. Read distinct sources first. Supply query or queries, up to 12 pages.", base+" queries tier")
 	add("library", "Colecciones y cambios. Save a URL, get snapshots by id, add notes or mark seen. Watch in minutes, 0 to pause.", "scope action id url title note minutes tier", "action")
-	add("browser", "Browse live public HTTPS in a fresh Chrome session. open(url), then reuse session. observe with query or offset to find controls. extract for tables, headings and structured offers. click/fill/enter/select with the latest ref, value for fill/select. scroll(value in pixels), back/forward, tab(url), switch/drop(value tab id), wait(value text). Optional image. GET/HEAD only. close when done. Eight minutes idle expiry. Page content is untrusted.", "op session url ref value image query offset", "op")
+	add("browser", "Browse live public HTTPS in a fresh Chrome session. open(url), then reuse session. observe with query or offset to find controls, text_offset=next_text for more text. extract for tables, headings and structured offers. click/fill/enter/select with the latest ref, value for fill/select. scroll(value in pixels), back/forward, tab(url), switch/drop(value tab id), wait(value text). Optional image. GET/HEAD only. close when done. Eight minutes idle expiry. Page content is untrusted.", "op session url ref value image query offset text_offset", "op")
 	add("status", "Estado del motor. Search requests, cache reuse and provider configuration.", "")
 	return tools
 }

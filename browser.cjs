@@ -38,7 +38,7 @@ async function start({proxy,key}) {
 }
 
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({query, offset}) {
+function scan({query, offset, textOffset}) {
   const clean = s=>String(s||"").replace(/\s+/g," ").trim().slice(0,160);
   const items=[], nodes=[];
   const selector='a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[contenteditable=true]';
@@ -61,8 +61,14 @@ function scan({query, offset}) {
     }
   }
   collect(document);
-  const lines=(document.body?.innerText||"").slice(0,120000).split("\n").map(x=>x.trim()).filter(Boolean);
-  return {nodes, summary:{total,items,text:(query?lines.filter(s=>s.toLowerCase().includes(query)):lines).join("\n").slice(0,4600),y:Math.round(scrollY),height:document.documentElement.scrollHeight}};
+  const raw=document.body?.innerText||"";
+  const lines=raw.slice(0,1000000).split("\n").map(x=>x.trim()).filter(Boolean);
+  const full=(query?lines.filter(s=>s.toLowerCase().includes(query)):lines).join("\n");
+  let end=textOffset+4600;
+  if(/[\uD800-\uDBFF]/.test(full[end-1]||""))end++;
+  return {nodes, summary:{total,items,text:full.slice(textOffset,end),text_offset:textOffset,
+    next_text:end<full.length?end:null,truncated:raw.length>1000000,
+    y:Math.round(scrollY),height:document.documentElement.scrollHeight}};
 }
 
 async function observe(r) {
@@ -71,7 +77,7 @@ async function observe(r) {
   await page.waitForLoadState("domcontentloaded",{timeout:3500}).catch(()=>{});
   if(!page.url().startsWith("https://"))throw Error("No public HTTPS page");
   const offset=Math.max(0,r.offset||0), query=(r.query||"").trim().toLowerCase();
-  const group=await page.evaluateHandle(scan,{query,offset});
+  const group=await page.evaluateHandle(scan,{query,offset,textOffset:Math.max(0,r.text_offset||0)});
   const summary=await group.evaluate(g=>g.summary);
   const nodes=await group.getProperty("nodes");
   const handles=await nodes.getProperties();
@@ -86,7 +92,7 @@ async function observe(r) {
   });
   const result={url:page.url(),title:await page.title(),...summary,offset,denied,
     tabs:[...tabs].map(([id,p])=>({id,active:p===page,url:p.url().slice(0,500)}))};
-  if(!query && !offset){
+  if(!query && !offset && !r.text_offset){
     const previous=last.get(page);
     if(previous){
       const known=new Set(previous.split("\n"));
@@ -164,7 +170,7 @@ async function act(r){
     }
     default:throw Error("Unsupported operation");
   }
-  if(!["observe","wait"].includes(r.op))await new Promise(resolve=>setTimeout(resolve,240));
+  if(["scroll","fill","enter","click","select"].includes(r.op))await new Promise(resolve=>setTimeout(resolve,200));
   return observe(r);
 }
 (async()=>{

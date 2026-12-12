@@ -1,0 +1,806 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Plus,
+  ClockCounterClockwise,
+  ArrowSquareOut,
+  Pause,
+  Play,
+  ArrowsClockwise,
+  FileText,
+  FolderOpen,
+} from "@phosphor-icons/react";
+import "./cases.css";
+
+const names = {
+  running: "Investigando",
+  paused: "En pausa",
+  complete: "Recorrido completo",
+  partial: "Resultado parcial",
+};
+const statuses = {
+  matched: "Coincidencia",
+  partial: "Solo indicios",
+  missing: "Pendiente",
+  review: "Textos distintos · revisar",
+};
+const targets = {
+  pack: "Descargar citas",
+  writer: "Writers · importar cita",
+  hermes: "Hermes · crear vigilancia",
+  coase: "Coase · añadir fuente",
+  mopple: "Mopple · indexar",
+  darwin: "Darwin · crear idea",
+  nightingale: "Nightingale · crear conjunto",
+  hypatia: "Hypatia · importar pasaje",
+  jobhunter: "JobHunter · registrar oferta",
+  atlas: "Atlas · archivar citas",
+};
+const split = (s, separator = "\n") =>
+  String(s || "")
+    .split(separator)
+    .map((x) => x.trim())
+    .filter(Boolean);
+const saveJSON = (name, data) => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+  );
+  link.download = name + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+export function Cases({ api, scope, openLive, initial, clearInitial }) {
+  const [rows, list] = useState([]),
+    [current, set] = useState(null),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false);
+  const [selected, select] = useState(null),
+    [preview, show] = useState(null),
+    [target, destination] = useState("pack");
+  const [archive, view] = useState(null),
+    [historic, edition] = useState(null),
+    [recipes, procedures] = useState([]);
+  const seq = useRef(0);
+  const call = (op, args = {}) => api("case", { op, scope, ...args });
+  function clear() {
+    select(null);
+    show(null);
+    view(null);
+    edition(null);
+    warn("");
+  }
+  async function refresh(id) {
+    const n = ++seq.current;
+    const [all, c, rec] = await Promise.all([
+      call("list"),
+      id ? call("get", { id }) : null,
+      api("recipe", { op: "list", scope }),
+    ]);
+    if (n !== seq.current) return;
+    list(all.items);
+    set(c);
+    procedures(rec.items);
+  }
+  async function run(task) {
+    if (busy) return;
+    wait(true);
+    warn("");
+    try {
+      await task();
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    refresh().catch((e) => warn(e.message));
+    return () => {
+      seq.current++;
+    };
+  }, []);
+  useEffect(() => {
+    if (!current || current.status !== "running") return;
+    const h = setTimeout(
+      () => refresh(current.id).catch((e) => warn(e.message)),
+      1250,
+    );
+    return () => clearTimeout(h);
+  }, [current]);
+  const c = historic || current;
+  const change = (id) =>
+    run(async () => {
+      clear();
+      clearInitial();
+      await refresh(id);
+      window.scrollTo(0, 0);
+    });
+  const update = (op, extra = {}) =>
+    run(async () => {
+      clear();
+      await call(op, { id: c.id, ...extra });
+      await refresh(c.id);
+    });
+  function start(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const urls = split(f.get("urls"));
+    run(async () => {
+      const job = await call("start", {
+        title: f.get("title"),
+        queries: split(f.get("queries")),
+        urls,
+        revision:
+          initial && urls.length === 1 && urls[0] === initial.url
+            ? initial.snapshot
+            : "",
+        revisions: initial?.captures?.map((p) => p.snapshot),
+        fields: split(f.get("fields"), ","),
+        budget: Number(f.get("budget")),
+        depth: Number(f.get("depth")),
+        source: f.get("source"),
+        ocr: f.has("ocr"),
+        exact: f.has("exact"),
+      });
+      clear();
+      clearInitial();
+      await refresh(job.id);
+      window.scrollTo(0, 0);
+    });
+  }
+  function showSource(s, start = 0, index = c.version) {
+    run(async () => {
+      view({
+        ...(await call("source", {
+          id: c.id,
+          revision: s.snapshot,
+          index,
+          text_offset: start,
+        })),
+        edition: index,
+      });
+    });
+  }
+  function prepare(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const args = {
+      id: c.id,
+      ...selected,
+      target,
+      project: f.get("project") || "",
+      value: f.get("value") || "",
+      note: f.get("note"),
+    };
+    run(async () => {
+      const v = await call("preview", args);
+      show({ ...v, args });
+    });
+  }
+  return (
+    <div className="invest">
+      <aside>
+        <button className="primary" onClick={() => change()}>
+          <Plus />
+          Nuevo expediente
+        </button>
+        <h2>Expedientes</h2>
+        {!rows.length && (
+          <p>
+            Al iniciar una investigación, podrás volver aquí para revisar sus
+            fuentes y ediciones.
+          </p>
+        )}
+        {rows.map((x) => (
+          <button
+            key={x.id}
+            aria-pressed={x.id === current?.id}
+            onClick={() => change(x.id)}
+          >
+            <strong>{x.title}</strong>
+            <small>
+              {names[x.status]} · {x.count}{" "}
+              {x.count === 1 ? "fuente" : "fuentes"}{" "}
+              {x.changes > 0 ? " · " + x.changes + " cambios" : ""}
+            </small>
+          </button>
+        ))}
+        <details>
+          <summary>Recorridos guardados ({recipes.length})</summary>
+          {!recipes.length && (
+            <p>Abre una fuente y usa Navegar para grabar una secuencia.</p>
+          )}
+          {recipes.map((rec) => (
+            <details key={rec.id}>
+              <summary>{rec.title}</summary>
+              <p>{rec.url}</p>
+              <ol>
+                {rec.steps.map((s, i) => (
+                  <li key={i}>
+                    {[s.op, s.name, s.value, s.expect]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </li>
+                ))}
+              </ol>
+              <button
+                disabled={busy}
+                onClick={() => openLive({ recipe: rec.id })}
+              >
+                <Play />
+                Reproducir
+              </button>
+              <button
+                onClick={() =>
+                  run(async () => {
+                    await api("recipe", { scope, op: "delete", id: rec.id });
+                    await refresh(current?.id);
+                  })
+                }
+              >
+                Eliminar recorrido
+              </button>
+            </details>
+          ))}
+        </details>
+        <details>
+          <summary>Tomar el control</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              openLive({
+                session: new FormData(e.target).get("session").trim(),
+              });
+            }}
+          >
+            <label>
+              Sesión cedida por el agente
+              <input
+                name="session"
+                type="password"
+                autoComplete="off"
+                required
+              />
+            </label>
+            <button className="primary">Abrir sesión</button>
+          </form>
+        </details>
+      </aside>
+      <section>
+        {error && <div role="alert">{error}</div>}
+        {!c ? (
+          <form onSubmit={start} key={initial?.snapshot || "new"}>
+            <small>INVESTIGACIÓN · {scope}</small>
+            <h1>{initial ? "Conservar esta lectura" : "Nuevo expediente"}</h1>
+            <p>
+              Indica qué quieres contrastar. Si añades direcciones, la
+              investigación empezará en esas páginas y omitirá la búsqueda
+              general.
+            </p>
+            {initial && (
+              <p>
+                El expediente conservará el texto capturado y, si está
+                disponible, la imagen de la página. Las ediciones posteriores
+                volverán a leer las direcciones públicas.
+              </p>
+            )}
+            <label>
+              Título
+              <input
+                name="title"
+                defaultValue={initial?.title}
+                placeholder="Por ejemplo, fichas de producto"
+              />
+            </label>
+            <label>
+              Consultas · hasta cinco, una por línea
+              <textarea
+                name="queries"
+                rows={3}
+                defaultValue={initial?.query}
+                placeholder="¿Qué dato quieres encontrar?"
+              />
+            </label>
+            <label>
+              Direcciones · una por línea
+              <textarea
+                name="urls"
+                rows={2}
+                readOnly={!!initial?.captures}
+                defaultValue={
+                  initial?.captures?.map((p) => p.url).join("\n") ||
+                  initial?.url
+                }
+                placeholder="https://…"
+              />
+            </label>
+            <label>
+              Campos para comparar · separados por comas
+              <input
+                name="fields"
+                defaultValue={initial?.fields}
+                placeholder="Modelo, capacidad, garantía"
+              />
+            </label>
+            <p>
+              Para cada campo se conserva la primera línea que contiene su
+              nombre. Revisa las coincidencias antes de usarlas.
+            </p>
+            <div className="parameters">
+              <label>
+                Buscador
+                <select name="source">
+                  <option value="web">Web</option>
+                  <option value="news">Noticias</option>
+                  <option value="papers">Estudios</option>
+                  <option value="code">Código</option>
+                </select>
+              </label>
+              <label>
+                Máximo de páginas
+                <input
+                  type="number"
+                  name="budget"
+                  min="1"
+                  max="30"
+                  defaultValue="8"
+                />
+              </label>
+              <label>
+                Seguir enlaces
+                <select name="depth">
+                  <option value="0">Solo resultados</option>
+                  <option value="1">Un nivel</option>
+                  <option value="2">Dos niveles</option>
+                  <option value="3">Tres niveles</option>
+                </select>
+              </label>
+            </div>
+            <label className="check">
+              <input type="checkbox" name="exact" />
+              Buscar frases exactas
+            </label>
+            <label className="check">
+              <input type="checkbox" name="ocr" />
+              Solicitar OCR de documentos a Kafka si hace falta
+            </label>
+            <button className="primary" disabled={busy}>
+              Iniciar investigación
+              <ArrowRight />
+            </button>
+          </form>
+        ) : (
+          <>
+            <small>
+              EDICIÓN {c.version} · {names[c.status]} · {c.sources.length} de{" "}
+              {c.plan.budget} páginas posibles
+            </small>
+            <h1>{c.title}</h1>
+            <div className="runbar">
+              {current.version > 1 && (
+                <select
+                  aria-label="Edición"
+                  value={c.version}
+                  onChange={(e) => {
+                    const index = Number(e.target.value);
+                    run(async () => {
+                      clear();
+                      if (index !== current.version)
+                        edition(await call("history", { id: c.id, index }));
+                    });
+                  }}
+                >
+                  {Array.from({ length: current.version }, (_, i) => (
+                    <option key={i} value={current.version - i}>
+                      Edición {current.version - i}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {!historic && (
+                <>
+                  {c.status === "running" ? (
+                    <button disabled={busy} onClick={() => update("pause")}>
+                      <Pause />
+                      Pausar
+                    </button>
+                  ) : (
+                    <>
+                      {c.status === "paused" && (
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() => update("resume")}
+                        >
+                          <Play />
+                          Continuar
+                        </button>
+                      )}
+                      <button disabled={busy} onClick={() => update("refresh")}>
+                        <ArrowsClockwise />
+                        Nueva edición
+                      </button>
+                      <label className="runbar">
+                        <ClockCounterClockwise />
+                        Vigilar
+                        <select
+                          value={c.minutes}
+                          disabled={busy}
+                          onChange={(e) =>
+                            update("watch", { minutes: Number(e.target.value) })
+                          }
+                        >
+                          {[0, 15, 60, 1440, 10080].map((n, i) => (
+                            <option key={n} value={n}>
+                              {
+                                [
+                                  "Manualmente",
+                                  "Cada 15 min",
+                                  "Cada hora",
+                                  "Cada día",
+                                  "Cada semana",
+                                ][i]
+                              }
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </>
+              )}
+              <button onClick={() => saveJSON("magellan-" + c.id, c)}>
+                <FileText />
+                Exportar
+              </button>
+            </div>
+            {c.stop_reason === "budget" && (
+              <p>
+                Se alcanzó el límite de páginas. Quedan {c.queue?.length}{" "}
+                direcciones sin leer.
+              </p>
+            )}
+            {c.deltas?.length > 0 && (
+              <div className="notice">
+                <strong>Cambios desde la edición anterior</strong>
+                {c.deltas.map((d, i) => (
+                  <details key={i}>
+                    <summary>
+                      {d.field} · {d.url}
+                    </summary>
+                    <div>
+                      {d.before || "Sin dato"}{" "}
+                      {d.old_snapshot && (
+                        <button
+                          onClick={() =>
+                            showSource(
+                              { snapshot: d.old_snapshot },
+                              0,
+                              c.version - 1,
+                            )
+                          }
+                        >
+                          Abrir anterior
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      {d.after || "Sin dato"}{" "}
+                      {d.new_snapshot && (
+                        <button
+                          onClick={() =>
+                            showSource({ snapshot: d.new_snapshot })
+                          }
+                        >
+                          Abrir actual
+                        </button>
+                      )}
+                    </div>
+                    {d.deliveries?.map((t, j) => (
+                      <p key={j}>Revisar entrega a {t}</p>
+                    ))}
+                  </details>
+                ))}
+              </div>
+            )}
+            {c.findings?.length > 0 && (
+              <div className="findings">
+                <h2>Cobertura</h2>
+                {c.findings.map((f, i) => (
+                  <div key={i}>
+                    <strong>{f.question}</strong>
+                    <span>
+                      {statuses[f.status]} · {f.distinct_domains}{" "}
+                      {f.distinct_domains === 1 ? "dominio" : "dominios"} ·{" "}
+                      {f.distinct_excerpts}{" "}
+                      {f.distinct_excerpts === 1 ? "texto" : "textos"}
+                    </span>
+                    <span>
+                      {[...f.sources, ...(f.leads || [])].map((j) => (
+                        <button
+                          key={j}
+                          onClick={() =>
+                            document
+                              .getElementById("source" + j)
+                              ?.scrollIntoView()
+                          }
+                        >
+                          {j + 1}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+                <p>
+                  Los recuentos agrupan las copias literales. Comprueba en
+                  contexto si dos fuentes son independientes y si respaldan la
+                  afirmación.
+                </p>
+              </div>
+            )}
+            {(c.issues?.length || c.searches?.length || c.queue?.length) >
+              0 && (
+              <details>
+                <summary>Consultas, avisos y enlaces pendientes</summary>
+                {[
+                  ...(c.searches || []),
+                  ...(c.issues || []),
+                  ...(c.queue || []).map((h) => h.url),
+                ].map((s, i) => (
+                  <p key={i}>{s}</p>
+                ))}
+              </details>
+            )}
+            {c.plan.fields?.length > 0 && (
+              <div className="matrix">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Origen</th>
+                      {c.plan.fields.map((x, i) => (
+                        <th key={i}>{x}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.sources.map((s, i) => (
+                      <tr key={i}>
+                        <th>
+                          {i + 1} · {s.publisher}
+                        </th>
+                        {c.plan.fields.map((x, j) => (
+                          <td key={j}>
+                            {s.facts?.find((f) => f.field === x) ? (
+                              <button
+                                onClick={() =>
+                                  showSource(
+                                    s,
+                                    Math.max(
+                                      0,
+                                      s.facts.find((f) => f.field === x).start -
+                                        120,
+                                    ),
+                                  )
+                                }
+                              >
+                                {s.facts.find((f) => f.field === x).quote}
+                              </button>
+                            ) : (
+                              "Sin confirmar"
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {c.sources.map((s, i) => (
+              <div className="record" id={"source" + i} key={s.url}>
+                <small>
+                  {i + 1} · {s.engine} · {s.state}{" "}
+                  {s.source_truncated ? " · Lectura parcial" : ""}
+                </small>
+                <h2>
+                  <a
+                    href={s.final_url || s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {s.title || s.url}
+                    <ArrowSquareOut />
+                  </a>
+                </h2>
+                {s.duplicate_of && (
+                  <p>Contenido repetido de {s.duplicate_of}</p>
+                )}
+                {s.warning && <p>{s.warning}</p>}
+                {s.error && <p>{s.error}</p>}
+                {s.snapshot && (
+                  <button onClick={() => showSource(s)}>
+                    <FolderOpen />
+                    Abrir texto conservado
+                  </button>
+                )}
+                {s.snapshot && !s.facts?.length && !s.passages?.length && (
+                  <p>{s.text}</p>
+                )}
+                {s.coverage
+                  ?.filter((x) => x.match === "none")
+                  .map((x) => (
+                    <p key={x.query_index}>
+                      Sin coincidencia · {c.plan.queries[x.query_index - 1]}
+                    </p>
+                  ))}
+                {[...(s.passages || []), ...(s.facts || [])].map((p, j) => (
+                  <section className="passage" key={j}>
+                    <strong>
+                      {p.field || c.plan.queries[p.query_index - 1]}
+                    </strong>
+                    <blockquote>{p.text || p.quote}</blockquote>
+                    <small>
+                      {p.match === "partial" ? "Coincidencia parcial · " : ""}
+                      {p.page ? "Pág. " + p.page + " · " : ""}Caracteres{" "}
+                      {p.start + 1}–{p.end}
+                    </small>
+                    <div className="runbar">
+                      <button
+                        onClick={() =>
+                          showSource(s, Math.max(0, p.start - 150))
+                        }
+                      >
+                        Ver contexto
+                      </button>
+                      {!historic && c.status !== "running" && (
+                        <button
+                          onClick={() => {
+                            show(null);
+                            select({ index: i, offset: j });
+                          }}
+                        >
+                          Preparar entrega
+                          <ArrowRight />
+                        </button>
+                      )}
+                    </div>
+                    {selected?.index === i && selected.offset === j && (
+                      <form onSubmit={prepare} onChange={() => show(null)}>
+                        <label>
+                          Destino
+                          <select
+                            value={target}
+                            onChange={(e) => destination(e.target.value)}
+                          >
+                            {Object.entries(targets).map(([v, name]) => (
+                              <option key={v} value={v}>
+                                {name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {[
+                          "writer",
+                          "coase",
+                          "atlas",
+                          "mopple",
+                          "hypatia",
+                          "darwin",
+                        ].includes(target) && (
+                          <label>
+                            Proyecto o expediente de destino
+                            <input
+                              required
+                              name="project"
+                              placeholder={
+                                ["darwin", "hypatia"].includes(target)
+                                  ? "hoard://…"
+                                  : "Identificador"
+                              }
+                            />
+                          </label>
+                        )}
+                        {["hypatia", "darwin"].includes(target) && (
+                          <label>
+                            Revisión de destino
+                            <input required name="value" />
+                          </label>
+                        )}
+                        <label>
+                          Afirmación que respalda la cita
+                          <input
+                            name="note"
+                            placeholder="Por defecto se conserva el pasaje"
+                          />
+                        </label>
+                        <button disabled={busy}>Ver entrega</button>
+                        {preview && (
+                          <>
+                            <pre>
+                              {JSON.stringify(
+                                preview.receipt || preview.preview,
+                                null,
+                                2,
+                              )}
+                            </pre>
+                            {!preview.receipt &&
+                              (target === "pack" ? (
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  onClick={() =>
+                                    saveJSON("cita", preview.preview.arguments)
+                                  }
+                                >
+                                  Descargar JSON
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(async () => {
+                                      const receipt = await call("send", {
+                                        ...preview.args,
+                                        revision: preview.revision,
+                                      });
+                                      show({ ...preview, receipt });
+                                    })
+                                  }
+                                >
+                                  Confirmar envío a {target}
+                                </button>
+                              ))}
+                          </>
+                        )}
+                      </form>
+                    )}
+                  </section>
+                ))}
+              </div>
+            ))}
+            {archive && (
+              <Reading
+                page={archive}
+                close={() => view(null)}
+                more={() =>
+                  showSource(archive, archive.next_text, archive.edition)
+                }
+              />
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+function Reading({ page, close, more }) {
+  const ref = useRef();
+  useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  useEffect(() => {
+    ref.current.scrollTop = 0;
+  }, [page]);
+  return (
+    <dialog className="edition" ref={ref} onCancel={close}>
+      <button onClick={close}>Cerrar lectura</button>
+      <h2>{page.title}</h2>
+      <small>SHA-256 · {page.text_sha256}</small>
+      {page.image && (
+        <details>
+          <summary>Captura original · {page.image_sha256}</summary>
+          <img
+            width="100%"
+            alt="Página al guardar la cita"
+            src={"data:image/jpeg;base64," + page.image}
+          />
+        </details>
+      )}
+      <div className="story">{page.text}</div>
+      {page.next_text > 0 && <button onClick={more}>Seguir leyendo</button>}
+    </dialog>
+  );
+}

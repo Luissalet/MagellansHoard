@@ -1,17 +1,162 @@
-.voyage{width:min(96vw,1500px);max-width:96vw;max-height:94dvh;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);overscroll-behavior:contain}
-.voyage::backdrop{background:#10241fe0}
-.helm,.voyageTabs,.voyageRow,.voyage form{display:flex;align-items:center;gap:4px;min-width:0}
-.helm strong{min-width:0;flex:1}
-.helm strong,.helm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.voyageTabs{overflow-x:auto;border-block:1px solid var(--line);padding:8px 0;margin:10px 0}
-.voyage button{font-size:13px;padding:8px;flex-shrink:0}
-.voyageBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,29%);gap:14px}
-.voyage img{display:block;width:100%;border:1px solid var(--line);border-radius:8px}
-.deck,.voyageTools{min-width:0;max-height:69dvh;overflow:auto;overscroll-behavior:contain}
-.deck p,.voyage pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
-.voyageRow{border-bottom:1px solid var(--line);padding:4px 0}
-.voyageRow button:first-child{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
-.voyage input,.voyage select{width:100%;min-width:0;border:1px solid var(--line);padding:7px;border-radius:6px;background:var(--bg);font-size:13px}
-.voyage form{width:100%}
-.voyageTools>small,.voyage [role=status]{padding:8px;color:var(--brand)}
-@media(max-width:800px){.voyageBody{display:block}.voyage{padding:8px}.helm{flex-wrap:wrap}.helm strong{flex-basis:100%;order:-1}.voyageTools,.deck{max-height:none;overflow:visible}.voyage button{padding:6px}.deck .helm{justify-content:center}}
+.voyage {
+  width: min(96vw, 1500px);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.voyage::backdrop {
+  background: #10241fe0;
+}
+.helm,
+.voyageTabs,
+.voyageRow,
+.voyage form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.helm strong {
+  min-width: 0;
+  flex: 1;
+}
+.helm strong,
+.helm small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.voyageTabs {
+  overflow-x: auto;
+  border-block: 1px solid var(--line);
+  padding: 8px 0;
+  margin: 10px 0;
+}
+.voyage button {
+  font-size: 13px;
+  padding: 8px;
+  flex-shrink: 0;
+}
+.voyageBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 29%);
+  gap: 14px;
+}
+.voyage img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.deck,
+.voyageTools {
+  min-width: 0;
+  max-height: 69dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.deck p,
+.voyage pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.voyageRow {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.voyageRow button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.voyage input,
+.voyage select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.voyage form {
+  width: 100%;
+}
+.voyageTools > small,
+.voyage [role="status"] {
+  padding: 8px;
+  color: var(--brand);
+}
+@media (max-width: 800px) {
+  .voyageBody {
+    display: block;
+  }
+  .voyage {
+    padding: 8px;
+  }
+  .helm {
+    flex-wrap: wrap;
+  }
+  .helm strong {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .voyageTools,
+  .deck {
+    max-height: none;
+    overflow: visible;
+  }
+  .voyage button {
+    padding: 6px;
+  }
+  .deck .helm {
+    justify-content: center;
+  }
+}
+.deck .helm,
+.runbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+}
+.voyage form.recorder {
+  display: grid;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.voyage .recorder label {
+  font-size: 13px;
+}
+.box .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.box .check input[type="checkbox"] {
+  width: 16px;
+  flex: none;
+}
+
+.voyage .deck form {
+  flex-wrap: wrap;
+}
+.voyage .deck form input {
+  flex: 1;
+  min-width: 120px;
+}
+.voyage .deck label input {
+  display: block;
+}

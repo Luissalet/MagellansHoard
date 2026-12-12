@@ -43,7 +43,23 @@ async def tools(binary,env):
         async with ClientSession(read,write) as session:
             await session.initialize()
             assert "magellan_browser" in [t.name for t in (await session.list_tools()).tools]
+            async def invoke(name, **args):
+                result=await session.call_tool("magellan_"+name,args)
+                assert not result.isError,result.content[0].text[:200]
+                return result.structuredContent
+            job=await invoke("case",op="start",queries=["cartografía abisal","unknown"],scope="demo",budget=2)
+            for _ in range(60):
+                row=await invoke("case",op="get",id=job["id"],scope="demo")
+                if row["status"]!="running":break
+                await asyncio.sleep(.2)
+            assert row["status"]=="partial" and row["sources"][0]["snapshot"] and len(row["searches"])==3,(row["status"],row.get("searches"),row.get("issues"))
+            await invoke("map",url="https://example.org/map")
+            rec=await invoke("recipe",op="save",title="Map",url="https://example.org",steps=[dict(op="wait",value="Learn more")])
+            assert (await invoke("recipe",op="list"))["items"][0]["id"]==rec["id"]
             if os.getenv("MAGELLAN_LIVE_BROWSER"):
+                res=await invoke("recipe",op="run",id=rec["id"])
+                assert res["steps"] and res["steps"][0]["state"]=="verified",res.get("reason")
+                await invoke("browser",op="close",session=res["session"])
                 result=await session.call_tool("magellan_browser",{"op":"open","url":"https://example.org","image":True})
                 assert not result.isError and result.content[1].type=="image",result.content[0].text[:200]
                 sid=result.structuredContent["session"]
@@ -119,6 +135,29 @@ def check():
                     p.get_by_role("button",name="Investigar",exact=True).click()
                     expect(p.locator(".passage blockquote")).to_contain_text("mide profundidades")
                     shot("passage")
+                    p.get_by_label("Buscar en la lectura").fill("cartografía abisal")
+                    p.get_by_role("button",name="Localizar").click()
+                    expect(p.locator(".passage strong")).to_have_text("cartografía abisal")
+                    p.get_by_role("button",name="Guardar en expediente").click()
+                    expect(p.locator(".invest textarea[name=urls]")).to_have_value("https://example.org/map")
+                    p.locator(".invest input[name=fields]").fill("Índice, Inexistente")
+                    shot("new")
+                    p.get_by_role("button", name="Iniciar investigación").click()
+                    expect(p.locator(".matrix")).to_contain_text("Sin confirmar")
+                    p.get_by_role("button",name="Ver contexto").first.click()
+                    expect(p.locator(".edition")).to_contain_text("mide profundidades")
+                    p.get_by_role("button",name="Cerrar lectura").click()
+                    shot("case")
+                    p.get_by_role("button",name="Preparar entrega").first.click()
+                    p.get_by_role("button",name="Ver entrega").click()
+                    expect(p.locator(".invest pre")).to_contain_text("SHA-256")
+                    p.get_by_role("button",name="Nueva edición").click()
+                    expect(p.get_by_label("Edición",exact=True)).to_have_value("2")
+                    p.get_by_label("Edición",exact=True).select_option("1")
+                    expect(p.get_by_label("Edición",exact=True)).to_have_value("1")
+                    p.get_by_role("button",name="Ver contexto").first.click()
+                    expect(p.locator(".edition")).to_contain_text("mide profundidades")
+                    p.get_by_role("button",name="Cerrar lectura").click()
                     p.goto(url+"/?scope=demo")
                     p.get_by_label("Consulta",exact=True).fill("atlas")
                     p.get_by_role("button",name="Buscar",exact=True).click()
@@ -128,6 +167,11 @@ def check():
                         p.get_by_role("button",name="Navegar",exact=True).click()
                         expect(p.locator("dialog img")).to_be_visible(timeout=30000)
                         shot("live")
+                        p.get_by_role("button",name="Grabar recorrido").click()
+                        p.get_by_role("button",name="Bajar").click()
+                        p.get_by_placeholder("Nombre del recorrido").fill("Scroll")
+                        p.get_by_role("button",name="Guardar recorrido").click()
+                        expect(p.locator(".recorder")).to_have_count(0)
                         p.get_by_role("button",name="Cerrar navegación").click()
                     if width==1440:
                         p.get_by_role("button",name="Guardar",exact=True).click()

@@ -12,15 +12,27 @@ Buscador local y biblioteca de fuentes. La mesa de investigación permite consul
 
 ## Pasajes de una fuente
 
-En **Contrastar** y **Explorar enlaces**, Magellan busca palabras de cada consulta en los primeros 48.000 caracteres del texto leído. Prioriza el tramo que reúne más términos distintos y, en caso de empate, el más corto. **Copiar pasaje** conserva el texto literal, la dirección final, las posiciones y la huella SHA-256 del texto completo del lector. **Ampliar lectura** vuelve a pedir la página. El sitio puede haber cambiado.
+En **Contrastar** y **Explorar enlaces**, Magellan busca palabras de cada consulta en hasta 600.000 caracteres de texto, en tramos de lectura de hasta 48.000. Prioriza el tramo que reúne más términos distintos y, en caso de empate, el más corto. **Copiar pasaje** conserva el texto literal, la dirección final, las posiciones y la huella SHA-256 del texto completo del lector. **Seguir leyendo** usa la misma captura. **Localizar** busca en todo el texto recuperado. Marca **Exacta** para buscar una secuencia literal sin distinguir mayúsculas.
 
-Los pasajes son coincidencias de palabras. Comprueba el contexto antes de citar. Las páginas bloqueadas, retiradas, sospechosas, redirigidas o servidas desde una copia obsoleta no generan pasajes.
+Los pasajes son coincidencias de palabras. Comprueba el contexto antes de citar. Las páginas bloqueadas, retiradas, sospechosas, redirigidas sin verificar o servidas desde una copia obsoleta no generan pasajes.
 
 ## Navegación en vivo
 
-Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lista contigua permite buscar controles, seguir enlaces, escribir en campos de búsqueda y pulsar Intro. El botón + abre otra pestaña. **Extraer datos** reúne encabezados, tablas y ofertas declaradas en JSON-LD. El texto y los datos estructurados proceden del sitio. Contrasta el precio, la disponibilidad y la fecha con la ficha. **Leer fuente** devuelve la dirección elegida al lector y su biblioteca.
+Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lista contigua permite buscar controles, seguir enlaces, escribir en campos de búsqueda y pulsar Intro. El botón + abre otra pestaña. **Extraer datos** reúne encabezados, tablas y ofertas declaradas en JSON-LD. El texto y los datos estructurados proceden del sitio. Contrasta el precio, la disponibilidad y la fecha con la ficha. **Leer fuente** captura el texto visible y la imagen actual. **Comparar pestañas** localiza líneas por campo. **Guardar pestañas** conserva sus textos en un expediente. Se necesitan direcciones distintas.
+
+Con **Grabar recorrido**, realiza una secuencia de hasta doce acciones en la pestaña actual. Revisa los valores públicos, indica qué texto debe verse tras cada paso y guarda el recorrido. Reprodúcelo desde **Expedientes**. La ejecución se detiene si un control resulta ambiguo o no aparece el texto esperado. Para intervenir durante una sesión del agente, abre **Tomar el control**, pega la sesión cedida y pulsa **Devolver al agente** al terminar.
 
 Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. Opera sobre HTTPS público con IPv4 y solicitudes GET o HEAD. Quedan fuera las descargas, el envío por POST, los perfiles personales y las páginas que requieran esos mecanismos. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.
+
+## Expedientes
+
+Pulsa **Guardar en expediente** en el lector o abre **Expedientes** y escribe hasta cinco consultas. Puedes limitar el trabajo a una lista de direcciones. Elige un presupuesto de hasta treinta páginas, la profundidad de enlaces del mismo sitio y los campos que quieres comparar. En documentos públicos, Kafka extrae hasta cien páginas de un archivo de hasta 25 MB. Marca OCR para solicitar reconocimiento cuando haga falta. Las lecturas parciales se indican en la ficha.
+
+Cada celda abre el contexto de la primera línea que contiene el campo. Una frase distinta se marca para revisión. Compara los fragmentos antes de interpretar una discrepancia. El recuento de dominios y textos distintos permite detectar copias literales. Una coincidencia de palabras puede ser solo un indicio.
+
+Puedes pausar el trabajo, continuarlo y crear una nueva edición. Las capturas iniciales se conservan en el disco local. Las siguientes ediciones vuelven a consultar las direcciones públicas y no reproducen las interacciones de la sesión. La vigilancia de campos compara el contenido de las líneas seleccionadas. Revisa las entregas afectadas desde el aviso de cambio. El servicio debe estar activo para vigilar.
+
+En cada pasaje, **Preparar entrega** permite descargar la cita o comprobar los datos antes de enviarlos a una aplicación del Hub. Elige el proyecto cuando proceda y revisa el contenido. Tras confirmar, conserva el recibo. Si el resultado queda sin confirmar, comprueba el destino antes de volver a actuar.
 
 ## Instalación y configuración
 

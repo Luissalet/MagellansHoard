@@ -15,6 +15,7 @@ import (
 )
 
 type Revision struct {
+	Trimmed bool     `json:"source_truncated,omitempty"`
 	At      int64    `json:"at"`
 	State   string   `json:"state"`
 	Final   string   `json:"final_url"`
@@ -109,7 +110,7 @@ func observe(c Card, p Page) Card {
 	default:
 		return c
 	}
-	v := Revision{At: p.At, State: p.State, Final: p.Final, Text: p.Text}
+	v := Revision{Trimmed: p.Trimmed, At: p.At, State: p.State, Final: p.Final, Text: p.Text}
 	if len(c.Versions) > 0 {
 		last := c.Versions[0]
 		if last.State == v.State && last.Final == v.Final && last.Text == v.Text {
@@ -208,6 +209,8 @@ func (e *Engine) shelf(ctx context.Context, r Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		p.Trimmed = p.Trimmed || len([]rune(p.Text)) > 48000
+		p.Text = clip(p.Text, 48000)
 		c = observe(l.cards[c.ID], p)
 	default:
 		return nil, fmt.Errorf("unknown action")
@@ -222,6 +225,7 @@ func (e *Engine) scheduler(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-tick.C:
+			e.monitor(ctx, now)
 			l := &e.library
 			l.Lock()
 			var due []Card

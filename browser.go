@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -76,6 +77,7 @@ func tunnel(key string) http.HandlerFunc {
 }
 
 type voyage struct {
+	manual atomic.Bool
 	lock   sync.Mutex
 	in     io.WriteCloser
 	out    *bufio.Scanner
@@ -185,6 +187,76 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		}
 		return nil, fmt.Errorf("%s", clip(msg, 380))
 	}
+	if m, ok := result["manual"].(bool); ok {
+		v.manual.Store(m)
+	}
 	result["session"] = id
+	return result, nil
+}
+
+func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
+	if r.Op == "release" && !r.UI {
+		return nil, fmt.Errorf("release from Magellan UI")
+	}
+	if r.Op == "close" && !r.UI {
+		// The current interactive owner must return control before automation closes it.
+		e.browsers.Lock()
+		v := e.browsers.sessions[r.Session]
+		e.browsers.Unlock()
+		if v != nil && v.manual.Load() {
+			return nil, fmt.Errorf("session under human control")
+		}
+	}
+	result, err := e.browsers.run(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if r.Op == "bundle" {
+		rows, _ := result["captures"].([]any)
+		pages := []Page{}
+		for _, row := range rows {
+			data, ok := row.(map[string]any)
+			if !ok {
+				continue
+			}
+			p := Page{State: "readable", Tier: "live", At: time.Now().Unix()}
+			p.URL, _ = data["url"].(string)
+			p.Final = p.URL
+			p.Title, _ = data["title"].(string)
+			p.Text, _ = data["text"].(string)
+			p.Trimmed, _ = data["truncated"].(bool)
+			if _, ok := valid(p.URL); !ok || strings.TrimSpace(p.Text) == "" {
+				continue
+			}
+			e.remember(&p)
+			p.window(0, 160)
+			pages = append(pages, p)
+		}
+		result["captures"] = pages
+	}
+	if r.Op == "capture" {
+		data, ok := result["capture"].(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("capture unavailable")
+		}
+		page := Page{State: "readable", Tier: "live", At: time.Now().Unix()}
+		page.URL, _ = result["url"].(string)
+		page.Final = page.URL
+		page.Title, _ = result["title"].(string)
+		page.Text, _ = data["text"].(string)
+		page.Trimmed, _ = data["truncated"].(bool)
+		if strings.TrimSpace(page.Text) == "" {
+			page.State = "empty"
+		}
+		page.Image, _ = result["image"].(string)
+		page.ImageSHA, _ = result["image_sha256"].(string)
+		e.remember(&page)
+		page.Image = ""
+		if r.Query != "" {
+			page.find([]string{r.Query}, r.Exact)
+		}
+		page.window(0, 48000)
+		result["capture"] = page
+	}
 	return result, nil
 }

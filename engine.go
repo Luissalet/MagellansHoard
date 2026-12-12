@@ -28,6 +28,25 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Revisions []string `json:"revisions,omitempty"`
+	UI        bool     `json:"ui,omitempty"`
+	Revision  string   `json:"revision,omitempty"`
+	URLs      []string `json:"urls,omitempty"`
+	Fields    []string `json:"fields,omitempty"`
+	Target    string   `json:"target,omitempty"`
+	Project   string   `json:"project,omitempty"`
+	Exact     bool     `json:"exact,omitempty"`
+	Delta     bool     `json:"delta,omitempty"`
+	Table     int      `json:"table,omitempty"`
+	Row       int      `json:"row,omitempty"`
+	Column    int      `json:"column,omitempty"`
+	Expect    string   `json:"expect,omitempty"`
+	Steps     []Step   `json:"steps,omitempty"`
+	OCR       bool     `json:"ocr,omitempty"`
+	Budget    int      `json:"budget,omitempty"`
+	Index     int      `json:"index,omitempty"`
+	Depth     int      `json:"depth,omitempty"`
+
 	exploring  bool
 	TextOffset int      `json:"text_offset"`
 	Op         string   `json:"op"`
@@ -70,6 +89,9 @@ type Results struct {
 	Cached  bool              `json:"cached"`
 }
 type Engine struct {
+	archive archive
+	desk    desk
+
 	browsers     fleet
 	cfg          Config
 	client       *http.Client
@@ -140,7 +162,7 @@ func (e *Engine) json(ctx context.Context, endpoint string, body string, token s
 		return err
 	}
 	r.Header.Set("Accept", "application/json")
-	r.Header.Set("User-Agent", "Magellan/1.0 (local research tool)")
+	r.Header.Set("User-Agent", "Magellan/1.1 (local research tool)")
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}

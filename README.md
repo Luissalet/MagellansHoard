@@ -6,7 +6,13 @@ Search the web, news, scholarly works or code. Inspect the final address and rea
 
 Choose **Navegar** on a public HTTPS source to work with a live screenshot, controls, tab groups, text changes and structured page data. Install Node 22, Chrome and run `npm ci` beside the executable for interactive navigation. The Playwright worker uses temporary profiles, public IPv4 HTTPS and GET or HEAD requests. Each session expires after eight idle minutes. Set `MAGELLAN_LIVE_BROWSER=1` for the optional external browser smoke test.
 
-**Contrastar** and **Explorar enlaces** locate up to one verbatim passage per query in the first 48,000 Unicode code points of a readable page. **Copiar pasaje** copies the quote, final address, offsets and SHA-256 of the reader text. Review the surrounding text before drawing conclusions. The MCP and HTTP tools also support focused reading of a known URL.
+**Contrastar** and **Explorar enlaces** locate up to one verbatim passage per query in the first 600,000 Unicode code points of a readable page. **Copiar pasaje** copies the quote, final address, offsets and SHA-256 of the reader text. Review the surrounding text before drawing conclusions. The MCP and HTTP tools also support focused reading of a known URL.
+
+## Investigations
+
+In **Expedientes**, start a bounded investigation with up to five queries or supply fixed addresses. Compare literal fields, inspect each quote in its original edition, pause and continue, or watch for later changes. Distinct excerpts and domains help identify repetition. Differences need review. Document reading uses Kafka through the Hub, with optional OCR. Public files are limited to 25 MB and 100 pages.
+
+Use **Grabar recorrido** to record public actions with optional visible text checks. Replay from a fresh session in **Expedientes**. Use **Guardar pestañas** for a text snapshot of distinct tab addresses. Single live captures can include a screenshot. Later editions reread public URLs. Each investigation stores its editions locally. Preview a selected passage before confirming a delivery through the Hub.
 
 ## Running
 

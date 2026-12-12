@@ -12,6 +12,18 @@ import (
 )
 
 type Page struct {
+	Image    string     `json:"image,omitempty"`
+	ImageSHA string     `json:"image_sha256,omitempty"`
+	Trimmed  bool       `json:"source_truncated,omitempty"`
+	Offset   int        `json:"text_offset,omitempty"`
+	Next     int        `json:"next_text,omitempty"`
+	FileSHA  string     `json:"file_sha256,omitempty"`
+	Reader   string     `json:"reader,omitempty"`
+	Units    []Unit     `json:"units,omitempty"`
+	Coverage []Coverage `json:"coverage,omitempty"`
+	Snapshot string     `json:"snapshot,omitempty"`
+	Warning  string     `json:"warning,omitempty"`
+
 	TextSHA    string    `json:"text_sha256,omitempty"`
 	TextLength int       `json:"text_length,omitempty"`
 	Passages   []Passage `json:"passages,omitempty"`
@@ -131,7 +143,12 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		OK, Blocked, Stale bool
 		Final              string `json:"final_url"`
 		Error, Text, Tier  string
-		Extract            struct{ Title, Text string }
+		Extract            struct {
+			Title, Text string
+			Cut         bool `json:"text_truncated"`
+		}
+		Truncated bool
+		Cut       bool `json:"text_truncated"`
 	}
 	err := e.json(ctx, e.cfg.Hub+"/api/web/fetch", string(body), e.token, &raw)
 	p := Page{URL: r.URL, Final: raw.Final, Status: raw.Status, Error: clip(raw.Error, 200), At: time.Now().Unix(), Tier: raw.Tier}
@@ -145,9 +162,14 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		p.Final = ""
 		raw.OK = false
 	}
+	if !raw.OK && !raw.Stale && !raw.Blocked && raw.Status == 200 && strings.Contains(raw.Error, "not a text document") {
+		return e.document(ctx, r, p)
+	}
 	if raw.OK {
 		p.Title = clip(clean(raw.Extract.Title), 300)
-		p.Text = clip(strings.TrimSpace(raw.Extract.Text), 48000)
+		text := strings.TrimSpace(raw.Extract.Text)
+		p.Text = clip(text, maxReader)
+		p.Trimmed = raw.Truncated || raw.Cut || raw.Extract.Cut || len(p.Text) < len(text)
 		if r.exploring {
 			// Search the whole bounded HTML response before selecting the top results.
 			p.Links = pageLinks(raw.Text, p.Final, 0)
@@ -223,13 +245,12 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 			break
 		}
 		picks[i].Rank = i + 1
-		child, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh})
+		child, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR})
 		if err != nil {
 			return nil, err
 		}
 		child.Links = nil
-		child.locate([]string{r.Query})
-		child.Text = clip(child.Text, 2400)
+		e.preview(&child, []string{r.Query}, r.Exact)
 		pages = append(pages, child)
 	}
 	return M{"hits": picks[:len(pages)], "pages": pages, "parent": p.Final, "queries": []string{r.Query}}, nil
@@ -295,12 +316,11 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		picks[i].Rank = i + 1
 		h := picks[i]
 		wg.Go(func() {
-			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh})
+			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
 			}
-			p.locate(queries)
-			p.Text = clip(p.Text, 2400)
+			e.preview(&p, queries, r.Exact)
 			p.Links = nil
 			pages[i] = p
 		})
@@ -308,4 +328,35 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	wg.Wait()
 	merged.Hits = picks
 	return M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}, nil
+}
+
+func (e *Engine) siteMap(ctx context.Context, r Request) (any, error) {
+	r.exploring = true
+	page, err := e.read(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if page.State != "readable" {
+		return nil, fmt.Errorf("cannot map: %s", page.State)
+	}
+	root, _ := valid(page.Final)
+	var rows []Hit
+	words := strings.Fields(searchText(r.Query))
+	if len(words) > 50 {
+		return nil, fmt.Errorf("use at most 50 terms")
+	}
+	for _, h := range page.Links {
+		if !strings.EqualFold(root.Hostname(), h.Host) {
+			continue
+		}
+		h.Rank = scoreLink(h, words)
+		rows = append(rows, h)
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Rank > rows[j].Rank })
+	start := min(len(rows), max(0, r.Offset))
+	if r.Limit <= 0 {
+		r.Limit = 40
+	}
+	end := min(len(rows), start+min(100, r.Limit))
+	return M{"url": page.Final, "total": len(rows), "links": rows[start:end], "offset": start, "more": end < len(rows), "truncated": page.Trimmed}, nil
 }

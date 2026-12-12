@@ -1,8 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"fmt"
 	"strings"
 	"unicode"
 )
@@ -10,6 +8,9 @@ import (
 // Offsets count Unicode code points in the complete, bounded reader text.
 // Query numbers are one-based, in the order supplied to research.
 type Passage struct {
+	Page int    `json:"page,omitempty"`
+	Kind string `json:"match,omitempty"`
+
 	Start   int      `json:"start"`
 	End     int      `json:"end"`
 	Text    string   `json:"text"`
@@ -41,10 +42,10 @@ func tokenize(text []rune) []word {
 // Find the shortest span covering the most distinct terms in a 320-rune
 // window. Repeating one word cannot outrank a second matching term.
 func bestPassage(text []rune, words []word, query string, index int) (Passage, bool) {
-	const stop = " a al and are by con cual de del el en es for from how in is la las los of on or para por que the to un una what y "
+
 	counts := map[string]int{}
 	for _, w := range tokenize([]rune(query)) {
-		if len(w.key) <= 320 && !strings.Contains(stop, " "+w.key+" ") {
+		if len(w.key) <= 320 && !filler(w.key) {
 			counts[w.key] = 0
 		}
 	}
@@ -110,20 +111,7 @@ func bestPassage(text []rune, words []word, query string, index int) (Passage, b
 	return p, true
 }
 
-func (p *Page) locate(queries []string) {
-	if p.State != "readable" || p.Text == "" {
-		return
-	}
-	p.TextSHA = fmt.Sprintf("%x", sha256.Sum256([]byte(p.Text)))
-	text := []rune(p.Text)
-	p.TextLength = len(text)
-	if len(queries) == 0 {
-		return
-	}
-	words := tokenize(text)
-	for i, q := range queries {
-		if passage, ok := bestPassage(text, words, q, i+1); ok {
-			p.Passages = append(p.Passages, passage)
-		}
-	}
+func filler(key string) bool {
+	const stop = " a al and are by con cual de del el en es for from how in is la las los of on or para por que the to un una what y "
+	return strings.Contains(stop, " "+key+" ")
 }

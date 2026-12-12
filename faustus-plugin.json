@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "magellan",
+  "name": "Magellan's Hoard",
+  "purpose": "Busca fuentes públicas, lee páginas y conserva los cambios de cada investigación.",
+  "capabilities": [
+    "web-search",
+    "browser",
+    "research",
+    "page-watch",
+    "citation"
+  ],
+  "placeholders": [
+    "MAGELLAN_DIR",
+    "APP_URL"
+  ],
+  "defaults": {
+    "APP_URL": "http://127.0.0.1:5297"
+  },
+  "app": {
+    "url_default": "http://127.0.0.1:5297",
+    "ui_url": "{APP_URL}",
+    "health": {
+      "path": "/api/health",
+      "expect": {
+        "service": "magellans-hoard"
+      }
+    },
+    "identify": {
+      "service": [
+        "magellans-hoard"
+      ],
+      "title": [
+        "magellan"
+      ]
+    },
+    "launch_hint": {
+      "kind": "process",
+      "executable": "{MAGELLAN_DIR}/magellan.exe",
+      "argv": [
+        "serve"
+      ],
+      "cwd": "{MAGELLAN_DIR}",
+      "readiness": {
+        "url": "{APP_URL}/api/health",
+        "timeout_s": 15
+      }
+    }
+  },
+  "mcp": {
+    "transport": "stdio",
+    "command": "{MAGELLAN_DIR}/magellan.exe",
+    "args": [
+      "mcp"
+    ],
+    "env": {}
+  },
+  "x-family": {
+    "auto_start": true
+  }
+}

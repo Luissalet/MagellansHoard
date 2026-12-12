@@ -1,0 +1,7 @@
+/data/
+/node_modules/
+/magellan
+/magellan.exe
+*.test
+*.log
+*.tmp

@@ -1,0 +1,18 @@
+{
+  "name": "magellan",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "go test ./...",
+    "build": "esbuild src/app.jsx --bundle --minify --legal-comments=external --loader:.woff2=file --asset-names=[name] --outfile=ui/app.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
+    "@phosphor-icons/react": "^2.1.10",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": "true"
+}

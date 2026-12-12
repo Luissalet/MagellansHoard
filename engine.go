@@ -1,0 +1,424 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os/exec"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+)
+
+type M map[string]any
+type Config struct {
+	Port       int
+	Hub        string
+	Searx      string
+	SSH        string
+	RemotePort int
+}
+type Request struct {
+	Query   string   `json:"query"`
+	Queries []string `json:"queries"`
+	URL     string   `json:"url"`
+	Scope   string   `json:"scope"`
+	Source  string   `json:"source"`
+	Limit   int      `json:"limit"`
+	Days    int      `json:"freshness_days"`
+	Fresh   bool     `json:"fresh"`
+	Domain  string   `json:"domain"`
+	Exclude string   `json:"exclude"`
+	Tier    string   `json:"tier"`
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Note    string   `json:"note"`
+	Minutes int      `json:"minutes"`
+	Action  string   `json:"action"`
+}
+type Hit struct {
+	Title     string `json:"title"`
+	URL       string `json:"url"`
+	Snippet   string `json:"snippet"`
+	Engine    string `json:"engine"`
+	Rank      int    `json:"rank"`
+	Published string `json:"published,omitempty"`
+	Host      string `json:"host"`
+}
+type Results struct {
+	Hits    []Hit             `json:"hits"`
+	Errors  map[string]string `json:"errors"`
+	Engines []string          `json:"engines"`
+	At      int64             `json:"at"`
+	Cached  bool              `json:"cached"`
+}
+type Engine struct {
+	cfg          Config
+	client       *http.Client
+	token, dir   string
+	mu           sync.Mutex
+	cache        map[string]Results
+	flight       singleflight.Group
+	slots        chan struct{}
+	jobs         chan struct{}
+	calls, reuse atomic.Int64
+	library      Library
+}
+
+func newEngine(cfg Config) *Engine {
+	return &Engine{cfg: cfg, client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cache: map[string]Results{}, slots: make(chan struct{}, 6), jobs: make(chan struct{}, 4)}
+}
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:min(n, len(r))])
+}
+func clean(s string) string { return strings.Join(strings.Fields(s), " ") }
+func valid(raw string) (*url.URL, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || len(raw) > 4096 || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
+		return nil, false
+	}
+	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if !strings.Contains(h, ".") || strings.ContainsAny(h, "\\%") || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".localhost") {
+		return nil, false
+	}
+	if a := net.ParseIP(h); a != nil && (!a.IsGlobalUnicast() || a.IsPrivate()) {
+		return nil, false
+	}
+	return u, true
+}
+
+var advert = regexp.MustCompile("^(utm_.*|fbclid|gclid|msclkid|mc_cid|mc_eid)$")
+
+func identity(raw string) string {
+	u, ok := valid(raw)
+	if !ok {
+		return ""
+	}
+	u.Host = strings.ToLower(u.Host)
+	u.Fragment = ""
+	q := u.Query()
+	for k := range q {
+		if advert.MatchString(strings.ToLower(k)) {
+			q.Del(k)
+		}
+	}
+	u.RawQuery = q.Encode()
+	if u.Path == "/" {
+		u.Path = ""
+	}
+	return u.String()
+}
+func (e *Engine) json(ctx context.Context, endpoint string, body string, token string, out any) error {
+	method := "GET"
+	if body != "" {
+		method = "POST"
+	}
+	r, err := http.NewRequestWithContext(ctx, method, endpoint, strings.NewReader(body))
+	if err != nil {
+		return err
+	}
+	r.Header.Set("Accept", "application/json")
+	r.Header.Set("User-Agent", "Magellan/1.0 (local research tool)")
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := e.client.Do(r)
+	if err != nil {
+		return fmt.Errorf("network unavailable")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(out)
+}
+
+type metaResult struct {
+	Results []struct {
+		Title, URL, Content, Engine, PublishedDate string
+		Engines                                    []string
+	}
+	Failed [][]any `json:"unresponsive_engines"`
+}
+
+var alias = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+
+func (e *Engine) meta(ctx context.Context, r Request, q string) ([]Hit, map[string]string) {
+	params := url.Values{"q": {q}, "format": {"json"}, "language": {"es-ES"}}
+	if d := r.Days; d > 0 {
+		tr := "year"
+		switch {
+		case d <= 1:
+			tr = "day"
+		case d <= 7:
+			tr = "week"
+		case d <= 31:
+			tr = "month"
+		case d > 365:
+			tr = ""
+		}
+		if tr != "" {
+			params.Set("time_range", tr)
+		}
+	}
+	var raw metaResult
+	var err error
+	if e.cfg.SSH != "" {
+		// Only a configured host alias and a numeric loopback port enter the SSH command.
+		// The URL-encoded query is sent on stdin, never through a command string.
+		if !alias.MatchString(e.cfg.SSH) {
+			return nil, map[string]string{"web": "invalid SSH alias"}
+		}
+		cmd := exec.CommandContext(ctx, "ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", e.cfg.SSH,
+			fmt.Sprintf("curl -fsS --max-time 11 -d @- http://127.0.0.1:%d/search", e.cfg.RemotePort))
+		hideWindow(cmd)
+		cmd.Stdin = strings.NewReader(params.Encode())
+		pipe, x := cmd.StdoutPipe()
+		if x != nil {
+			return nil, map[string]string{"web": "pipe unavailable"}
+		}
+		if err = cmd.Start(); err == nil {
+			err = json.NewDecoder(io.LimitReader(pipe, 8<<20)).Decode(&raw)
+			pipe.Close()
+			if w := cmd.Wait(); err == nil {
+				err = w
+			}
+		}
+	} else {
+		err = e.json(ctx, strings.TrimSuffix(e.cfg.Searx, "/")+"/search?"+params.Encode(), "", "", &raw)
+	}
+	errors := map[string]string{}
+	if err != nil {
+		return nil, map[string]string{"web": "provider unavailable"}
+	}
+	for _, f := range raw.Failed {
+		if len(f) > 1 {
+			errors[fmt.Sprint(f[0])] = clip(fmt.Sprint(f[1]), 100)
+		}
+	}
+	var hits []Hit
+	for _, x := range raw.Results {
+		if x.Engine == "" {
+			x.Engine = "web"
+		}
+		if len(x.Engines) > 1 {
+			x.Engine = strings.Join(x.Engines, "+")
+		}
+		hits = append(hits, Hit{Title: x.Title, URL: x.URL, Snippet: x.Content, Engine: x.Engine, Published: x.PublishedDate})
+	}
+	return hits, errors
+}
+func (e *Engine) retrieve(ctx context.Context, r Request) Results {
+	q := r.Query
+	if r.Domain != "" {
+		q += " site:" + r.Domain
+	}
+	var items []Hit
+	errors := map[string]string{}
+	var err error
+	switch r.Source {
+	case "news":
+		// Explicit news selection uses the Hub's RSS engines, not the default web route.
+		var out struct {
+			Hits   []Hit
+			Errors map[string]string
+		}
+		params := M{"query": q, "limit": 32, "news": true}
+		if r.Days > 0 {
+			params["freshness_days"] = r.Days
+		}
+		body, _ := json.Marshal(params)
+		err = e.json(ctx, e.cfg.Hub+"/api/web/search", string(body), e.token, &out)
+		items = out.Hits
+		for k, v := range out.Errors {
+			errors[k] = v
+		}
+	case "papers":
+		var out struct {
+			Message struct {
+				Items []struct {
+					Title     []string
+					URL, DOI  string
+					Journal   []string `json:"container-title"`
+					Published struct {
+						Dates [][]int `json:"date-parts"`
+					}
+				}
+			}
+		}
+		p := url.Values{"query.bibliographic": {r.Query}, "rows": {"20"}}
+		if r.Days > 0 {
+			p.Set("filter", "from-pub-date:"+time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02"))
+		}
+		err = e.json(ctx, "https://api.crossref.org/works?"+p.Encode(), "", "", &out)
+		for _, x := range out.Message.Items {
+			pub := ""
+			if len(x.Published.Dates) > 0 {
+				for i, d := range x.Published.Dates[0] {
+					if i > 0 {
+						pub += "-"
+					}
+					pub += fmt.Sprintf("%02d", d)
+				}
+			}
+			items = append(items, Hit{Title: strings.Join(x.Title, " "), URL: x.URL, Snippet: strings.Join(x.Journal, ", ") + " · DOI " + x.DOI, Published: pub, Engine: "crossref"})
+		}
+	case "code":
+		var out struct {
+			Items []struct {
+				URL                   string `json:"html_url"`
+				Name                  string `json:"full_name"`
+				Description, Language string
+				Pushed                string `json:"pushed_at"`
+			}
+		}
+		query := r.Query
+		if r.Days > 0 {
+			query += " pushed:>=" + time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02")
+		}
+		err = e.json(ctx, "https://api.github.com/search/repositories?q="+url.QueryEscape(query)+"&per_page=24", "", "", &out)
+		for _, x := range out.Items {
+			items = append(items, Hit{Title: x.Name, URL: x.URL, Snippet: x.Description, Engine: "github", Published: x.Pushed})
+		}
+	default:
+		items, errors = e.meta(ctx, r, q)
+	}
+	if err != nil {
+		errors[r.Source] = clip(err.Error(), 120)
+	}
+	return rank(items, r, errors)
+}
+func rank(items []Hit, r Request, errors map[string]string) Results {
+	out := Results{Hits: []Hit{}, Errors: errors, Engines: []string{}, At: time.Now().Unix()}
+	seen := map[string]int{}
+	engines := map[string]bool{}
+	for _, h := range items {
+		key := identity(h.URL)
+		if key == "" {
+			continue
+		}
+		u, _ := url.Parse(h.URL)
+		h.Host = strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+		if r.Domain != "" && h.Host != r.Domain && !strings.HasSuffix(h.Host, "."+r.Domain) {
+			continue
+		}
+		h.Title = clip(clean(h.Title), 300)
+		h.Snippet = clip(clean(h.Snippet), 1000)
+		if h.Title == "" {
+			continue
+		}
+		skip := false
+		for _, term := range strings.Split(r.Exclude, ",") {
+			if term = strings.TrimSpace(term); term != "" && strings.Contains(strings.ToLower(h.Title+" "+h.Snippet+" "+h.Host), strings.ToLower(term)) {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		for _, s := range strings.Split(h.Engine, "+") {
+			engines[s] = true
+		}
+		if pos, ok := seen[key]; ok {
+			old := &out.Hits[pos]
+			if len(old.Snippet) < len(h.Snippet) {
+				old.Snippet = h.Snippet
+			}
+			if !strings.Contains("+"+old.Engine+"+", "+"+h.Engine+"+") {
+				old.Engine += "+" + h.Engine
+			}
+			continue
+		}
+		seen[key] = len(out.Hits)
+		out.Hits = append(out.Hits, h)
+	}
+	// Keep the provider's rank within a domain, with a small bonus for corroboration.
+	score := func(h Hit) int { return seen[identity(h.URL)] - min(2, strings.Count(h.Engine, "+")) }
+	sort.SliceStable(out.Hits, func(i, j int) bool { return score(out.Hits[i]) < score(out.Hits[j]) })
+	for i := range out.Hits {
+		out.Hits[i].Rank = i + 1
+	}
+	for s := range engines {
+		out.Engines = append(out.Engines, s)
+	}
+	sort.Strings(out.Engines)
+	return out
+}
+func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
+	r.Query = clean(r.Query)
+	r.Domain = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.Domain)), "www.")
+	if r.Query == "" || len(r.Query) > 3000 || r.Days < 0 || r.Days > 3650 || r.Domain != "" && !alias.MatchString(r.Domain) {
+		return Results{}, fmt.Errorf("invalid query, time range or domain")
+	}
+	if r.Source == "" {
+		r.Source = "web"
+	}
+	if r.Source != "web" && r.Source != "papers" && r.Source != "code" && r.Source != "news" {
+		return Results{}, fmt.Errorf("invalid source")
+	}
+	if r.Limit < 1 {
+		r.Limit = 10
+	}
+	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days})
+	key := string(b)
+	e.calls.Add(1)
+	e.mu.Lock()
+	out, ok := e.cache[key]
+	e.mu.Unlock()
+	if ok && !r.Fresh && time.Since(time.Unix(out.At, 0)) < 10*time.Minute {
+		out.Cached = true
+		e.reuse.Add(1)
+	} else {
+		ch := e.flight.DoChan(key, func() (any, error) {
+			c, cancel := context.WithTimeout(context.Background(), 16*time.Second)
+			defer cancel()
+			select {
+			case e.slots <- struct{}{}:
+				defer func() { <-e.slots }()
+			case <-c.Done():
+				return nil, c.Err()
+			}
+			result := e.retrieve(c, r)
+			if len(result.Hits) > 0 {
+				e.mu.Lock()
+				if len(e.cache) >= 192 {
+					for k := range e.cache {
+						delete(e.cache, k)
+						break
+					}
+				}
+				e.cache[key] = result
+				e.mu.Unlock()
+			}
+			return result, nil
+		})
+		select {
+		case <-ctx.Done():
+			return Results{}, ctx.Err()
+		case x := <-ch:
+			if x.Err != nil {
+				return Results{}, x.Err
+			}
+			out = x.Val.(Results)
+		}
+	}
+	out.Hits = out.Hits[:min(len(out.Hits), min(50, r.Limit))]
+	return out, nil
+}

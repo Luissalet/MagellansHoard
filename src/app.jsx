@@ -1,0 +1,856 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  CompassRose,
+  Copy,
+  Check,
+  MagnifyingGlass,
+  GlobeHemisphereWest,
+  Books,
+  GithubLogo,
+  ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  BookmarkSimple,
+  Binoculars,
+  ClockCounterClockwise,
+  ArrowsClockwise,
+  X,
+  SlidersHorizontal,
+  FileArrowDown,
+  Link,
+  WarningCircle,
+  Browser,
+  CaretDown,
+  CaretRight,
+  Newspaper,
+  Trash,
+  FolderOpen,
+} from "@phosphor-icons/react";
+import "./style.css";
+
+const params = new URLSearchParams(location.search);
+const scope = /^[\w][\w.-]{0,80}$/.test(params.get("scope") || "")
+  ? params.get("scope")
+  : "personal";
+const collection = scope.charAt(0).toUpperCase() + scope.slice(1);
+const tags = {
+  readable: "Página leída",
+  missing: "Página retirada",
+  suspect: "Posible retirada",
+  redirect: "Redirección",
+  blocked: "Acceso limitado",
+  empty: "Sin texto",
+  unavailable: "Sin respuesta",
+  stale: "Copia anterior",
+};
+const kinds = [
+  ["web", "Web", GlobeHemisphereWest],
+  ["papers", "Estudios", Books],
+  ["code", "Código", GithubLogo],
+  ["news", "Noticias", Newspaper],
+];
+const stamp = (t) =>
+  t
+    ? new Date(t * 1000).toLocaleString("es-ES", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "Sin consultar";
+const hostname = (u) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+async function api(tool, args = {}) {
+  const res = await fetch("/api/ui/call", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "magellan_" + tool, arguments: args }),
+  });
+  const v = await res.json();
+  if (!res.ok) throw Error(v.error || "No se pudo completar la consulta");
+  return v;
+}
+function Contours() {
+  const canvas = useRef();
+  useEffect(() => {
+    const el = canvas.current,
+      ctx = el.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.strokeStyle = "#317368";
+    ctx.globalAlpha = 0.21;
+    for (let i = 0; i < 57; i++) {
+      ctx.beginPath();
+      for (let j = 0; j <= 360; j++) {
+        const a = (j * Math.PI) / 180,
+          r =
+            14 +
+            i * 5 +
+            Math.cos(3 * a + 0.02 * i) * (3 + i * 0.63) +
+            Math.sin(a * 7 + i * 0.06) * i * 0.25;
+        ctx.lineTo(312 + r * Math.cos(a) * 1.31, 97 + r * Math.sin(a));
+      }
+      ctx.stroke();
+    }
+  }, []);
+  return <canvas aria-hidden ref={canvas} width="940" height="500" />;
+}
+function Source({ h, active, onPick, children }) {
+  return (
+    <button className={"row " + (active ? "active" : "")} onClick={onPick}>
+      <small>
+        {h.unread && <b className="badge">Cambios</b>}
+        {h.host || hostname(h.url)}
+        {h.engine && <span>{h.engine}</span>}
+        {h.minutes > 0 && <ClockCounterClockwise />}
+      </small>
+      <strong>{h.title || h.url}</strong>
+      {h.snippet && <span className="summary">{h.snippet}</span>}
+      {h.published && <small>{h.published.slice(0, 10)}</small>}
+      {children}
+    </button>
+  );
+}
+function App() {
+  const [tab, setTab] = useState("search"),
+    [text, input] = useState(""),
+    [data, set] = useState(null),
+    [item, pick] = useState(null),
+    [page, read] = useState(null);
+  const [filter, toggle] = useState(false),
+    [advanced, depth] = useState(false),
+    [source, mode] = useState("web"),
+    [busy, wait] = useState(""),
+    [err, warn] = useState(""),
+    [library, list] = useState([]),
+    [status, info] = useState({}),
+    [note, edit] = useState(""),
+    [saved, record] = useState(null),
+    [copy, copied] = useState(false),
+    [version, rev] = useState(0),
+    [terms, find] = useState("");
+  const form = useRef(),
+    counter = useRef(0);
+  const cards = library.filter((c) => tab !== "watch" || c.minutes);
+  const visible = (tab === "search" ? data?.hits || [] : cards).filter((c) =>
+    (c.title + " " + c.url + " " + (c.snippet || ""))
+      .toLowerCase()
+      .includes(terms.toLowerCase()),
+  );
+  const act = (action, fields = {}) =>
+    api("library", { scope, action, ...fields });
+  async function load() {
+    const [book, status] = await Promise.all([act("list"), api("status")]);
+    list(book.items);
+    info(status);
+  }
+  useEffect(() => {
+    load().catch((e) => warn(e.message));
+    const t = setInterval(() => load().catch(() => {}), 45000);
+    return () => clearInterval(t);
+  }, []);
+  function clear() {
+    counter.current++;
+    pick(null);
+    read(null);
+    record(null);
+    rev(0);
+    wait("");
+    warn("");
+    copied(false);
+  }
+  function go(t) {
+    clear();
+    find("");
+    setTab(t);
+    load().catch((e) => warn(e.message));
+  }
+  async function run(label, job, done) {
+    const n = ++counter.current;
+    wait(label);
+    warn("");
+    try {
+      const res = await job();
+      if (n === counter.current) {
+        done(res);
+        load().catch(() => {});
+      }
+    } catch (e) {
+      if (n === counter.current) warn(e.message);
+    } finally {
+      if (n === counter.current) wait("");
+    }
+  }
+  function apply(c) {
+    record(c);
+    edit(c.note);
+    rev(0);
+    if (c.versions?.length)
+      read({ ...c.versions[0], url: c.url, title: c.title, links: [] });
+    else read({ state: c.last_attempt, url: c.url, title: c.title });
+  }
+  function select(h) {
+    clear();
+    pick(h);
+    const existing = library.find((x) => x.url === h.url);
+    if (tab !== "search" || existing) {
+      run(
+        "Abriendo fuente",
+        () => act("get", { id: h.id || existing.id }),
+        apply,
+      );
+      return;
+    }
+    const p = data?.pages?.find((p) => p.url === h.url);
+    if (p) read({ ...p, excerpt: true });
+    else run("Leyendo página", () => api("read", { url: h.url }), read);
+  }
+  async function search(e) {
+    e.preventDefault();
+    const f = new FormData(form.current),
+      q = text.trim();
+    if (!q) return;
+    clear();
+    find("");
+    set(null);
+    setTab("search");
+    if (/^https?:\/\//i.test(q)) {
+      const h = { title: q, url: q };
+      set({ hits: [h] });
+      pick(h);
+      run("Leyendo página", () => api("read", { url: q }), read);
+      return;
+    }
+    const [query, ...queries] = q
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const options = {
+      query,
+      source,
+      limit: advanced ? 6 : 20,
+      domain: f.get("domain") || "",
+      exclude: f.get("exclude") || "",
+      freshness_days: Number(f.get("days") || 0),
+      fresh: f.has("fresh"),
+    };
+    if (advanced) options.queries = queries;
+    run(
+      advanced ? "Contrastando fuentes" : "Buscando fuentes",
+      () => api(advanced ? "research" : "search", options),
+      (v) => {
+        set(v);
+        if (v.pages?.length) {
+          pick(v.hits[0]);
+          read({ ...v.pages[0], excerpt: true });
+        }
+      },
+    );
+  }
+  function change(action, fields) {
+    run("Guardando", () => act(action, { id: saved?.id, ...fields }), apply);
+  }
+  function explore(e) {
+    e.preventDefault();
+    const query = new FormData(e.target).get("explore");
+    run(
+      "Explorando enlaces del sitio",
+      () => api("explore", { url: item.url, query, limit: 4 }),
+      (v) => {
+        if (!v.hits?.length) {
+          warn("No hay enlaces coincidentes en esta página.");
+          return;
+        }
+        find("");
+        set(v);
+        setTab("search");
+        record(null);
+        rev(0);
+        pick(v.hits[0]);
+        read({ ...v.pages[0], excerpt: true });
+      },
+    );
+  }
+  function refresh(tier = "auto") {
+    rev(0);
+    if (saved)
+      run("Comprobando", () => act("refresh", { id: saved.id, tier }), apply);
+    else
+      run(
+        "Leyendo página",
+        () => api("read", { url: item.url, tier, fresh: true }),
+        read,
+      );
+  }
+  function cite(h) {
+    return (h.title || h.url) + " — " + h.url;
+  }
+  function exportSources() {
+    const blob = new Blob(
+      [
+        visible
+          .map((h) => "- " + cite(h) + (h.note ? "\n  " + h.note : ""))
+          .join("\n"),
+      ],
+      { type: "text/markdown" },
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fuentes-" + scope + ".md";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const view = version ? saved?.versions[version] : page;
+  const state = view?.state;
+  const alert = library.filter((x) => x.unread).length;
+  const home = tab === "search" && !data;
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <button
+            className="brand"
+            onClick={() => {
+              go("search");
+              set(null);
+              input("");
+            }}
+          >
+            <CompassRose size={33} weight="duotone" />
+            Magellan
+          </button>
+          <nav>
+            {[
+              ["search", "Explorar", MagnifyingGlass],
+              ["library", "Biblioteca", BookmarkSimple],
+              ["watch", "Vigilancia", Binoculars],
+            ].map(([k, label, Icon]) => (
+              <button
+                key={k}
+                aria-current={tab === k ? "page" : undefined}
+                onClick={() => go(k)}
+              >
+                <Icon />
+                {label}
+                {k === "library" && alert > 0 && (
+                  <b className="badge">{alert}</b>
+                )}
+              </button>
+            ))}
+          </nav>
+          <span className="scope" title="Colección de origen">
+            <FolderOpen />
+            {collection}
+          </span>
+        </div>
+      </header>
+      <main className={item ? "selected" : ""}>
+        {tab === "search" ? (
+          <section className={home ? "intro" : "trim"}>
+            {home && (
+              <>
+                <Contours />
+                <div className="eyebrow">MESA DE INVESTIGACIÓN</div>
+                <h1>¿Qué quieres investigar?</h1>
+              </>
+            )}
+            <form ref={form} onSubmit={search}>
+              <div className="box">
+                <MagnifyingGlass size={23} />
+                <textarea
+                  rows={advanced ? 3 : 1}
+                  value={text}
+                  onChange={(e) => input(e.target.value)}
+                  aria-label="Consulta"
+                  placeholder={
+                    advanced
+                      ? "Una consulta por línea, hasta cinco"
+                      : "Busca un tema o pega la URL de una página"
+                  }
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      (!advanced || e.ctrlKey || e.metaKey)
+                    ) {
+                      e.preventDefault();
+                      form.current.requestSubmit();
+                    }
+                  }}
+                />
+                <button className="primary" disabled={!text.trim() || !!busy}>
+                  {advanced ? "Investigar" : "Buscar"}
+                  <ArrowRight />
+                </button>
+              </div>
+              <div className="control">
+                {kinds.map(([id, label, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={source === id}
+                    onClick={() => mode(id)}
+                  >
+                    <Icon />
+                    {label}
+                  </button>
+                ))}
+                <button
+                  className="push"
+                  type="button"
+                  aria-pressed={advanced}
+                  onClick={() => {
+                    if (advanced) input(text.split("\n")[0]);
+                    depth(!advanced);
+                  }}
+                >
+                  <Binoculars />
+                  Contrastar
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={filter}
+                  onClick={() => toggle(!filter)}
+                >
+                  <SlidersHorizontal />
+                  Filtros
+                </button>
+              </div>
+              {advanced && (
+                <p>
+                  Se abrirán hasta seis páginas para comparar sus contenidos.
+                  Pulsa Ctrl + Intro para investigar.
+                </p>
+              )}
+              {filter && (
+                <div className="filters">
+                  <label>
+                    Dominio
+                    <input name="domain" placeholder="ejemplo.org" />
+                  </label>
+                  <label>
+                    Excluir
+                    <input
+                      name="exclude"
+                      placeholder="Palabras separadas por comas"
+                    />
+                  </label>
+                  <label>
+                    Antigüedad
+                    <select name="days">
+                      <option value="0">Cualquiera</option>
+                      {[
+                        [1, "Un día"],
+                        [7, "Una semana"],
+                        [30, "Un mes"],
+                        [365, "Un año"],
+                      ].map(([n, l]) => (
+                        <option key={n} value={n}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" name="fresh" />
+                    Omitir caché
+                  </label>
+                </div>
+              )}
+            </form>
+          </section>
+        ) : (
+          <div className="intro sub">
+            <Contours />
+            <div className="eyebrow">{collection.toUpperCase()}</div>
+            <h1>
+              {tab === "watch" ? "Páginas vigiladas" : "Fuentes guardadas"}
+            </h1>
+          </div>
+        )}
+        {err && (
+          <div role="alert">
+            <WarningCircle />
+            {err}
+            <button onClick={() => warn("")} aria-label="Cerrar aviso">
+              <X />
+            </button>
+          </div>
+        )}
+        {busy && (
+          <div className="loading" role="status">
+            {busy}…
+            <button
+              onClick={() => {
+                counter.current++;
+                wait("");
+              }}
+            >
+              Dejar de esperar
+            </button>
+          </div>
+        )}
+        {home ? (
+          <div className="start">
+            <section>
+              <h2>{library.length ? "Últimas fuentes" : "Para empezar"}</h2>
+              {library.length
+                ? library.slice(0, 4).map((c) => (
+                    <Source
+                      key={c.id}
+                      h={c}
+                      onPick={() => {
+                        setTab("library");
+                        clear();
+                        pick(c);
+                        run(
+                          "Abriendo fuente",
+                          () => act("get", { id: c.id }),
+                          apply,
+                        );
+                      }}
+                    />
+                  ))
+                : [
+                    ["web", "Cartografía histórica de España", "Web"],
+                    ["papers", "Migración de las aves", "Estudios"],
+                    ["code", "Open source browser automation", "Código"],
+                  ].map(([k, q, t]) => (
+                    <button
+                      key={k}
+                      className="sample"
+                      onClick={() => {
+                        input(q);
+                        mode(k);
+                        form.current.querySelector("textarea").focus();
+                      }}
+                    >
+                      <span>{t}</span>
+                      {q}
+                      <ArrowRight />
+                    </button>
+                  ))}
+            </section>
+            <aside>
+              <h2>Actividad</h2>
+              <dl>
+                {[
+                  ["Fuentes guardadas", library.length],
+                  ["Cambios sin leer", alert],
+                  ["Consultas del motor", status.queries ?? "—"],
+                  ["Respuestas reutilizadas", status.cache_hits ?? "—"],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
+          </div>
+        ) : (
+          <div className="desk">
+            <section className="results">
+              <div className="toolbar">
+                <h2>
+                  {visible.length} {visible.length === 1 ? "fuente" : "fuentes"}
+                </h2>
+                {tab === "search" && data?.cached && <small>Caché</small>}
+                <button
+                  title="Exportar fuentes en Markdown"
+                  aria-label="Exportar fuentes"
+                  disabled={!visible.length}
+                  onClick={exportSources}
+                >
+                  <FileArrowDown size={20} />
+                </button>
+              </div>
+              <input
+                type="search"
+                value={terms}
+                onChange={(e) => find(e.target.value)}
+                placeholder="Filtrar por título o dominio"
+                aria-label="Filtrar resultados"
+              />
+              {tab === "search" &&
+                Object.keys(data?.errors || {}).length > 0 && (
+                  <details>
+                    <summary>Algunos motores no respondieron</summary>
+                    {Object.entries(data.errors).map(([k, v]) => (
+                      <p key={k}>
+                        {k} · {v}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              {!visible.length && (
+                <p>
+                  {terms
+                    ? "Prueba otro filtro."
+                    : tab === "search"
+                      ? "No hay resultados utilizables. Prueba otra consulta o fuente."
+                      : tab === "watch"
+                        ? "Abre una fuente guardada y elige una frecuencia de revisión."
+                        : "Guarda una fuente desde Explorar para leerla aquí."}
+                </p>
+              )}
+              {visible.map((h) => {
+                const state =
+                  h.last_attempt ||
+                  data?.pages?.find((p) => p.url === h.url)?.state;
+                return (
+                  <Source
+                    key={h.url}
+                    h={h}
+                    active={h.url === item?.url}
+                    onPick={() => select(h)}
+                  >
+                    {state && (
+                      <span className={"tag " + state}>{tags[state]}</span>
+                    )}
+                  </Source>
+                );
+              })}
+            </section>
+            <article>
+              {!item ? (
+                <div className="idle">
+                  <Newspaper size={54} weight="duotone" />
+                  <h2>Lectura de fuentes</h2>
+                  <p>
+                    Elige un resultado para comprobar el enlace, leer la página
+                    y comparar sus versiones.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="tools">
+                    <button onClick={clear}>
+                      <ArrowLeft />
+                      Volver
+                    </button>
+                    <button
+                      className="push"
+                      disabled={!!busy}
+                      onClick={() => refresh()}
+                      title="Actualizar"
+                    >
+                      <ArrowsClockwise />
+                      Revisar
+                    </button>
+                    <button
+                      disabled={!!busy}
+                      onClick={() => refresh("browser")}
+                      title="Leer con el navegador del Hub"
+                    >
+                      <Browser />
+                      Renderizar
+                    </button>
+                    <button
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(cite(item));
+                          copied(true);
+                        } catch {
+                          warn("No se pudo copiar.");
+                        }
+                      }}
+                    >
+                      {copy ? <Check /> : <Copy />}
+                      {copy ? "Copiada" : "Citar"}
+                    </button>
+                    {!saved && (
+                      <button
+                        className="primary"
+                        disabled={!!busy}
+                        onClick={() =>
+                          change("save", { title: item.title, url: item.url })
+                        }
+                      >
+                        <BookmarkSimple />
+                        Guardar
+                      </button>
+                    )}
+                  </div>
+                  <div className="paper">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {hostname(item.url)} <ArrowUpRight />
+                    </a>
+                    <h2>{view?.title || item.title}</h2>
+                    {saved && (
+                      <div className="watch">
+                        <label>
+                          Revisar
+                          <select
+                            aria-label="Frecuencia"
+                            disabled={!!busy}
+                            value={saved.minutes}
+                            onChange={(e) =>
+                              change("watch", {
+                                minutes: Number(e.target.value),
+                              })
+                            }
+                          >
+                            {[
+                              [0, "Manualmente"],
+                              [15, "Cada 15 min"],
+                              [60, "Cada hora"],
+                              [360, "Cada 6 h"],
+                              [1440, "Cada día"],
+                            ].map(([n, l]) => (
+                              <option key={n} value={n}>
+                                {l}
+                              </option>
+                            ))}
+                            {![0, 15, 60, 360, 1440].includes(
+                              saved.minutes,
+                            ) && (
+                              <option value={saved.minutes}>
+                                {saved.minutes} min
+                              </option>
+                            )}
+                          </select>
+                        </label>
+                        {!!saved.versions?.length && (
+                          <label>
+                            Versión
+                            <select
+                              aria-label="Versión"
+                              value={version}
+                              onChange={(e) => rev(Number(e.target.value))}
+                            >
+                              {saved.versions.map((v, i) => (
+                                <option key={i} value={i}>
+                                  {stamp(v.at)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {saved.unread && (
+                          <button onClick={() => change("seen")}>
+                            Marcar leído
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {saved?.last_attempt && saved.last_attempt !== state && (
+                      <p role="alert">
+                        Último intento · {tags[saved.last_attempt]}. Se conserva
+                        la lectura anterior.
+                      </p>
+                    )}
+                    {view && (
+                      <>
+                        <div className="meta">
+                          <span className={"tag " + state}>{tags[state]}</span>{" "}
+                          {view.status || ""} {view.tier} · {stamp(view.at)}
+                        </div>
+                        {state === "redirect" && (
+                          <p className="caution">
+                            El destino ha cambiado. Comprueba que sea la misma
+                            ficha antes de usarla como referencia.
+                          </p>
+                        )}
+                        {view.final_url && view.final_url !== item.url && (
+                          <a
+                            href={view.final_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {view.final_url} <ArrowUpRight />
+                          </a>
+                        )}
+                        {view.error && <p>{view.error}</p>}
+                        {(view.added || view.removed) && (
+                          <details open>
+                            <summary>Cambios desde la versión anterior</summary>
+                            {view.added?.map((s) => (
+                              <ins key={s}>{s}</ins>
+                            ))}
+                            {view.removed?.map((s) => (
+                              <del key={s}>{s}</del>
+                            ))}
+                          </details>
+                        )}
+                      </>
+                    )}
+                    {saved && (
+                      <details>
+                        <summary>Notas de esta fuente</summary>
+                        <textarea
+                          rows={3}
+                          value={note}
+                          onChange={(e) => edit(e.target.value)}
+                          aria-label="Notas"
+                        />
+                        <button
+                          disabled={saved.note === note || !!busy}
+                          onClick={() => change("note", { note })}
+                        >
+                          Guardar nota
+                        </button>
+                      </details>
+                    )}
+                    {view?.text ? (
+                      <div className="story">{view.text}</div>
+                    ) : (
+                      item.snippet && (
+                        <p>
+                          <b>Extracto del buscador</b>
+                          <br />
+                          {item.snippet}
+                        </p>
+                      )
+                    )}
+                    {view?.excerpt && (
+                      <button className="primary" onClick={() => refresh()}>
+                        Ampliar lectura
+                      </button>
+                    )}
+                    {view?.links?.length > 0 && (
+                      <form className="box" onSubmit={explore}>
+                        <input
+                          name="explore"
+                          required
+                          aria-label="Explorar este sitio"
+                          placeholder="Palabras en los enlaces del sitio"
+                        />
+                        <button disabled={!!busy}>Explorar enlaces</button>
+                      </form>
+                    )}
+                    {view?.links?.length > 0 && (
+                      <details>
+                        <summary>
+                          Enlaces de la página · {view.links.length}
+                        </summary>
+                        {view.links.map((h) => (
+                          <a
+                            className="out"
+                            key={h.url}
+                            href={h.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {h.title} <ArrowUpRight />
+                          </a>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                </>
+              )}
+            </article>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

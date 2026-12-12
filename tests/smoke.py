@@ -1,0 +1,114 @@
+"""Exercise the compiled app and native MCP with temporary settings and no live user data."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import httpx
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from playwright.sync_api import sync_playwright, expect
+
+
+class Source(BaseHTTPRequestHandler):
+    def answer(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode())
+
+    def do_GET(self):
+        self.answer({"results":[{"url":"https://example.org/map","title":"Cartografía de los océanos",
+                                 "content":"Atlas ilustrado y rutas de navegación.", "engine":"demo"}]})
+
+    def do_POST(self):
+        body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.path=="/api/web/fetch" and body["profile"]=="public"
+        self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],
+                     "extract":{"title":"Cartografía de los océanos","text":"Atlas de prueba.\nTexto de la página."}})
+
+
+async def tools(binary,env):
+    params=StdioServerParameters(command=str(binary), args=["mcp"], env=env)
+    async with stdio_client(params) as (read,write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            assert len((await session.list_tools()).tools)>=5
+            for name,args in [("search",{"query":"maps"}),("research",{"queries":["maps","atlas"]}),
+                              ("read",{"url":"https://example.org/map"}),("library",{"action":"list","scope":"demo"}),
+                              ("status",{})]:
+                r=await session.call_tool("magellan_"+name,args)
+                assert not r.isError, r.content
+                if name=="research": assert r.structuredContent["pages"][0]["state"]=="readable"
+                if name=="library": assert r.structuredContent["items"][0]["minutes"]==60
+
+
+def check():
+    binary=Path(__file__).resolve().parents[1]/("magellan.exe" if os.name=="nt" else "magellan")
+    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),Source) as mock:
+        threading.Thread(target=mock.serve_forever,daemon=True).start()
+        endpoint=f"http://127.0.0.1:{mock.server_port}"
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            port=sock.getsockname()[1]
+        settings={"port":port,"hub":endpoint,"searx":endpoint}
+        if os.getenv("MAGELLAN_TEST_SSH"):
+            settings["ssh"]=os.environ["MAGELLAN_TEST_SSH"]
+        Path(tmp,"settings.json").write_text(json.dumps(settings))
+        env=dict(os.environ,MAGELLAN_DATA_DIR=tmp)
+        url=f"http://127.0.0.1:{port}"
+        proc=subprocess.Popen([str(binary),"serve"],env=env)
+        try:
+            for _ in range(50):
+                try:
+                    if httpx.get(url+"/api/health").status_code==200: break
+                except httpx.HTTPError: time.sleep(.1)
+            if settings.get("ssh"):
+                for src in ("web","web","papers","code"):
+                    v=httpx.post(url+"/api/ui/call",json={"name":"magellan_search","arguments":{"source":src,"query":"cartography"}},headers={"Origin":url},timeout=22)
+                    print(src,v.elapsed.total_seconds(),len(v.json()["hits"]),v.json()["errors"],v.json()["cached"])
+                return
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(channel=os.getenv("MAGELLAN_BROWSER","chrome"))
+                for width in (1440,390):
+                    p=browser.new_page(viewport={"width":width,"height":920},color_scheme="light")
+                    errors=[]
+                    p.on("pageerror",lambda e: errors.append(str(e)))
+                    def shot(name):
+                        assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                        if os.getenv("MAGELLAN_SHOTS"):
+                            p.screenshot(path=str(Path(os.environ["MAGELLAN_SHOTS"])/f"{name}-{width}.png"))
+                    p.goto(url+"/?scope=demo")
+                    p.get_by_role("heading",name="¿Qué quieres investigar?").wait_for()
+                    p.evaluate("document.fonts.ready")
+                    shot("home")
+                    p.get_by_label("Consulta",exact=True).fill("atlas")
+                    p.get_by_role("button",name="Buscar",exact=True).click()
+                    p.get_by_text("Cartografía de los océanos",exact=True).first.click()
+                    expect(p.get_by_text("Página leída",exact=True).first).to_be_visible()
+                    if width==1440:
+                        p.get_by_role("button",name="Guardar",exact=True).click()
+                        p.get_by_label("Frecuencia").select_option("60")
+                    expect(p.get_by_label("Frecuencia")).to_have_value("60")
+                    shot("reading")
+                    p.get_by_role("button",name="Vigilancia").click()
+                    expect(p.get_by_text("Cartografía de los océanos",exact=True).first).to_be_visible()
+                    assert not errors,errors
+                    p.close()
+                browser.close()
+            asyncio.run(tools(binary,env))
+            print("Browser and MCP passed")
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+            mock.shutdown()
+
+
+if __name__=="__main__":
+    check()

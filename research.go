@@ -12,16 +12,19 @@ import (
 )
 
 type Page struct {
-	URL    string `json:"url"`
-	Final  string `json:"final_url"`
-	Title  string `json:"title"`
-	Status int    `json:"status"`
-	State  string `json:"state"`
-	Tier   string `json:"tier"`
-	Text   string `json:"text"`
-	Error  string `json:"error,omitempty"`
-	At     int64  `json:"at"`
-	Links  []Hit  `json:"links,omitempty"`
+	TextSHA    string    `json:"text_sha256,omitempty"`
+	TextLength int       `json:"text_length,omitempty"`
+	Passages   []Passage `json:"passages,omitempty"`
+	URL        string    `json:"url"`
+	Final      string    `json:"final_url"`
+	Title      string    `json:"title"`
+	Status     int       `json:"status"`
+	State      string    `json:"state"`
+	Tier       string    `json:"tier"`
+	Text       string    `json:"text"`
+	Error      string    `json:"error,omitempty"`
+	At         int64     `json:"at"`
+	Links      []Hit     `json:"links,omitempty"`
 }
 
 func links(src, base string) []Hit {
@@ -225,10 +228,11 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 			return nil, err
 		}
 		child.Links = nil
+		child.locate([]string{r.Query})
 		child.Text = clip(child.Text, 2400)
 		pages = append(pages, child)
 	}
-	return M{"hits": picks[:len(pages)], "pages": pages, "parent": p.Final}, nil
+	return M{"hits": picks[:len(pages)], "pages": pages, "parent": p.Final, "queries": []string{r.Query}}, nil
 }
 
 func (e *Engine) research(ctx context.Context, r Request) (any, error) {
@@ -287,12 +291,15 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	picks = append(picks, extra...)
 	picks = picks[:min(len(picks), r.Limit)]
 	pages := make([]Page, len(picks))
-	for i, h := range picks {
+	for i := range picks {
+		picks[i].Rank = i + 1
+		h := picks[i]
 		wg.Go(func() {
 			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
 			}
+			p.locate(queries)
 			p.Text = clip(p.Text, 2400)
 			p.Links = nil
 			pages[i] = p

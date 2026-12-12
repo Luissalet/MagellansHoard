@@ -422,6 +422,28 @@ article {
 .watch {
   margin: 17px 0;
 }
+.passage {
+  border-left: 3px solid var(--brand);
+  margin: 20px 0;
+  padding: 0 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.passage strong {
+  color: var(--brand);
+}
+.passage blockquote {
+  margin: 8px 0;
+  font: 18px/1.5 Source, Georgia, serif;
+  white-space: pre-wrap;
+}
+.passage footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  color: var(--sub);
+}
 .story {
   font:
     18px/1.74 Source,

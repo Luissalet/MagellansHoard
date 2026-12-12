@@ -246,3 +246,47 @@ func TestAPIBoundaries(t *testing.T) {
 		}
 	}
 }
+func TestPassages(t *testing.T) {
+	body := strings.Repeat("mapa 🧭 ", 500) + "En el océano la cartografía abisal mide profundidades. " + strings.Repeat("🌊 ", 500) + "Rumbo al norte en 2025."
+	p := Page{State: "readable", Text: body}
+	p.locate([]string{"mapa cartografia abisal", "norte 2025", "map", "que es el"})
+	if len(p.Passages) != 2 || p.TextLength != len([]rune(body)) || len(p.TextSHA) != 64 {
+		t.Fatal(p.Passages)
+	}
+	for i, s := range p.Passages {
+		if s.Start < 2400 || s.End-s.Start > 480 || s.Text != string([]rune(body)[s.Start:s.End]) || s.Query != i+1 || len(s.Matched) < 2 {
+			t.Fatal(s)
+		}
+	}
+	if !strings.Contains(p.Passages[0].Text, "cartografía abisal") || !strings.Contains(p.Passages[1].Text, "2025") {
+		t.Fatal(p.Passages)
+	}
+	for _, state := range []string{"redirect", "blocked", "stale", "missing", "suspect", "unavailable", "empty"} {
+		x := Page{State: state, Text: body}
+		x.locate([]string{"mapa"})
+		if len(x.Passages) != 0 || x.TextSHA != "" {
+			t.Fatal(state)
+		}
+	}
+}
+func TestDiversityAndEngineCredit(t *testing.T) {
+	a := Hit{Title: "A", URL: "https://abc.org/a", Engine: "one+two"}
+	b := a
+	b.Engine = "two+three+two"
+	if got := rank([]Hit{b}, Request{}, nil); got.Hits[0].Engine != "two+three" {
+		t.Fatal(got)
+	}
+	got := rank([]Hit{a, b, a, b}, Request{}, nil)
+	if len(got.Hits) != 1 || got.Hits[0].Engine != "one+two+three" {
+		t.Fatal(got)
+	}
+}
+func TestPassageBoundary(t *testing.T) {
+	for _, body := range []string{"🔍 inicio", "inicio" + strings.Repeat(" 🌐", 1000), strings.Repeat("x", 700) + " inicio " + strings.Repeat("y", 700)} {
+		p := Page{State: "readable", Text: body}
+		p.locate([]string{"inicio"})
+		if len(p.Passages) != 1 || !strings.Contains(p.Passages[0].Text, "inicio") {
+			t.Fatal(p)
+		}
+	}
+}

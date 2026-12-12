@@ -10,6 +10,12 @@ Buscador local y biblioteca de fuentes. La mesa de investigación permite consul
 - **Guardar** conserva una página y admite notas locales. Selecciona una frecuencia para vigilarla mientras el servicio está activo. El primer registro es silencioso. **Biblioteca** conserva hasta ocho versiones por página, con fragmentos añadidos y retirados. Una retirada, un cambio de destino y un bloqueo de acceso tienen estados distintos. Los errores y las copias obsoletas no sustituyen una versión válida.
 - Usa **Citar** para copiar un título y su dirección. Exporta la selección visible como Markdown desde el listado.
 
+## Pasajes de una fuente
+
+En **Contrastar** y **Explorar enlaces**, Magellan busca palabras de cada consulta en los primeros 48.000 caracteres del texto leído. Prioriza el tramo que reúne más términos distintos y, en caso de empate, el más corto. **Copiar pasaje** conserva el texto literal, la dirección final, las posiciones y la huella SHA-256 del texto completo del lector. **Ampliar lectura** vuelve a pedir la página. El sitio puede haber cambiado.
+
+Los pasajes son coincidencias de palabras. Comprueba el contexto antes de citar. Las páginas bloqueadas, retiradas, sospechosas, redirigidas o servidas desde una copia obsoleta no generan pasajes.
+
 ## Navegación en vivo
 
 Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lista contigua permite buscar controles, seguir enlaces, escribir en campos de búsqueda y pulsar Intro. El botón + abre otra pestaña. **Extraer datos** reúne encabezados, tablas y ofertas declaradas en JSON-LD. El texto y los datos estructurados proceden del sitio. Contrasta el precio, la disponibilidad y la fecha con la ficha. **Leer fuente** devuelve la dirección elegida al lector y su biblioteca.

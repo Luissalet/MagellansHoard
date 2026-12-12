@@ -198,7 +198,8 @@ function App() {
     clear();
     pick(h);
     const existing = library.find((x) => x.url === h.url);
-    if (tab !== "search" || existing) {
+    const p = data?.pages?.find((p) => p.url === h.url);
+    if (tab !== "search" || (existing && !p?.passages?.length)) {
       run(
         "Abriendo fuente",
         () => act("get", { id: h.id || existing.id }),
@@ -206,7 +207,6 @@ function App() {
       );
       return;
     }
-    const p = data?.pages?.find((p) => p.url === h.url);
     if (p) read({ ...p, excerpt: true });
     else run("Leyendo página", () => api("read", { url: h.url }), read);
   }
@@ -267,6 +267,7 @@ function App() {
           return;
         }
         find("");
+        copied(false);
         set(v);
         setTab("search");
         record(null);
@@ -665,8 +666,8 @@ function App() {
                         }
                       }}
                     >
-                      {copy ? <Check /> : <Copy />}
-                      {copy ? "Copiada" : "Citar"}
+                      {copy === true ? <Check /> : <Copy />}
+                      {copy === true ? "Copiada" : "Citar"}
                     </button>
                     {!saved && (
                       <button
@@ -805,6 +806,27 @@ function App() {
                         </button>
                       </details>
                     )}
+                    {view?.passages?.map((passage) => (
+                      <section className="passage" key={passage.query_index}>
+                        <strong>{data.queries[passage.query_index - 1]}</strong>
+                        <blockquote>{passage.text}</blockquote>
+                        <footer>
+                          <small>Caracteres {passage.start + 1}–{passage.end} de {view.text_length}</small>
+                          <button onClick={async () => {
+                            const ref = `${view.title || item.title} — ${view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}`;
+                            try {
+                              await navigator.clipboard.writeText(`«${passage.text}»\n${ref}`);
+                              copied(passage.query_index);
+                            } catch {
+                              warn("No se pudo copiar.");
+                            }
+                          }}>
+                            <Copy /> {copy === passage.query_index ? "Pasaje copiado" : "Copiar pasaje"}
+                          </button>
+                        </footer>
+                      </section>
+                    ))}
+                    {view?.passages?.length > 0 && <strong>Inicio de la página</strong>}
                     {view?.text ? (
                       <div className="story">{view.text}</div>
                     ) : (

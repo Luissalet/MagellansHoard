@@ -316,6 +316,20 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 func normalizedDomain(raw string) string {
 	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "www.")
 }
+
+// Keep provider order, but credit a provider only once across query variants.
+func mergeEngines(names string) string {
+	seen := map[string]bool{}
+	var unique []string
+	for _, name := range strings.Split(names, "+") {
+		name = strings.TrimSpace(name)
+		if name != "" && !seen[name] {
+			seen[name] = true
+			unique = append(unique, name)
+		}
+	}
+	return strings.Join(unique, "+")
+}
 func rank(items []Hit, r Request, errors map[string]string) Results {
 	r.Domain = normalizedDomain(r.Domain)
 	out := Results{Hits: []Hit{}, Errors: errors, Engines: []string{}, At: time.Now().Unix()}
@@ -346,17 +360,18 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		if skip {
 			continue
 		}
+		h.Engine = mergeEngines(h.Engine)
 		for _, s := range strings.Split(h.Engine, "+") {
-			engines[s] = true
+			if s != "" {
+				engines[s] = true
+			}
 		}
 		if pos, ok := seen[key]; ok {
 			old := &out.Hits[pos]
 			if len(old.Snippet) < len(h.Snippet) {
 				old.Snippet = h.Snippet
 			}
-			if !strings.Contains("+"+old.Engine+"+", "+"+h.Engine+"+") {
-				old.Engine += "+" + h.Engine
-			}
+			old.Engine = mergeEngines(old.Engine + "+" + h.Engine)
 			continue
 		}
 		seen[key] = len(out.Hits)

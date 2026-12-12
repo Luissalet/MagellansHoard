@@ -16,6 +16,9 @@ from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright, expect
 
 
+BODY = "Atlas de prueba.\n" + "🧭 Índice de rutas. " * 180 + "La cartografía abisal mide profundidades."
+
+
 class Source(BaseHTTPRequestHandler):
     def answer(self, data):
         self.send_response(200)
@@ -31,7 +34,7 @@ class Source(BaseHTTPRequestHandler):
         body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert self.path=="/api/web/fetch" and body["profile"]=="public"
         self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],
-                     "extract":{"title":"Cartografía de los océanos","text":"Atlas de prueba.\nTexto de la página."}})
+                     "extract":{"title":"Cartografía de los océanos","text":BODY}})
 
 
 async def tools(binary,env):
@@ -52,12 +55,23 @@ async def tools(binary,env):
                     assert stale.isError
                 finally:
                     await session.call_tool("magellan_browser",{"op":"close","session":sid})
-            for name,args in [("search",{"query":"maps"}),("research",{"queries":["maps","atlas"]}),
+            for name,args in [("search",{"query":"maps"}),("research",{"queries":["maps","cartografia abisal"]}),
                               ("read",{"url":"https://example.org/map"}),("library",{"action":"list","scope":"demo"}),
                               ("status",{})]:
                 r=await session.call_tool("magellan_"+name,args)
                 assert not r.isError, r.content
-                if name=="research": assert r.structuredContent["pages"][0]["state"]=="readable"
+                if name=="research":
+                    page = r.structuredContent["pages"][0]
+                    passage = page["passages"][0]
+                    assert passage["query_index"] == 2 and passage["start"] > 2400
+                    assert "abisal" in passage["text"] == BODY[passage["start"]:passage["end"]]
+                    assert "abisal" not in page["text"]
+                    focused = await session.call_tool("magellan_read", {"url":page["url"], "query":"cartografia abisal"})
+                    assert focused.structuredContent["passages"][0]["text"] == passage["text"]
+                    assert not focused.structuredContent["text"]
+                if name=="read":
+                    import hashlib
+                    assert page["text_sha256"] == r.structuredContent["text_sha256"] == hashlib.sha256(BODY.encode()).hexdigest()
                 if name=="library": assert r.structuredContent["items"][0]["minutes"]==60
 
 
@@ -100,6 +114,12 @@ def check():
                     p.get_by_role("heading",name="¿Qué quieres investigar?").wait_for()
                     p.evaluate("document.fonts.ready")
                     shot("home")
+                    p.get_by_role("button",name="Contrastar",exact=True).click()
+                    p.get_by_label("Consulta",exact=True).fill("cartografia abisal")
+                    p.get_by_role("button",name="Investigar",exact=True).click()
+                    expect(p.locator(".passage blockquote")).to_contain_text("mide profundidades")
+                    shot("passage")
+                    p.goto(url+"/?scope=demo")
                     p.get_by_label("Consulta",exact=True).fill("atlas")
                     p.get_by_role("button",name="Buscar",exact=True).click()
                     p.get_by_text("Cartografía de los océanos",exact=True).first.click()

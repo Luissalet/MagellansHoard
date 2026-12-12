@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"golang.org/x/net/html"
-	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -85,11 +84,7 @@ func pageState(p Page, blocked, ok bool) string {
 	if !ok || p.Status >= 400 || identity(p.Final) == "" {
 		return "unavailable"
 	}
-	a, _ := url.Parse(p.URL)
-	b, _ := url.Parse(p.Final)
-	if !strings.EqualFold(strings.TrimPrefix(a.Hostname(), "www."), strings.TrimPrefix(b.Hostname(), "www.")) ||
-		(strings.Trim(a.Path, "/") != strings.Trim(b.Path, "/") && strings.HasPrefix(strings.Trim(a.Path, "/")+"/", strings.Trim(b.Path, "/")+"/")) ||
-		(b.Path != a.Path && (b.Path == "/" || b.Path == "")) {
+	if identity(p.Final) != identity(p.URL) {
 		return "redirect"
 	}
 	low := strings.ToLower(p.Title + " " + clip(p.Text, 280))
@@ -100,9 +95,6 @@ func pageState(p Page, blocked, ok bool) string {
 	}
 	if strings.TrimSpace(p.Text) == "" {
 		return "empty"
-	}
-	if identity(p.Final) != identity(p.URL) {
-		return "redirect"
 	}
 	return "readable"
 }
@@ -254,7 +246,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	merged := rank(all, r, issues)
 	// Read distinct hosts first, then additional pages from the same host.
-	var picks, extra []Hit
+	picks, extra := []Hit{}, []Hit{}
 	hosts := map[string]bool{}
 	for _, h := range merged.Hits {
 		if hosts[h.Host] {

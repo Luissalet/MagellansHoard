@@ -91,12 +91,15 @@ func TestResearch(t *testing.T) {
 }
 func TestDomainAndExclusions(t *testing.T) {
 	items := []Hit{{Title: "topic", URL: "https://sub.example.org/index"}, {Title: "topic", URL: "https://badexample.org"}, {Title: "sponsored", URL: "https://example.org/ad"}}
-	v := rank(items, Request{Domain: "example.org", Exclude: "sponsored"}, nil)
+	v := rank(items, Request{Domain: " WWW.Example.ORG ", Exclude: "sponsored"}, nil)
 	if len(v.Hits) != 1 || v.Hits[0].Host != "sub.example.org" {
 		t.Fatal(v)
 	}
 }
 func TestEvidence(t *testing.T) {
+	if pageState(Page{URL: "https://example.org", Final: "https://example.org/", Status: 200, Text: "home"}, false, true) != "readable" {
+		t.Fatal("root slash")
+	}
 	p := Page{URL: "https://example.org/items/1", Final: "https://example.org/items", Status: 200, Text: "all"}
 	if pageState(p, false, true) != "redirect" {
 		t.Fatal("listing redirect")

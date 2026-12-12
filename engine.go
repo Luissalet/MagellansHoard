@@ -304,7 +304,11 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 	}
 	return rank(items, r, errors)
 }
+func normalizedDomain(raw string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "www.")
+}
 func rank(items []Hit, r Request, errors map[string]string) Results {
+	r.Domain = normalizedDomain(r.Domain)
 	out := Results{Hits: []Hit{}, Errors: errors, Engines: []string{}, At: time.Now().Unix()}
 	seen := map[string]int{}
 	engines := map[string]bool{}
@@ -363,7 +367,7 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 }
 func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	r.Query = clean(r.Query)
-	r.Domain = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.Domain)), "www.")
+	r.Domain = normalizedDomain(r.Domain)
 	if r.Query == "" || len(r.Query) > 3000 || r.Days < 0 || r.Days > 3650 || r.Domain != "" && !alias.MatchString(r.Domain) {
 		return Results{}, fmt.Errorf("invalid query, time range or domain")
 	}

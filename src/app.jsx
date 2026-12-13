@@ -1,6 +1,6 @@
 import { Places } from "./places";
 import { Commerce } from "./commerce";
-import { SearchOptions, searchOptions } from "./options";
+import { SearchOptions, searchOptions, domainOptions } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -43,6 +43,7 @@ const collection = scope.charAt(0).toUpperCase() + scope.slice(1);
 const tags = {
   readable: "Página leída",
   outside_dates: "Fuera del periodo",
+  outside_domains: "Dominio fuera de la selección",
   date_unconfirmed: "Publicación sin confirmar",
   missing: "Página retirada",
   suspect: "Posible retirada",
@@ -301,7 +302,7 @@ function App() {
     const p = data?.pages?.find((p) => p.url === h.url);
     if (
       tab !== "search" ||
-      (existing && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
+      (existing && !data?.domainRules && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
     ) {
       run(
         "Abriendo fuente",
@@ -311,7 +312,7 @@ function App() {
       return;
     }
     if (p) read({ ...p, excerpt: true });
-    else run("Leyendo página", () => api("read", { url: h.url }), read);
+    else run("Leyendo página", () => api("read", { url: h.url, ...data?.domainRules }), read);
   }
   async function search(e) {
     e.preventDefault();
@@ -327,13 +328,15 @@ function App() {
     const urls=lines.filter(isURL);
     const format=f.has("markdown")?"markdown":"text";
     const dates={published_from:f.get("published_from")||"",published_through:f.get("published_through")||""};
+    const domains=domainOptions(f);
+    const domainRules=Object.keys(domains).length?domains:undefined;
     if (urls.length && (lines.length>1||dates.published_from||dates.published_through)) {
       const queries=lines.filter(x=>!isURL(x));
       run("Leyendo fuentes",()=>api("research",{
-        urls,queries,format,...dates,fresh:f.has("fresh"),
+        urls,queries,format,...dates,...domains,fresh:f.has("fresh"),
         context_chars:queries.length?Number(f.get("context_chars")||0):0,
       }),v=>{
-        set(v);
+        set({...v,domainRules});
         const first=Math.max(0,v.pages.findIndex(p=>p.state==="readable"));
         pick(v.hits[first]);
         read({...v.pages[first],excerpt:true});
@@ -342,9 +345,9 @@ function App() {
     }
     if (isURL(q)) {
       const h = { title: q, url: q };
-      set({ hits: [h] });
+      set({ hits: [h],domainRules });
       pick(h);
-      run("Leyendo página", () => api("read", { url: q,format,fresh:f.has("fresh") }), read);
+      run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh") }), read);
       return;
     }
     const [query, ...queries] = q
@@ -356,7 +359,6 @@ function App() {
       source,
       ...searchOptions(f, source),
       limit: advanced ? 6 : 20,
-      domain: f.get("domain") || "",
       exclude: f.get("exclude") || "",
       freshness_days: Number(f.get("days") || 0),
       fresh: f.has("fresh"),
@@ -376,7 +378,7 @@ function App() {
       advanced ? "Contrastando fuentes" : "Buscando fuentes",
       () => api(advanced ? "research" : "search", options),
       (v) => {
-        set(v);
+        set({...v,domainRules});
         if (v.pages?.length) {
           const first = v.publication_window ? Math.max(0,v.pages.findIndex(p=>p.state==="readable")) : 0;
           pick(v.hits[first]);
@@ -414,7 +416,7 @@ function App() {
     rev(0);
     if (dateWindow) {
       run("Comprobando publicación", () => api("research", {
-        urls: [item.url], queries:data.queries || [], fresh:true, tier,
+        urls: [item.url], queries:data.queries || [], fresh:true, tier,...data.domainRules,
         format:page?.format==="markdown"?"markdown":"text",
         published_from:dateWindow.from, published_through:dateWindow.through,
       }), result=>{
@@ -437,7 +439,7 @@ function App() {
     else
       run(
         "Leyendo página",
-        () => api("read", { url: item.url, tier, fresh: true }),
+        () => api("read", { url: item.url, tier, fresh: true,...(tab==="search"?data?.domainRules:{}) }),
         read,
       );
   }
@@ -647,10 +649,6 @@ function App() {
                   {filter && (
                     <div className="filters">
                       <label>
-                        Dominio
-                        <input name="domain" placeholder="ejemplo.org" />
-                      </label>
-                      <label>
                         Excluir
                         <input
                           name="exclude"
@@ -829,6 +827,11 @@ function App() {
                       </p>
                     </details>
                   )}
+                  {tab === "search" && data?.domainRules && <p className="providers">
+                    {[data.domainRules.include_domains?.length && "Solo · "+data.domainRules.include_domains.join(", "),
+                      data.domainRules.exclude_domains?.length && "Excluidos · "+data.domainRules.exclude_domains.join(", ")]
+                      .filter(Boolean).join(" · ")}
+                  </p>}
                   {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">
@@ -978,7 +981,7 @@ function App() {
                           open={tr=>{
                             const trackParent={item,view};
                             clear();pick({url:tr.url,title:tr.label||tr.kind,trackParent});
-                            run("Leyendo pista",()=>api("read",{url:tr.url,tier:"http"}),read);
+                            run("Leyendo pista",()=>api("read",{url:tr.url,tier:"http",...data?.domainRules}),read);
                           }}
                         />}
                         {view?.publication && <details className="dateClaims">

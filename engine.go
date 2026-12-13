@@ -28,15 +28,17 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
-	PublishedFrom    string `json:"published_from,omitempty"`
-	PublishedThrough string `json:"published_through,omitempty"`
-	Country          string `json:"country,omitempty"`
-	PlaceID          int    `json:"place_id,omitempty"`
-	ForecastDays     int    `json:"forecast_days,omitempty"`
-	Format           string `json:"format,omitempty"`
-	ImageLicense     string `json:"image_license,omitempty"`
-	MinWidth         int    `json:"min_width,omitempty"`
-	MinHeight        int    `json:"min_height,omitempty"`
+	IncludeDomains   allowedDomains `json:"include_domains,omitempty"`
+	ExcludeDomains   []string       `json:"exclude_domains,omitempty"`
+	PublishedFrom    string         `json:"published_from,omitempty"`
+	PublishedThrough string         `json:"published_through,omitempty"`
+	Country          string         `json:"country,omitempty"`
+	PlaceID          int            `json:"place_id,omitempty"`
+	ForecastDays     int            `json:"forecast_days,omitempty"`
+	Format           string         `json:"format,omitempty"`
+	ImageLicense     string         `json:"image_license,omitempty"`
+	MinWidth         int            `json:"min_width,omitempty"`
+	MinHeight        int            `json:"min_height,omitempty"`
 	guest            bool
 	Postcode         string      `json:"postcode,omitempty"`
 	Province         string      `json:"province,omitempty"`
@@ -469,7 +471,7 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	r.Query = clean(r.Query)
 	r.Domain = normalizedDomain(r.Domain)
-	if r.Query == "" || len(r.Query) > 3000 || r.Days < 0 || r.Days > 3650 || r.Domain != "" && !alias.MatchString(r.Domain) {
+	if r.Query == "" || len(r.Query) > 3000 || r.Days < 0 || r.Days > 3650 || r.Domain != "" && !alias.MatchString(r.Domain) && !validDomain(r.Domain) {
 		return Results{}, fmt.Errorf("invalid query, time range or domain")
 	}
 	if r.Source == "" {

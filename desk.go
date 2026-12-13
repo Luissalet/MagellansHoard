@@ -170,6 +170,9 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			}
 		}
 		for _, u := range r.URLs {
+			if !r.allowsSource(u) {
+				return nil, fmt.Errorf("address outside allowed domains")
+			}
 			if _, ok := valid(u); !ok {
 				return nil, fmt.Errorf("public URLs only")
 			}
@@ -186,7 +189,7 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 		if title == "" {
 			title = r.URLs[0]
 		}
-		plan := Request{Schema: r.Schema, Languages: r.Languages, Prefer: r.Prefer, Channels: r.Channels, Page: r.Page, Queries: r.Queries, URLs: r.URLs, Fields: r.Fields, Source: r.Source, Domain: r.Domain, Exclude: r.Exclude, Days: r.Days, Tier: r.Tier, OCR: r.OCR, Depth: r.Depth, Budget: r.Budget, Exact: r.Exact}
+		plan := Request{IncludeDomains: r.IncludeDomains, ExcludeDomains: r.ExcludeDomains, Schema: r.Schema, Languages: r.Languages, Prefer: r.Prefer, Channels: r.Channels, Page: r.Page, Queries: r.Queries, URLs: r.URLs, Fields: r.Fields, Source: r.Source, Domain: r.Domain, Exclude: r.Exclude, Days: r.Days, Tier: r.Tier, OCR: r.OCR, Depth: r.Depth, Budget: r.Budget, Exact: r.Exact}
 		c = dossier{ID: randomID(), Title: clip(title, 180), Scope: r.Scope, Plan: plan, Sources: []source{}, Version: 1}
 		for _, u := range r.URLs {
 			c.enqueue(candidate{u, "direct", 0})
@@ -355,7 +358,7 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 func versionKey(id string, n int) string { return digest(fmt.Sprintf("%s/%d", id, n))[:48] }
 func (c *dossier) enqueue(h candidate) {
 	key := identity(h.URL)
-	if key == "" || len(c.Queue) >= 100 {
+	if key == "" || len(c.Queue) >= 100 || !c.Plan.allowsSource(h.URL) {
 		return
 	}
 	for _, p := range c.Sources {
@@ -382,6 +385,7 @@ func publisher(raw string) string {
 	return host
 }
 func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
+	c.Plan.checkSource(&p)
 	if p.State == "readable" && h.Depth < c.Plan.Depth {
 		links := append([]Hit{}, p.Links...)
 		terms := strings.Fields(searchText(strings.Join(c.Plan.Queries, " ")))
@@ -401,7 +405,7 @@ func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
 		if p.Table != nil {
 			table = p.Table.Revision
 		}
-		p.Snapshot = digest(table + c.ID + fmt.Sprint(c.Version) + p.URL + p.TextSHA + p.ImageSHA + p.FileSHA)[:48]
+		p.Snapshot = digest(table + c.ID + fmt.Sprint(c.Version) + p.URL + p.TextSHA + p.ImageSHA + p.FileSHA + p.CaptionSHA)[:48]
 		if err := e.store("evidence", p.Snapshot, p); err != nil {
 			return err
 		}
@@ -482,6 +486,8 @@ func (e *Engine) discover(ctx context.Context, c *dossier, qs []string) {
 		return
 	}
 	c.Queries = append(c.Queries, qs...)
+	excluded := combinedExclusions(rows)
+	canonical := videoAliases(rows)
 	seen := map[string]bool{}
 	for _, p := range c.Sources {
 		seen[p.Publisher] = true
@@ -497,7 +503,10 @@ func (e *Engine) discover(ctx context.Context, c *dossier, qs []string) {
 			if rank >= len(row.Hits) {
 				continue
 			}
-			h := row.Hits[rank]
+			if excluded.rejects(row.Hits[rank]) {
+				continue
+			}
+			h := canonical(row.Hits[rank])
 			group := publisher(h.URL)
 			pick := candidate{h.URL, h.Engine, 0}
 			if seen[group] {

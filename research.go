@@ -304,6 +304,9 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 }
 
 func (e *Engine) research(ctx context.Context, r Request) (any, error) {
+	if _, err := routes(r); err != nil {
+		return nil, err
+	}
 	if err := r.dateLimits(); err != nil {
 		return nil, err
 	}
@@ -343,6 +346,8 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	wg.Wait()
 	var all []Hit
+	excluded := combinedExclusions(rows)
+	canonical := videoAliases(rows)
 	issues := map[string]string{}
 	for j := 0; j < 24; j++ {
 		for i, row := range rows {
@@ -351,8 +356,8 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 					issues[fmt.Sprintf("%d/%s", i+1, k)] = v
 				}
 			}
-			if j < len(row.Hits) {
-				all = append(all, row.Hits[j])
+			if j < len(row.Hits) && !excluded.rejects(row.Hits[j]) {
+				all = append(all, canonical(row.Hits[j]))
 			}
 		}
 	}
@@ -392,6 +397,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 				p.State = "suspect"
 				p.Warning = "Too little text to establish article content"
 			}
+			r.checkSource(&p)
 			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil

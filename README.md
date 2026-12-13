@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+Search filters and cases support an optional list of up to six allowed host names and up to 32 excluded names. Both lists cover subdomains and exclusions take priority. Use ASCII host names separated by commas. Web searches run per site and locale, up to six combinations. Restrictions apply to results and evidence. Providers and the Hub may consult other hosts or follow redirects.
+
 Public page reads expose declared HTML captions, subtitles, descriptions and chapter links over HTTPS without query strings. Choose a track to read WebVTT, then locate phrases in the timed text. Each quotation indicates the interval of the relevant cues and offsets into the normalized transcript. Tracks are fetched only on request, without playing the media.
 
 **Videos** searches by topic and combines with web, images, papers, news and code. Results distinguish YouTube and Vimeo provider metadata from index links and public PeerTube listings in Sepia. Author, duration and publication are shown when available. Freshness excludes undated clips. Open the source and verify the actual recording or transcript before citing it.

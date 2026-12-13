@@ -51,6 +51,9 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 	for i, raw := range r.URLs {
 		raw = strings.TrimSpace(raw)
 		u, ok := valid(raw)
+		if !r.allowsSource(raw) {
+			return nil, fmt.Errorf("URL at position %d outside allowed domains", i+1)
+		}
 		if !ok {
 			return nil, fmt.Errorf("expected a public HTTP(S) URL at position %d", i+1)
 		}
@@ -77,6 +80,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 			if ctx.Err() != nil && p.State == "unavailable" {
 				p.Error = "batch deadline exceeded"
 			}
+			r.checkSource(&p)
 			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil

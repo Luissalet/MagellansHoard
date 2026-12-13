@@ -17,9 +17,12 @@ type pathRank struct {
 	Route string `json:"route"`
 	Rank  int    `json:"rank"`
 }
-type route struct{ source, language string }
+type route struct{ source, language, domain string }
 
 func routes(r Request) ([]route, error) {
+	if err := r.domainRules(); err != nil {
+		return nil, err
+	}
 	if r.Page < 0 || r.Page > 10 || len(r.Languages) > 3 || len(r.Prefer) > 8 || len(r.Channels) > 6 {
 		return nil, fmt.Errorf("up to 3 languages, 6 channels, 8 preferred domains and page 1–10")
 	}
@@ -61,13 +64,28 @@ func routes(r Request) ([]route, error) {
 		} else if c != "web" {
 			values = []string{""}
 		}
+		domains := []string{""}
+		if c == "web" && len(r.IncludeDomains) > 0 {
+			domains = r.IncludeDomains
+		}
 		for _, l := range values {
-			k := route{c, l}
-			if !seen[k] {
-				out = append(out, k)
-				seen[k] = true
+			for _, d := range domains {
+				k := route{c, l, sourceDomain(d)}
+				if !seen[k] {
+					out = append(out, k)
+					seen[k] = true
+				}
 			}
 		}
+	}
+	n := 0
+	for _, k := range out {
+		if k.source == "web" {
+			n++
+		}
+	}
+	if n > 6 {
+		return nil, fmt.Errorf("at most six web domain and language combinations")
 	}
 	return out, nil
 }
@@ -95,9 +113,17 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 		wg.Go(func() {
 			sub := r
 			sub.Source = k.source
+			if k.domain != "" && domainMatches(k.domain, r.ExcludeDomains) {
+				rows[i] = Results{Hits: []Hit{}, Engines: []string{}, Errors: map[string]string{}, At: time.Now().Unix()}
+				return
+			}
+			if k.domain != "" {
+				sub.Domain = k.domain
+			}
 			sub.language = k.language
 			sub.Limit = 50
-			rows[i], failures[i] = e.singleSearch(ctx, sub)
+			v, err := e.singleSearch(ctx, sub)
+			rows[i], failures[i] = r.filterSources(v), err
 		})
 	}
 	wg.Wait()
@@ -109,7 +135,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	// A preference can recover an absent publisher. Never widen a domain
 	// restriction or turn a suggested domain into a direct fetch.
 	focused := map[int]string{}
-	if r.Domain == "" && len(r.Prefer) > 0 {
+	if r.Domain == "" && r.IncludeDomains == nil && len(r.Prefer) > 0 {
 		var language string
 		for _, k := range list {
 			if k.source == "web" {
@@ -121,7 +147,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 			checked := map[string]bool{}
 			for _, domain := range r.Prefer {
 				d := normalizedDomain(domain)
-				if checked[d] {
+				if checked[d] || domainMatches(d, r.ExcludeDomains) {
 					continue
 				}
 				checked[d] = true
@@ -150,8 +176,8 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 					v.Errors = map[string]string{"search": err.Error()}
 				}
 				focused[len(list)] = d
-				list = append(list, route{"web", language})
-				rows = append(rows, v)
+				list = append(list, route{"web", language, ""})
+				rows = append(rows, r.filterSources(v))
 				if len(focused) == 2 {
 					break
 				}
@@ -160,7 +186,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	}
 	// Preserve the provider order on a single route. Cache unweighted route
 	// results so preferences can change without altering a shared entry.
-	if len(list) == 1 && len(r.Prefer) == 0 {
+	if len(list) == 1 && len(r.Prefer) == 0 && list[0].domain == "" {
 		v := rows[0]
 		v.Hits = v.Hits[:min(len(v.Hits), min(50, r.Limit))]
 		return v, nil
@@ -176,6 +202,9 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 		routeName := k.source
 		if k.language != "" {
 			routeName += "/" + k.language
+		}
+		if k.domain != "" {
+			routeName += "/" + k.domain
 		}
 		if d := focused[i]; d != "" {
 			routeName += "/" + d

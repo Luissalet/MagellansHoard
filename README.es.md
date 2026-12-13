@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En los filtros de búsqueda y en los expedientes, **Solo estos dominios** restringe las fuentes a una lista de hasta seis nombres de dominio. **Excluir dominios** admite hasta 32 excepciones y tiene prioridad. Ambos filtros incluyen subdominios. Usa nombres ASCII sin rutas y separa con comas. Las búsquedas web se reparten entre los sitios y los idiomas elegidos, con un máximo de seis combinaciones. El filtro afecta a los resultados y la evidencia. Los proveedores y el Hub pueden consultar otros dominios o seguir redirecciones.
+
 En la lectura de una página pública, **Pistas del medio** permite elegir subtítulos, descripciones o capítulos declarados mediante HTML. Solo aparecen enlaces HTTPS sin parámetros. Pulsa **Leer pista** para consultar un WebVTT y **Localizar** para buscar una frase. Cada cita muestra el intervalo de los subtítulos y la posición en el texto normalizado. La pista se lee al solicitarla, sin reproducir el medio.
 
 En **Vídeos** busca por tema y combina el canal con web, imágenes, estudios, noticias y código. Los resultados distinguen las fichas de YouTube y Vimeo de los enlaces de índice y los registros públicos de PeerTube en Sepia. Incluyen autor, duración y publicación cuando constan. La antigüedad máxima descarta los vídeos sin fecha del proveedor. Para comprobar afirmaciones abre la fuente y consulta la grabación o su transcripción.

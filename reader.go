@@ -205,6 +205,12 @@ func (e *Engine) preview(p *Page, queries []string, exact bool) {
 func validFormat(s string) bool { return s == "" || s == "text" || s == "markdown" }
 func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	var p Page
+	if err := r.domainRules(); err != nil {
+		return p, err
+	}
+	if !r.allowsSource(r.URL) {
+		return p, fmt.Errorf("address outside allowed domains")
+	}
 	var err error
 	if !validFormat(r.Format) {
 		return p, fmt.Errorf("use text or markdown")
@@ -226,6 +232,7 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
+	r.checkSource(&p)
 	if strings.TrimSpace(r.Query) != "" {
 		p.find([]string{r.Query}, r.Exact)
 		p.Text = ""

@@ -12,9 +12,18 @@ const list = (s) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
+export function domainOptions(form) {
+  const include=list(form.get("include_domains"));
+  const exclude=list(form.get("exclude_domains"));
+  return {
+    ...(include.length ? {include_domains:include}:{}),
+    ...(exclude.length ? {exclude_domains:exclude}:{}),
+  };
+}
 export function searchOptions(form, source) {
   const extra = form.getAll("extra");
   return {
+    ...domainOptions(form),
     languages: list(form.get("languages")),
     prefer: list(form.get("prefer")),
     page: Number(form.get("page") || 1),
@@ -31,6 +40,14 @@ export function SearchOptions() {
           placeholder="es-ES, en"
           title="Hasta tres códigos, separados por comas. Usa all para todos."
         />
+      </label>
+      <label>
+        Solo estos dominios
+        <input name="include_domains" placeholder="ejemplo.org, ejemplo.net" title="Incluye subdominios. Hasta seis combinaciones de dominio e idioma web."/>
+      </label>
+      <label>
+        Excluir dominios
+        <input name="exclude_domains" placeholder="foro.ejemplo.org" title="También excluye sus subdominios."/>
       </label>
       <label>
         Dominios preferidos

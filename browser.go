@@ -148,6 +148,9 @@ func (f *fleet) close(id string, v *voyage) {
 	}
 }
 func (f *fleet) run(ctx context.Context, r Request) (M, error) {
+	if r.Op == "guest_quote" && !r.guest {
+		return nil, fmt.Errorf("use magellan_quote")
+	}
 	if r.Op == "live" {
 		return f.live(r)
 	}
@@ -175,7 +178,7 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 			return nil, fmt.Errorf("interactive navigation requires a public HTTPS address")
 		}
 	}
-	initial := r.Op == "open" || r.Op == "personal" || r.Op == "resume_tabs"
+	initial := r.guest || r.Op == "open" || r.Op == "personal" || r.Op == "resume_tabs"
 	if initial {
 		var err error
 		id, v, err = f.launch(r.Op == "personal")
@@ -209,6 +212,9 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	if r.Op == "close" {
 		f.close(id, v)
 		return M{"closed": true}, nil
+	}
+	if r.guest {
+		defer f.close(id, v)
 	}
 	if !v.lock.TryLock() {
 		return nil, fmt.Errorf("session busy")
@@ -302,6 +308,9 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 			result["recording"] = v.log.on
 			result["timeline"] = append([]sample{}, v.log.frames...)
 		}
+	}
+	if r.guest {
+		return result, nil
 	}
 	result["session"] = id
 	if v.personal {

@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Contrastar búsquedas y calcular envío** interleaves up to five searches and exposes provider failures. Check one item for delivery to Spain in a disposable guest cart. The store receives the destination. Compatible Shopify, WooCommerce and Wix shops can return estimates. Amazon Spain can report destination restrictions. An unverified cost or variant stays pending.
+
 Local web research, source comparison and versioned reading lists. [Manual en español](README.es.md)
 
 Search the web, news, scholarly works or code. Inspect the final address and readable body, follow matching links on the same host, save notes, monitor pages and export citations. Collections are grouped by the originating application. A collection is an organization aid within one local installation. Search responses share a ten-minute memory cache. Reading uses the family's public web and browser service. A successful read does not establish that a listing is available.

@@ -1,3 +1,4 @@
+import { Commerce } from "./commerce";
 import { SearchOptions, searchOptions } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -538,6 +539,7 @@ function App() {
                     </div>
                   )}
                 </form>
+                <Commerce api={api} />
               </section>
             ) : (
               <div className="intro sub">

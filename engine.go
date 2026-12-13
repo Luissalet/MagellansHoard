@@ -28,6 +28,11 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	guest        bool
+	Postcode     string      `json:"postcode,omitempty"`
+	Province     string      `json:"province,omitempty"`
+	City         string      `json:"city,omitempty"`
+	Variant      string      `json:"variant,omitempty"`
 	Seconds      int         `json:"time_budget_s,omitempty"`
 	Indices      []int       `json:"indices,omitempty"`
 	ContextChars int         `json:"context_chars,omitempty"`

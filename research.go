@@ -12,6 +12,7 @@ import (
 )
 
 type Page struct {
+	ResolvedDOI string       `json:"resolved_doi,omitempty"`
 	Tracks      []mediaTrack `json:"tracks,omitempty"`
 	Cues        []cue        `json:"cues,omitempty"`
 	CaptionSHA  string       `json:"caption_sha256,omitempty"`
@@ -214,6 +215,16 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		}
 	}
 	p.State = pageState(p, raw.Blocked, raw.OK)
+	if r.ResolveDOI && p.State == "redirect" && !raw.Stale {
+		if doi := landingDOI(p, raw.Text); doi != "" {
+			landing := p
+			landing.URL = p.Final
+			if pageState(landing, false, true) == "readable" {
+				p.State = "readable"
+				p.ResolvedDOI = doi
+			}
+		}
+	}
 	if r.mapping && p.State == "empty" && len(p.Links) > 0 {
 		p.State = "readable"
 	}
@@ -327,6 +338,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	if !validFormat(r.Format) {
 		return nil, fmt.Errorf("use text or markdown")
+	}
+	if r.CoverQueries && r.ReadBudget == 0 {
+		return nil, fmt.Errorf("cover_queries requires read_budget for discovery")
 	}
 	if r.URLs != nil {
 		if r.ReadBudget != 0 {

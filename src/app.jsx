@@ -342,7 +342,7 @@ function App() {
     if (urls.length && (lines.length>1||dates.published_from||dates.published_through)) {
       const queries=lines.filter(x=>!isURL(x));
       run("Leyendo fuentes",()=>api("research",{
-        urls,queries,format,...dates,...domains,fresh:f.has("fresh"),
+        urls,queries,format,...dates,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi"),
         context_chars:queries.length?Number(f.get("context_chars")||0):0,
       }),v=>{
         set({...v,domainRules});
@@ -354,7 +354,7 @@ function App() {
     }
     if (isURL(q)) {
       const h = { title: q, url: q };
-      run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh") }), p=>{
+      run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi") }), p=>{
         set({hits:[{...h,readingState:p.state}],domainRules});
         pick(h);
         read(p);
@@ -383,6 +383,8 @@ function App() {
       Object.assign(options,dates);
       options.queries = queries;
       options.read_budget = Number(f.get("read_budget") || 0);
+      options.cover_queries = f.has("cover_queries");
+      options.resolve_doi = f.has("resolve_doi");
       options.format = format;
       options.context_chars = Number(f.get("context_chars") || 0);
     }
@@ -653,6 +655,8 @@ function App() {
                           <option value="12">Hasta 12 si faltan coincidencias</option>
                         </select>
                       </label>
+                      <label className="runbar"><input type="checkbox" name="cover_queries"/>Priorizar consultas sin coincidencias al buscar</label>
+                      <label className="runbar"><input type="checkbox" name="resolve_doi"/>Leer destinos DOI si la página declara el mismo identificador</label>
                       <div className="publicationDates">
                         <label>Publicado desde<input type="date" name="published_from"/></label>
                         <label>Publicado hasta<input type="date" name="published_through"/></label>
@@ -857,8 +861,11 @@ function App() {
                   </p>}
                   {tab === "search" && data?.selection && (
                     <details className="providers" style={{overflowWrap:"anywhere"}}>
-                      <summary>Comprobación inicial · {data.selection.matched_pages} con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
+                      <summary>Comprobación inicial · {data.selection.matched_pages} seleccionadas con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
                       <p>{{target:"Objetivo alcanzado",budget:"Límite de páginas alcanzado",exhausted:"Sin más resultados",cancelled:"Lectura interrumpida"}[data.selection.stop_reason]} · antes de recortar citas</p>
+                      <ol>{data.selection.query_ranks?.map((ranks,i)=><li key={i}>
+                        {data.queries[i]} · {ranks.length?"Resultados "+ranks.join(", "):"Sin coincidencia completa"}
+                      </li>)}</ol>
                       <ol>{data.selection.attempts.map((a,i)=><li key={i}>
                         {a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
                       </li>)}</ol>
@@ -1123,6 +1130,7 @@ function App() {
                               </span>{" "}
                               {view.status || ""} {view.tier} · {stamp(view.at)}
                             </div>
+                            {view.resolved_doi && <p>DOI declarado por el destino · {view.resolved_doi}</p>}
                             {state === "redirect" && (
                               <p className="caution">
                                 El destino ha cambiado. Comprueba que sea la

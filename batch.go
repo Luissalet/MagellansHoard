@@ -73,7 +73,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 	var wg sync.WaitGroup
 	for i, h := range hits {
 		wg.Go(func() {
-			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format})
+			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format, ResolveDOI: r.ResolveDOI})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: clip(err.Error(), 200)}
 			}

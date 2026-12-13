@@ -88,10 +88,10 @@ func bestPassage(text []rune, words []word, query string, index int) (Passage, b
 	// Leave context on both sides, aligning to word boundaries when possible.
 	lo := max(0, min(start-(480-(end-start))/2, len(text)-480))
 	hi := min(len(text), lo+480)
-	for lo > 0 && lo < start && !unicode.IsSpace(text[lo-1]) {
+	for lo > 0 && lo < start && !unicode.IsSpace(text[lo-1]) && !unspaced(text[lo-1]) {
 		lo++
 	}
-	for hi < len(text) && hi > end && !unicode.IsSpace(text[hi]) {
+	for hi < len(text) && hi > end && !unicode.IsSpace(text[hi]) && !unspaced(text[hi]) {
 		hi--
 	}
 	for lo < start && unicode.IsSpace(text[lo]) {

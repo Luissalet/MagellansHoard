@@ -91,7 +91,7 @@ func (p *Page) find(qs []string, exact bool) {
 	for i, q := range qs {
 		term := strings.ToLower(strings.TrimSpace(q))
 		c := Coverage{Index: i + 1, Match: "none"}
-		span, found := bestPassage(text, words, q, i+1)
+		span, found := bestPassage(text, passageWords(words, q), q, i+1)
 		if pos := strings.Index(lower, term); pos >= 0 && term != "" && utf8.RuneCountInString(term) <= 480 && (exact || len(tokenize([]rune(term))) > 1) {
 			first := utf8.RuneCountInString(lower[:pos])
 			last := first + utf8.RuneCountInString(term)
@@ -108,7 +108,7 @@ func (p *Page) find(qs []string, exact bool) {
 			if span.Kind == "" {
 				if span.Time != nil {
 					present := map[string]bool{}
-					for _, w := range tokenize([]rune(span.Text)) {
+					for _, w := range passageWords(tokenize([]rune(span.Text)), q) {
 						present[w.key] = true
 					}
 					filtered := span.Matched[:0]

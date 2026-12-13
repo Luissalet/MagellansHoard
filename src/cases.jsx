@@ -1,3 +1,4 @@
+import { NextRound } from "./next-round";
 import { Follow } from "./follow";
 import { SearchOptions, searchOptions, Planner, FieldEditor } from "./options";
 import React, { useEffect, useRef, useState } from "react";
@@ -784,6 +785,17 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 showSource={showSource}
                 download={saveJSON}
               />
+            )}
+            {c.status !== "running" && c.sources.some(s=>s.state==="readable") && (
+              <NextRound key={c.id+"-"+c.version+"-"+c.sources.length}
+                c={c} api={api} scope={scope} busy={busy} run={run} showSource={showSource}
+                start={plan=>run(async()=>{
+                  const job=await call("start",plan);
+                  clear();
+                  clearInitial();
+                  await refresh(job.id);
+                  window.scrollTo(0,0);
+                })}/>
             )}
             {c.deltas?.length > 0 && (
               <div className="notice">

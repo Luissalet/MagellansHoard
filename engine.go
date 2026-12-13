@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	FollowLinks      int            `json:"follow_links,omitempty"`
 	PreferPDF        bool           `json:"prefer_open_pdf,omitempty"`
 	PaperTitle       string         `json:"paper_title,omitempty"`
 	IncludeDomains   allowedDomains `json:"include_domains,omitempty"`
@@ -114,6 +115,7 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
+	Via       *linkOrigin `json:"via,omitempty"`
 	Copy      *paperCopy  `json:"open_pdf,omitempty"`
 	Video     *videoInfo  `json:"video,omitempty"`
 	News      *newsOrigin `json:"news,omitempty"`

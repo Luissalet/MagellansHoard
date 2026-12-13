@@ -350,6 +350,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.PreferPDF && r.URLs != nil {
 		return nil, fmt.Errorf("prefer_open_pdf applies only to discovery")
 	}
+	if r.FollowLinks != 0 && (r.FollowLinks < 1 || r.FollowLinks > 6 || len(queries) == 0 || len(r.URLs) == 0 || len(r.URLs)+r.FollowLinks > 12 || r.PaperTitle != "") {
+		return nil, fmt.Errorf("follow_links requires 1–6 additional reads, direct URLs, a passage query and at most twelve total URLs, without paper_title")
+	}
 	if r.CoverQueries && r.ReadBudget == 0 {
 		return nil, fmt.Errorf("cover_queries requires read_budget for discovery")
 	}

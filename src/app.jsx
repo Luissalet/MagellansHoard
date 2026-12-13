@@ -343,7 +343,7 @@ function App() {
     if (urls.length && (lines.length>1||dates.published_from||dates.published_through)) {
       const queries=lines.filter(x=>!isURL(x));
       run("Leyendo fuentes",()=>api("research",{
-        urls,queries,format,...dates,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi"),
+        urls,queries,format,follow_links:queries.length?Number(f.get("follow_links")||0):0,...dates,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi"),
         context_chars:queries.length?Number(f.get("context_chars")||0):0,
       }),v=>{
         set({...v,domainRules,resolveDOI});
@@ -646,9 +646,9 @@ function App() {
                   {advanced && (
                     <>
                       <p>
-                        Se mostrarán hasta seis resultados. Si pegas enlaces, se leen
-                        solo esas fuentes (hasta doce) y se buscan las demás líneas
-                        dentro de ellas. Pulsa Ctrl + Intro para investigar.
+                        La búsqueda muestra hasta seis resultados. Si pegas enlaces,
+                        se buscan las demás líneas en esas páginas. Puedes incluir
+                        enlaces de esas páginas hasta sumar doce fuentes. Pulsa Ctrl + Intro para investigar.
                       </p>
                       <label className="runbar">
                         Páginas que comprobar al buscar
@@ -656,6 +656,13 @@ function App() {
                           <option value="6">Hasta 6</option>
                           <option value="9">Hasta 9 si faltan coincidencias</option>
                           <option value="12">Hasta 12 si faltan coincidencias</option>
+                        </select>
+                      </label>
+                      <label className="runbar">
+                        Con enlaces y consultas, seguir páginas del mismo sitio
+                        <select name="follow_links" defaultValue="0">
+                          <option value="0">Solo los enlaces pegados</option>
+                          {[1,2,3,4,5,6].map(n=><option key={n} value={n}>Hasta {n} más</option>)}
                         </select>
                       </label>
                       <label className="runbar"><input type="checkbox" name="cover_queries"/>Priorizar consultas sin coincidencias al buscar</label>
@@ -878,7 +885,7 @@ function App() {
                   {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">
-                      {data.pages.length} fuentes directas · {data.states.readable||0} leídas
+                      {data.pages.length} fuentes{data.hits.some(h=>h.via) ? " · "+data.hits.filter(h=>h.via).length+" enlazadas" : " directas"} · {data.states.readable||0} leídas
                       {data.states.blocked ? " · "+data.states.blocked+" con acceso limitado" : ""}
                     </p>
                   )}
@@ -1012,6 +1019,7 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {item.via && <p className="providers">Enlace de la fuente {item.via.parent_rank} · consulta {item.via.query_index} · {item.via.anchor}</p>}
                         {item.open_pdf && <p className="providers">
                           Documento abierto según {item.open_pdf.index} · {[item.open_pdf.version,item.open_pdf.license,item.doi].filter(Boolean).join(" · ")}
                           <br/>{view?.matched_paper_title?"Título cotejado en la página "+view.title_page:"Título sin confirmar"}

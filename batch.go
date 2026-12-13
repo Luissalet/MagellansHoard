@@ -68,12 +68,13 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 		hits = append(hits, Hit{URL: raw, Host: u.Hostname(), Engine: "direct", Rank: len(hits) + 1})
 	}
 	pages := make([]Page, len(hits))
+	outbound := make([][]Hit, len(hits))
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	var wg sync.WaitGroup
 	for i, h := range hits {
 		wg.Go(func() {
-			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format, ResolveDOI: r.ResolveDOI})
+			p, err := e.read(ctx, Request{exploring: r.FollowLinks > 0, URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format, ResolveDOI: r.ResolveDOI})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: clip(err.Error(), 200)}
 			}
@@ -83,6 +84,10 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 			r.checkSource(&p)
 			checkPaper(&p, r.PaperTitle)
 			r.checkDate(&p)
+			if r.FollowLinks > 0 {
+				outbound[i] = p.Links[:min(len(p.Links), 1000)]
+				p.Links = append([]Hit(nil), p.Links[:min(len(p.Links), 60)]...)
+			}
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil
 			p.Image = ""
@@ -94,6 +99,19 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 		})
 	}
 	wg.Wait()
+	if r.FollowLinks > 0 {
+		extra := r.linkedSources(pages, outbound, queries)
+		children := e.readRound(ctx, r, queries, extra)
+		for i := range children {
+			children[i].Image = ""
+			if children[i].Title != "" {
+				extra[i].Title = children[i].Title
+			}
+			positions = append(positions, []int{})
+		}
+		hits = append(hits, extra...)
+		pages = append(pages, children...)
+	}
 	states := map[string]int{}
 	for _, p := range pages {
 		states[p.State]++

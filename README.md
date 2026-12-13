@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+Public page reads expose declared HTML captions, subtitles, descriptions and chapter links over HTTPS without query strings. Choose a track to read WebVTT, then locate phrases in the timed text. Each quotation indicates the interval of the relevant cues and offsets into the normalized transcript. Tracks are fetched only on request, without playing the media.
+
 **Videos** searches by topic and combines with web, images, papers, news and code. Results distinguish YouTube and Vimeo provider metadata from index links and public PeerTube listings in Sepia. Author, duration and publication are shown when available. Freshness excludes undated clips. Open the source and verify the actual recording or transcript before citing it.
 
 In **Contrastar**, set either or both inclusive publication bounds to limit evidence by the publisher’s calendar date. This also applies to pasted links. Expand the date details to inspect individual publication and modification claims. Pages outside the window or with conflicting, partial or missing publication metadata stay listed without excerpts. Search engine recency is independent.

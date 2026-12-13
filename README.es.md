@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En la lectura de una página pública, **Pistas del medio** permite elegir subtítulos, descripciones o capítulos declarados mediante HTML. Solo aparecen enlaces HTTPS sin parámetros. Pulsa **Leer pista** para consultar un WebVTT y **Localizar** para buscar una frase. Cada cita muestra el intervalo de los subtítulos y la posición en el texto normalizado. La pista se lee al solicitarla, sin reproducir el medio.
+
 En **Vídeos** busca por tema y combina el canal con web, imágenes, estudios, noticias y código. Los resultados distinguen las fichas de YouTube y Vimeo de los enlaces de índice y los registros públicos de PeerTube en Sepia. Incluyen autor, duración y publicación cuando constan. La antigüedad máxima descarta los vídeos sin fecha del proveedor. Para comprobar afirmaciones abre la fuente y consulta la grabación o su transcripción.
 
 En **Contrastar**, indica una o dos fechas de publicación para limitar la evidencia a ese periodo inclusivo. Se comprueba la fecha declarada en la página, también al pegar enlaces. El detalle muestra las señales de publicación y de modificación por separado. Sin fecha verificable, con metadatos parciales o en conflicto, o fuera del periodo, la fuente queda identificada sin aportar citas. El filtro de antigüedad del buscador se aplica por separado.

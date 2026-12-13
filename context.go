@@ -157,6 +157,7 @@ func compactResearch(pages []Page, hits []Hit, n, limit int) quoteBudget {
 	for i := range pages {
 		p := &pages[i]
 		p.Text = ""
+		p.Cues = nil
 		p.Next = 0
 		p.Links = nil
 		p.Passages = kept[i]

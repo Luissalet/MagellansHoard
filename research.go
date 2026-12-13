@@ -12,6 +12,9 @@ import (
 )
 
 type Page struct {
+	Tracks      []mediaTrack `json:"tracks,omitempty"`
+	Cues        []cue        `json:"cues,omitempty"`
+	CaptionSHA  string       `json:"caption_sha256,omitempty"`
 	Publication *publication `json:"publication,omitempty"`
 	Format      string       `json:"format,omitempty"`
 	Table       *TableData   `json:"table,omitempty"`
@@ -168,6 +171,10 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	if !raw.OK && !raw.Stale && !raw.Blocked && raw.Status == 200 && strings.Contains(raw.Error, "not a text document") {
 		return e.document(ctx, r, p)
 	}
+	if raw.OK && !raw.Blocked && !raw.Stale && p.Status == 200 && identity(p.URL) == identity(p.Final) && webVTT(raw.Text, raw.Truncated || raw.Cut, &p) {
+		p.State = pageState(p, false, true)
+		return p, nil
+	}
 	if raw.OK {
 		p.Title = clip(clean(raw.Extract.Title), 300)
 		text := strings.TrimSpace(raw.Extract.Text)
@@ -212,7 +219,10 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	}
 	if raw.Stale {
 		p.State = "stale"
-	} else if p.State == "readable" {
+	} else if p.State == "readable" || p.State == "empty" {
+		p.Tracks = tracksOf(raw.Text, p.Final)
+	}
+	if p.State == "readable" {
 		p.Publication = publicationOf(raw.Text, p.Final, p.Title)
 		if p.Publication != nil && raw.Truncated {
 			p.Publication.Partial = true

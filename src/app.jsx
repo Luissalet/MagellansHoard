@@ -109,6 +109,38 @@ function Contours() {
   }, []);
   return <canvas aria-hidden ref={canvas} width="940" height="500" />;
 }
+function cueTime(ms) {
+  const part=n=>String(Math.floor(n)).padStart(2,"0");
+  return part(ms/3600000)+":"+part(ms/60000%60)+":"+part(ms/1000%60)+"."+String(ms%1000).padStart(3,"0");
+}
+function cueLabel(t) {
+  return t?cueTime(t.start_ms)+" – "+cueTime(t.end_ms):"";
+}
+function TimedText({view}) {
+  const chars=Array.from(view.text), offset=view.text_offset||0;
+  return <div className="story timedText">{view.cues.map(c=>
+    <p key={c.start}><small>{cueLabel(c)}</small>{" "}
+      {chars.slice(Math.max(0,c.start-offset),c.end-offset).join("")}</p>
+  )}</div>;
+}
+
+function Tracks({tracks, busy, open}) {
+  const [ix,change]=useState(0);
+  const names={captions:"Subtítulos accesibles",subtitles:"Subtítulos",chapters:"Capítulos",descriptions:"Descripción"};
+  const selected=tracks[ix]||tracks[0];
+  return <section className="trackList">
+    <label>Pistas del medio
+      <select value={selected===tracks[ix]?ix:0} onChange={e=>change(Number(e.target.value))}>
+        {tracks.map((tr,i)=><option key={i} value={i}>
+          {[tr.media_index,names[tr.kind],tr.label||tr.language].filter(Boolean).join(" · ")}
+        </option>)}
+      </select>
+    </label>
+    <small>{hostname(selected.url)}</small>
+    <button disabled={busy} onClick={()=>open(selected)}>Leer pista</button>
+  </section>;
+}
+
 function VideoLabel({video}) {
   const d = video.duration_seconds;
   return <small>{[
@@ -937,6 +969,18 @@ function App() {
                         {dateWindow && <p className="caution">
                           {state==="readable"?"Publicación dentro del periodo.":"Fuente excluida de las citas."} {dateWindow.from||"…"} – {dateWindow.through||"…"}
                         </p>}
+                        {item.trackParent && <button onClick={()=>{
+                          const parent=item.trackParent;
+                          clear();pick(parent.item);read(parent.view);
+                        }}><ArrowLeft/> Página del medio</button>}
+                        {!dateWindow && tab==="search" && !saved && !!view?.tracks?.length && <Tracks
+                          key={view.snapshot} tracks={view.tracks} busy={!!busy}
+                          open={tr=>{
+                            const trackParent={item,view};
+                            clear();pick({url:tr.url,title:tr.label||tr.kind,trackParent});
+                            run("Leyendo pista",()=>api("read",{url:tr.url,tier:"http"}),read);
+                          }}
+                        />}
                         {view?.publication && <details className="dateClaims">
                           <summary>Publicación · {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
                             {view.publication.modified && " · Actualizada "+view.publication.modified}
@@ -1233,6 +1277,7 @@ function App() {
                                 {passage.match === "partial"
                                   ? "Coincidencia parcial · "
                                   : ""}
+                                {passage.time_range && cueLabel(passage.time_range)+" · "}
                                 {passage.page
                                   ? "Pág. " + passage.page + " · "
                                   : ""}
@@ -1242,6 +1287,7 @@ function App() {
                               <button
                                 onClick={async () => {
                                   const ref =
+                                    (passage.time_range ? cueLabel(passage.time_range)+" · " : "") +
                                     (passage.page
                                       ? "Pág. " + passage.page + " · "
                                       : "") +
@@ -1271,7 +1317,7 @@ function App() {
                           </strong>
                         )}
                         {view?.text ? (
-                          <div className="story">{view.text}</div>
+                          view.cues?.length ? <TimedText view={view}/> : <div className="story">{view.text}</div>
                         ) : (
                           item.snippet && (
                             <p>

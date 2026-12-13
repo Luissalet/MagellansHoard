@@ -8,8 +8,10 @@ import (
 // Offsets count Unicode code points in the complete, bounded reader text.
 // Query numbers are one-based, in the order supplied to research.
 type Passage struct {
-	Page int    `json:"page,omitempty"`
-	Kind string `json:"match,omitempty"`
+	Time                 *interval `json:"time_range,omitempty"`
+	focusStart, focusEnd int
+	Page                 int    `json:"page,omitempty"`
+	Kind                 string `json:"match,omitempty"`
 
 	Start   int      `json:"start"`
 	End     int      `json:"end"`
@@ -98,7 +100,7 @@ func bestPassage(text []rune, words []word, query string, index int) (Passage, b
 	for hi > end && unicode.IsSpace(text[hi-1]) {
 		hi--
 	}
-	p := Passage{Start: lo, End: hi, Text: string(text[lo:hi]), Query: index}
+	p := Passage{focusStart: start, focusEnd: end, Start: lo, End: hi, Text: string(text[lo:hi]), Query: index}
 	for _, w := range words {
 		if w.start >= hi {
 			break

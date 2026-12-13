@@ -41,7 +41,7 @@ func (e *Engine) remember(p *Page) {
 	if p.Table != nil {
 		table = p.Table.Revision
 	}
-	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + p.Format + fmt.Sprint(p.At))
+	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + p.CaptionSHA + p.Format + fmt.Sprint(p.At))
 	a := &e.archive
 	a.Lock()
 	defer a.Unlock()
@@ -98,13 +98,27 @@ func (p *Page) find(qs []string, exact bool) {
 			// Case conversion preserves code point counts. Keep exact phrase offsets.
 			start := max(0, first-(480-(last-first))/2)
 			end := min(len(text), start+480)
-			span = Passage{Start: start, End: end, Text: string(text[start:end]), Query: i + 1, Matched: []string{strings.TrimSpace(q)}, Kind: "phrase"}
+			span = Passage{focusStart: first, focusEnd: last, Start: start, End: end, Text: string(text[start:end]), Query: i + 1, Matched: []string{strings.TrimSpace(q)}, Kind: "phrase"}
 			found = true
 		} else if exact {
 			found = false
 		}
 		if found {
+			p.timePassage(&span, text)
 			if span.Kind == "" {
+				if span.Time != nil {
+					present := map[string]bool{}
+					for _, w := range tokenize([]rune(span.Text)) {
+						present[w.key] = true
+					}
+					filtered := span.Matched[:0]
+					for _, w := range span.Matched {
+						if present[w] {
+							filtered = append(filtered, w)
+						}
+					}
+					span.Matched = filtered
+				}
 				known := map[string]bool{}
 				for _, v := range span.Matched {
 					known[v] = true
@@ -170,6 +184,17 @@ func (p *Page) window(start, size int) {
 	if end < len(t) {
 		p.Next = end
 	}
+	if len(p.Cues) > 0 {
+		i := 0
+		for i < len(p.Cues) && p.Cues[i].End <= start {
+			i++
+		}
+		j := i
+		for j < len(p.Cues) && p.Cues[j].Start < end {
+			j++
+		}
+		p.Cues = p.Cues[i:j]
+	}
 	p.Text = string(t[start:end])
 }
 func (e *Engine) preview(p *Page, queries []string, exact bool) {
@@ -205,8 +230,21 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 		p.find([]string{r.Query}, r.Exact)
 		p.Text = ""
 		p.Links = nil
+		p.Cues = nil
 	} else {
-		p.window(r.TextOffset, 48000)
+		size := 48000
+		if len(p.Cues) > 500 {
+			for i, c := range p.Cues {
+				if c.End <= r.TextOffset {
+					continue
+				}
+				if i+500 < len(p.Cues) {
+					size = min(size, p.Cues[i+500].Start-r.TextOffset)
+				}
+				break
+			}
+		}
+		p.window(r.TextOffset, size)
 	}
 	if !r.Image {
 		p.Image = ""

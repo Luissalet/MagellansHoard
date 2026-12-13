@@ -679,3 +679,9 @@ del {
 .publicationDates input { display:block; min-width:0; width:100%; margin-top:5px; background:var(--panel); color:var(--ink); padding:7px; border:1px solid var(--line); border-radius:6px; }
 .dateClaims { font-size:13px; overflow-wrap:anywhere; color:var(--sub); margin:12px 0; }
 .dateClaims summary { cursor:pointer; font-weight:650; color:var(--brand); }
+
+.trackList {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-block:16px}
+.trackList label {min-width:0;max-width:100%}
+.trackList select {display:block;max-width:100%;margin-top:5px}
+.timedText small {display:block;font-variant-numeric:tabular-nums}
+.timedText p {margin-block:14px}

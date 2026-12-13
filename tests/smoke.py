@@ -189,6 +189,12 @@ async def tools(binary,env):
                     assert (await invoke("browser",op="live",session=code))["sample"]["index"]==5
                     diff=await invoke("browser",op="diff",session=sid,index=2,offset=5)
                     assert diff["tree_changed"] and any("Confirmed" in line for line in diff["tree_added"]) and any("Prompt" in line for line in diff["tree_removed"])
+                    await invoke("browser",op="viewport",session=sid,x=1280,y=840)
+                    await invoke("browser",op="accessibility",session=sid)
+                    resized=await invoke("browser",op="diff",session=sid,index=2,offset=7)
+                    assert resized["pixel_comparison"]=="different_dimensions" and "changed_pixels" not in resized and "image" not in resized
+                    assert resized["tree_changed"] and any("Confirmed" in line for line in resized["tree_added"])
+                    await invoke("browser",op="viewport",session=sid,x=390,y=844)
                     await invoke("browser",op="pause_recording",session=sid)
                     assert (await session.call_tool("magellan_browser",dict(op="live",session=code))).isError
                     await invoke("browser",op="erase",session=sid)

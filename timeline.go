@@ -153,7 +153,14 @@ func highlightChange(m M, first, second string, region []int) (M, error) {
 		return nil, err
 	}
 	b, err := decode(second)
-	if err != nil || a.Bounds() != b.Bounds() {
+	if err != nil {
+		return nil, err
+	}
+	if a.Bounds() != b.Bounds() {
+		if m["tree_changed"] != nil || m["text_added"] != nil {
+			m["pixel_comparison"] = "different_dimensions"
+			return m, nil
+		}
 		return nil, fmt.Errorf("incompatible screenshots")
 	}
 	box := a.Bounds()

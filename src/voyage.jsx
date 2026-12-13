@@ -1398,21 +1398,26 @@ function History({ state, api, run, busy }) {
                         " y " +
                         sample.after.index +
                         " · " +
-                        sample.changed_pixels.toLocaleString("es") +
-                        " píxeles · " +
-                        ((100 * sample.changed_pixels) / sample.pixels).toFixed(
-                          2,
-                        ) +
-                        " %"
+                        (sample.pixel_comparison === "different_dimensions"
+                          ? "Tamaños distintos. Sin comparación de píxeles."
+                          : sample.changed_pixels.toLocaleString("es") +
+                            " píxeles · " +
+                            (
+                              (100 * sample.changed_pixels) /
+                              sample.pixels
+                            ).toFixed(2) +
+                            " %")
                       : "Captura " +
                         sample.sample.index +
                         " · " +
                         sample.sample.title}
                   </figcaption>
-                  <img
-                    src={"data:image/jpeg;base64," + sample.image}
-                    alt="Observación guardada"
-                  />
+                  {sample.image && (
+                    <img
+                      src={"data:image/jpeg;base64," + sample.image}
+                      alt="Observación guardada"
+                    />
+                  )}
                   {sample.tree_added && (
                     <details>
                       <summary>

@@ -74,7 +74,11 @@ async function start({ proxy, key, personal: privateWindow }) {
     const id = String(++serial);
     tabs.set(id, p);
     if (!personal) site.watch(p);
+    const invalidate = () => epochs.set(p, (epochs.get(p) || 0) + 1);
+    p.on("frameattached", invalidate);
+    p.on("framedetached", invalidate);
     p.on("framenavigated", (f) => {
+      invalidate();
       if (f === p.mainFrame()) {
         prompts.delete(p);
         generation.set(p, (generation.get(p) || 0) + 1);
@@ -170,6 +174,7 @@ async function start({ proxy, key, personal: privateWindow }) {
 
 const focusByPage = new WeakMap(),
   frameIDs = new WeakMap(),
+  epochs = new WeakMap(),
   generation = new WeakMap();
 let frameSerial = 0;
 function frameID(frame) {
@@ -190,6 +195,30 @@ function visibleFrames() {
         f.url().startsWith("https://") ||
         f.url() === "about:srcdoc",
     );
+}
+// A matching bitmap is insufficient after a navigation, even at the same URL.
+function currentDocument(view) {
+  return (
+    view?.page === page &&
+    !page.isClosed() &&
+    view.epoch === epochs.get(page) &&
+    view.url === page.url() &&
+    view.frame === focused()
+  );
+}
+function checkDocument() {
+  if (!currentDocument(previousView))
+    throw Error("Document changed. Observe first.");
+}
+async function checkImage(r) {
+  checkDocument();
+  if (
+    !previousView.shot ||
+    r.revision !== previousView.key ||
+    hash(await screenshot()) !== previousView.shot
+  )
+    throw Error("Image changed. Observe with image=true first.");
+  checkDocument();
 }
 async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
@@ -317,6 +346,7 @@ async function observe(r) {
   const offset = Math.max(0, r.offset || 0),
     query = (r.query || "").trim().toLowerCase();
   const frame = focused();
+  const documentIdentity = { frame, epoch: epochs.get(page), url: page.url() };
   const group = await frame.evaluateHandle(scan, {
     query,
     offset,
@@ -387,7 +417,7 @@ async function observe(r) {
     r.delta &&
     r.op === "observe" &&
     !r.image &&
-    previousView?.page === page &&
+    currentDocument(previousView) &&
     previousView.fingerprint === fingerprint &&
     (!r.revision || r.revision === previousView.key)
   ) {
@@ -421,6 +451,7 @@ async function observe(r) {
     refs.set(item.ref, { handle: handles.get(String(i)), item, page, frame });
   });
   previousView = {
+    ...documentIdentity,
     fingerprint,
     page,
     key: revision + "-" + fingerprint.slice(0, 16),
@@ -1017,15 +1048,9 @@ async function act(r) {
       };
     }
     case "screenshot": {
-      if (
-        r.region &&
-        (!previousView?.shot ||
-          r.revision !== previousView.key ||
-          previousView.page !== page ||
-          hash(await screenshot()) !== previousView.shot)
-      )
-        throw Error("Image changed. Observe first.");
+      if (r.region) await checkImage(r);
       const bytes = await bench.picture(page, r, control);
+      if (r.region) checkDocument();
       return {
         ...(await observe(r)),
         file: {
@@ -1141,8 +1166,7 @@ async function act(r) {
     case "drop_file":
     case "attach": {
       if (
-        !previousView ||
-        previousView.page !== page ||
+        !currentDocument(previousView) ||
         !r.revision ||
         r.revision !== previousView.key
       )
@@ -1184,16 +1208,8 @@ async function act(r) {
       };
     }
     case "point": {
-      if (
-        !previousView?.shot ||
-        r.revision !== previousView.key ||
-        previousView.page !== page ||
-        hash(await screenshot()) !== previousView.shot
-      )
-        throw Error(
-          "Image changed. Observe with image=true before selecting a point.",
-        );
-      await bench.gesture(page, r);
+      await checkImage(r);
+      await bench.gesture(page, r, checkDocument);
       break;
     }
     case "reload":

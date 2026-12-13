@@ -23,6 +23,33 @@ async function run() {
   let v = await act({ op: "open", url: "https://top.example.org/" });
   const one = (name) => v.items.find((i) => i.name === name);
   v = await act({ op: "observe", image: true });
+  const same = ctx.pages()[0];
+  for (const navigate of [
+    () => same.goto("https://other.example.org/"),
+    () => same.reload(),
+    () => same.frames()[1].goto("https://child.example.org/other"),
+    () => same.goto("https://top.example.org/"),
+  ]) {
+    v = await act({ op: "observe", image: true });
+    await navigate();
+    const [px, py] = one("Double").box;
+    await assert.rejects(
+      act({
+        op: "point",
+        x: px + 5,
+        y: py + 5,
+        value: "double",
+        revision: v.revision,
+      }),
+      /Document changed/,
+    );
+    await assert.rejects(
+      act({ op: "screenshot", region: [1, 1, 55, 55], revision: v.revision }),
+      /Document changed/,
+    );
+    assert.equal(await same.getByText("Double OK").count(), 0);
+  }
+  v = await act({ op: "observe", image: true });
   const begin = one("Move").box,
     end = one("Destino").box;
   await assert.rejects(

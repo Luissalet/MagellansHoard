@@ -292,7 +292,8 @@ async function storage(ctx, page, action) {
 }
 module.exports.storage = storage;
 
-async function gesture(page, r) {
+async function gesture(page, r, checkDocument) {
+  checkDocument();
   const { width, height } = page.viewportSize();
   const valid = (x, y) =>
     Number.isInteger(x) &&
@@ -318,14 +319,18 @@ async function gesture(page, r) {
       )
         throw Error("Supply two wheel deltas up to 4000 px");
       await page.mouse.move(x, y);
+      checkDocument();
       return page.mouse.wheel(a, b);
     case "drag":
       if (r.region?.length !== 2 || !valid(a, b))
         throw Error("Choose a destination inside the viewport");
       await page.mouse.move(x, y);
+      checkDocument();
       await page.mouse.down();
       try {
+        checkDocument();
         await page.mouse.move(a, b, { steps: 24 });
+        checkDocument();
         await page.mouse.move(a, b);
       } finally {
         await page.mouse.up();

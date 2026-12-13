@@ -82,6 +82,10 @@ func catalog() []*mcp.Tool {
 			if k == "prefer" || k == "channels" || k == "languages" || k == "revisions" || k == "urls" || k == "fields" {
 				spec["items"] = M{"type": "string"}
 			}
+			if k == "urls" && name == "research" {
+				spec["minItems"] = 1
+				spec["maxItems"] = 12
+			}
 			if k == "indices" {
 				spec["items"] = M{"type": "integer", "minimum": 0}
 				spec["minItems"] = 2

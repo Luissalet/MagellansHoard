@@ -2,15 +2,35 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 )
 
+// An explicit empty or null list must never turn local passage selectors
+// into external search queries. Only an omitted field enables discovery.
+type sourceURLs []string
+
+func (u *sourceURLs) UnmarshalJSON(b []byte) error {
+	var values []string
+	if err := json.Unmarshal(b, &values); err != nil {
+		return err
+	}
+	if values == nil {
+		values = []string{}
+	}
+	*u = values
+	return nil
+}
+
 // Read caller-selected sources without issuing a search. Keep the first URL
 // for a fragment group and return the input positions for every source.
 func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (any, error) {
+	if len(r.URLs) == 0 {
+		return nil, fmt.Errorf("provide at least one source URL")
+	}
 	if len(r.URLs) > 12 || len(queries) > 5 {
 		return nil, fmt.Errorf("up to twelve URLs and five passage queries")
 	}

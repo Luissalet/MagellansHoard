@@ -292,7 +292,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if !validFormat(r.Format) {
 		return nil, fmt.Errorf("use text or markdown")
 	}
-	if len(r.URLs) > 0 {
+	if r.URLs != nil {
 		return e.readSources(ctx, r, queries)
 	}
 	if len(queries) == 0 || len(queries) > 5 {

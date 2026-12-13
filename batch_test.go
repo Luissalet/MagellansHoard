@@ -28,7 +28,7 @@ func TestDirectSources(t *testing.T) {
 		send(w, 200, M{"ok": true, "status": 200, "text": "<main><h1>🌍</h1><p>Oceans and ice</p>" + strings.Repeat("🧭", 50000) + "</main>", "extract": M{"text": "Oceans", "title": "World"}})
 	}))
 	defer srv.Close()
-	e := newEngine(Config{Hub: srv.URL})
+	e := newEngine(Config{Hub: srv.URL, Searx: srv.URL})
 	urls := []string{"https://test.example/world", "https://test.example/denied", "https://test.example/world#x"}
 	req := Request{URLs: urls, Query: "Oceans", Format: "markdown"}
 	out, err := e.research(t.Context(), req)
@@ -66,6 +66,15 @@ func TestDirectSources(t *testing.T) {
 	for _, bad := range []Request{{URLs: urls, Format: "bad"}, {URLs: urls, ContextChars: 10}, {URLs: append(urls, "file:///private")}, {URLs: make([]string, 13)}} {
 		if _, err = e.research(t.Context(), bad); err == nil {
 			t.Fatal(bad)
+		}
+	}
+	for _, raw := range []string{"[]", "null"} {
+		var v Request
+		if err := json.Unmarshal([]byte("{\"urls\":"+raw+",\"query\":\"private passage\"}"), &v); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = e.research(t.Context(), v); err == nil {
+			t.Fatal("empty list started discovery")
 		}
 	}
 	if n.Load() != 4 {

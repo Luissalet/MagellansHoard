@@ -48,29 +48,29 @@ type Request struct {
 	Channels     []string    `json:"channels,omitempty"`
 	Page         int         `json:"page,omitempty"`
 	language     string
-	X            *int     `json:"x,omitempty"`
-	Y            *int     `json:"y,omitempty"`
-	Annotate     bool     `json:"annotate,omitempty"`
-	Version      int      `json:"version,omitempty"`
-	Region       []int    `json:"region,omitempty"`
-	Revisions    []string `json:"revisions,omitempty"`
-	UI           bool     `json:"ui,omitempty"`
-	Revision     string   `json:"revision,omitempty"`
-	URLs         []string `json:"urls,omitempty"`
-	Fields       []string `json:"fields,omitempty"`
-	Target       string   `json:"target,omitempty"`
-	Project      string   `json:"project,omitempty"`
-	Exact        bool     `json:"exact,omitempty"`
-	Delta        bool     `json:"delta,omitempty"`
-	Table        int      `json:"table,omitempty"`
-	Row          int      `json:"row,omitempty"`
-	Column       int      `json:"column,omitempty"`
-	Expect       string   `json:"expect,omitempty"`
-	Steps        []Step   `json:"steps,omitempty"`
-	OCR          bool     `json:"ocr,omitempty"`
-	Budget       int      `json:"budget,omitempty"`
-	Index        int      `json:"index,omitempty"`
-	Depth        int      `json:"depth,omitempty"`
+	X            *int       `json:"x,omitempty"`
+	Y            *int       `json:"y,omitempty"`
+	Annotate     bool       `json:"annotate,omitempty"`
+	Version      int        `json:"version,omitempty"`
+	Region       []int      `json:"region,omitempty"`
+	Revisions    []string   `json:"revisions,omitempty"`
+	UI           bool       `json:"ui,omitempty"`
+	Revision     string     `json:"revision,omitempty"`
+	URLs         sourceURLs `json:"urls,omitempty"`
+	Fields       []string   `json:"fields,omitempty"`
+	Target       string     `json:"target,omitempty"`
+	Project      string     `json:"project,omitempty"`
+	Exact        bool       `json:"exact,omitempty"`
+	Delta        bool       `json:"delta,omitempty"`
+	Table        int        `json:"table,omitempty"`
+	Row          int        `json:"row,omitempty"`
+	Column       int        `json:"column,omitempty"`
+	Expect       string     `json:"expect,omitempty"`
+	Steps        []Step     `json:"steps,omitempty"`
+	OCR          bool       `json:"ocr,omitempty"`
+	Budget       int        `json:"budget,omitempty"`
+	Index        int        `json:"index,omitempty"`
+	Depth        int        `json:"depth,omitempty"`
 
 	mapping    bool
 	exploring  bool

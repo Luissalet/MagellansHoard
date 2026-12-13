@@ -132,6 +132,13 @@ async def tools(binary,env):
                         return await invoke("workspace",op=op,session=sid,scope="test-workspace",title="Datos",**args)
                     def ref(view,name):
                         return next(i["ref"] for i in view["items"] if i["name"]==name)
+                    found=await action("find",query="Cat[aá]logo",value="regex")
+                    assert found["found"]["total"]>0 and "search_tree" not in found
+                    loc=await action("locator",ref=ref(found,"Tema"))
+                    assert loc["locator"]["unique"] and loc["locator"]["name"]=="Tema"
+                    view=await action("observe",image=True)
+                    crop=await session.call_tool("magellan_browser",dict(op="screenshot",session=sid,revision=view["revision"],region=[10,20,280,180]))
+                    assert not crop.isError and crop.content[1].resource.mimeType=="image/jpeg"
                     view=await action("observe")
                     result=await action("fill_form",steps=[dict(op="fill",ref=ref(view,"Editor"),value="Ocean"),dict(op="fill",ref=ref(view,"Tema"),value="archivos"),dict(op="check",ref=ref(view,"Abierto"),value="true")])
                     assert result["verified"]
@@ -141,6 +148,7 @@ async def tools(binary,env):
                     assert not check["verified"]
                     check=await action("assert",ref=ref(check,"Continentes"),value="list",expect="Asia")
                     assert check["verified"]
+                    assert (await action("storage",value="save"))["storage"]["saved"]
                     await action("tab",url="https://catalog.example.org/results")
                     preview=await group("preview")
                     assert len(preview["tabs"])==2 and preview["tabs"][0]["width"]==390
@@ -436,6 +444,14 @@ def check():
                         p.get_by_label("Resultado esperado").fill("mapas")
                         p.get_by_role("button",name="Comprobar",exact=True).click()
                         expect(p.locator(".deck")).to_contain_text("Tema · Comprobado")
+                        p.locator("summary",has_text="Buscar en el árbol").click()
+                        p.get_by_label("Texto accesible").fill("Catálogo")
+                        p.get_by_role("button",name="Buscar líneas").click()
+                        expect(p.locator(".deck mark")).to_contain_text("Catálogo")
+                        shot("accessible")
+                        p.locator("summary",has_text="Preferencias de prueba").click()
+                        p.get_by_role("button",name="Guardar estado",exact=True).click()
+                        expect(p.locator(".deck")).to_contain_text("Copia en memoria")
                         p.locator("summary",has_text="Pruebas de red").click()
                         p.get_by_label("Dirección de prueba").fill("https://catalog.example.org/probe")
                         p.get_by_label("Estado HTTP").select_option("503")

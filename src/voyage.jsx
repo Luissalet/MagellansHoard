@@ -34,6 +34,8 @@ export function Voyage({
     [controls, filter] = useState("");
   const [marks, draw] = useState(false),
     [point, aim] = useState(false),
+    [mouse, mode] = useState("click"),
+    [origin, anchor] = useState(null),
     [gesture, choose] = useState("hover");
   const [rec, record] = useState(null),
     [fields, edit] = useState("");
@@ -103,6 +105,7 @@ export function Voyage({
       }
       sid.current = next.session;
       aim(false);
+      anchor(null);
       if (op === "pause_recording" || op === "erase") {
         set({ ...state, recording: false, timeline: next.timeline || [] });
         return;
@@ -433,6 +436,14 @@ export function Voyage({
                     <option value="double">Doble clic</option>
                     <option value="reveal">Mostrar en pantalla</option>
                     <option value="key">Pulsar tecla</option>
+                    {!rec && (
+                      <option value="locator">Identificar control</option>
+                    )}
+                    {!rec && !state.testing && (
+                      <option value="screenshot">
+                        Descargar imagen del control
+                      </option>
+                    )}
                     {!rec && <option value="drag">Arrastrar</option>}
                   </select>
                   {["ref", ...(gesture === "drag" ? ["target"] : [])].map(
@@ -468,6 +479,26 @@ export function Voyage({
                   )}
                   <button disabled={busy}>Aplicar</button>
                 </form>
+                {state.locator && (
+                  <p role="status">
+                    {state.locator.unique
+                      ? "Localizador único · " +
+                        state.locator.by +
+                        " · " +
+                        (state.locator.role || "") +
+                        " " +
+                        state.locator.name
+                      : "No hay un localizador único para este control."}
+                  </p>
+                )}
+                {!rec && !state.testing && (
+                  <button
+                    disabled={busy}
+                    onClick={() => run("screenshot", { value: "page" })}
+                  >
+                    Descargar imagen de la página completa
+                  </button>
+                )}
               </details>
               <div className="helm">
                 <button
@@ -479,14 +510,53 @@ export function Voyage({
                 >
                   Numerar controles
                 </button>
+                {!rec && (
+                  <select
+                    aria-label="Acción en la imagen"
+                    disabled={busy}
+                    value={mouse}
+                    onChange={(e) => {
+                      mode(e.target.value);
+                      anchor(null);
+                      aim(false);
+                    }}
+                  >
+                    <option value="click">Clic</option>
+                    <option value="move">Mover cursor</option>
+                    <option value="double">Doble clic</option>
+                    <option value="drag">Arrastrar</option>
+                    <option value="up">Rueda hacia arriba</option>
+                    <option value="down">Rueda hacia abajo</option>
+                    {!state.testing && (
+                      <option value="crop">Recortar imagen</option>
+                    )}
+                  </select>
+                )}
                 <button
                   aria-pressed={point}
                   disabled={busy || !!rec}
-                  onClick={() => aim(!point)}
+                  onClick={() => {
+                    anchor(null);
+                    aim(!point);
+                  }}
                 >
-                  {point ? "Cancelar selección" : "Pulsar en la imagen"}
+                  {point
+                    ? "Cancelar selección"
+                    : mouse === "click"
+                      ? "Pulsar en la imagen"
+                      : "Elegir punto"}
                 </button>
-                {point && <small>Elige un punto de la captura actual.</small>}
+                {point && (
+                  <small>
+                    {origin
+                      ? "Elige el segundo punto desde " +
+                        origin.x +
+                        ", " +
+                        origin.y +
+                        "."
+                      : "Elige un punto de la captura actual."}
+                  </small>
+                )}
               </div>
               <img
                 className={point ? "aim" : ""}
@@ -507,7 +577,38 @@ export function Voyage({
                         (e.clientY - box.y - 1)) /
                         (box.height - 2),
                     );
-                  run("point", { x, y, revision: state.revision });
+                  const revision = state.revision;
+                  if (mouse === "drag" || mouse === "crop") {
+                    if (!origin) {
+                      anchor({ x, y });
+                      return;
+                    }
+                    if (mouse === "crop")
+                      run("screenshot", {
+                        region: [
+                          Math.min(x, origin.x),
+                          Math.min(y, origin.y),
+                          Math.max(x, origin.x),
+                          Math.max(y, origin.y),
+                        ],
+                        revision,
+                      });
+                    else
+                      run("point", {
+                        ...origin,
+                        value: "drag",
+                        region: [x, y],
+                        revision,
+                      });
+                  } else if (mouse === "up" || mouse === "down")
+                    run("point", {
+                      x,
+                      y,
+                      value: "wheel",
+                      region: [0, mouse === "up" ? -500 : 500],
+                      revision,
+                    });
+                  else run("point", { x, y, value: mouse, revision });
                 }}
                 src={"data:image/jpeg;base64," + state.image}
                 alt="Captura de la página actual"
@@ -538,6 +639,7 @@ export function Voyage({
                   disabled={busy || state.frame !== "top"}
                   onClick={() => {
                     aim(false);
+                    anchor(null);
                     choose("hover");
                     record(rec ? null : { url: state.url, steps: [] });
                   }}

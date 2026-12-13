@@ -32,6 +32,10 @@ En **Herramientas web** puedes revisar los parámetros de las herramientas WebMC
 
 La flecha de descarga de un enlace del mismo origen guarda texto, CSV, JSON, PDF o una imagen compatible de hasta 4 MiB. En un control de archivo, elige un archivo público y pulsa **Adjuntar a la página**. La web puede leerlo en cuanto lo adjuntas.
 
+Usa **Buscar en el árbol de accesibilidad** para encontrar texto o una expresión regular dentro del marco activo. En **Dirección, marcos y gestos**, elige **Identificar control** para comprobar si tiene un localizador único. También puedes descargar una imagen del control o de la página completa. Sobre la captura, elige la acción y señala uno o dos puntos para mover el cursor, pulsar, desplazar, arrastrar o recortar. Si la imagen cambia, vuelve a observar antes de actuar.
+
+**Soltar archivo sobre un control** comparte el archivo con la página. Comprueba el resultado en destino. En **Preferencias de prueba**, guarda una copia temporal de las cookies del host y los valores locales y de sesión del sitio. Solo funciona con una pestaña pública. Restaurar o vaciar activa el modo de prueba. Recarga la página para ver los efectos. La copia desaparece al cerrar la sesión.
+
 En **Guardar grupo de pestañas**, revisa las direcciones completas y confirma el grupo. Abre **Expedientes → Grupos de pestañas** para recuperar las direcciones, el tamaño, la posición y la pestaña activa en un perfil nuevo. La comparación usa el texto del documento principal en el momento de la carga. Los cambios dinámicos, formularios y sesiones de cuenta no se restauran.
 
 **Comprobar controles y formularios** permite verificar la visibilidad, el texto, una lista o el estado de un control. Puedes rellenar hasta doce campos públicos sin pulsar el botón de envío. **Pruebas de red** permite desconectar la sesión y simular respuestas JSON a solicitudes GET del mismo origen. Las sesiones alteradas se marcan como prueba hasta su cierre. Abre otra sesión para guardar evidencia.

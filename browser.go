@@ -333,6 +333,31 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 	if r.Annotate {
 		r.Image = true
 	}
+	if r.Op == "find" {
+		pattern, err := treePattern(r)
+		if err != nil {
+			return nil, err
+		}
+		if r.Offset < 0 || r.Offset > 0 && r.Revision == "" {
+			return nil, fmt.Errorf("use tree_sha256 to continue")
+		}
+		result, err := e.browsers.run(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		tree, ok := result["search_tree"].(string)
+		if !ok {
+			return nil, fmt.Errorf("tree not available")
+		}
+		delete(result, "search_tree")
+		result["found"] = searchTree(tree, pattern, r.Offset)
+		if r.Annotate && result["image"] != nil {
+			if err := annotate(result); err != nil {
+				return nil, err
+			}
+		}
+		return result, nil
+	}
 	result, err := e.browsers.run(ctx, r)
 	if err != nil {
 		return nil, err

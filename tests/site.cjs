@@ -85,6 +85,47 @@ async function run() {
     }),
   );
   await assert.rejects(invoke("lookup"), /changed/);
+  const tab = ctx.pages()[0];
+  await tab.evaluate(() => {
+    document.cookie = "theme=forest; path=/; Secure";
+    localStorage.setItem("palette", "forest");
+    sessionStorage.setItem("cursor", "leaf");
+    for (let i = 0; i < 2; i++) {
+      const b = document.createElement("button");
+      b.innerText = "Dup";
+      document.body.appendChild(b);
+    }
+  });
+  v = await act({ op: "observe" });
+  v = await act({ op: "locator", ref: item("Dup").ref });
+  assert(!v.locator.unique);
+  const prefs = (value) => act({ op: "storage", value });
+  v = await prefs("save");
+  assert.equal(v.storage.local, 1);
+  assert.equal(v.storage.cookies, 1);
+  assert(!JSON.stringify(v.storage).includes("forest"));
+  await tab.route("https://another.example.org/**", (r) =>
+    r.fulfill({ contentType: "text/html", body: "Another origin" }),
+  );
+  await tab.goto("https://another.example.org/");
+  await assert.rejects(prefs("restore"), /saved state/);
+  await tab.goto("https://catalog.example.org/");
+  v = await prefs("clear");
+  const read = () =>
+    tab.evaluate(() => [
+      document.cookie,
+      localStorage.getItem("palette"),
+      sessionStorage.getItem("cursor"),
+    ]);
+  assert.deepEqual(await read(), ["", null, null]);
+  assert(v.network.testing);
+  v = await prefs("restore");
+  assert.deepEqual(await read(), ["theme=forest", "forest", "leaf"]);
+  await prefs("forget");
+  await assert.rejects(
+    act({ op: "screenshot", value: "page" }),
+    /Test session/,
+  );
   console.log(
     "Native read, confirmation, form, download, attach and stale handles passed",
   );

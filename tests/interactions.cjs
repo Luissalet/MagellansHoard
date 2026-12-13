@@ -22,6 +22,49 @@ async function run() {
   );
   let v = await act({ op: "open", url: "https://top.example.org/" });
   const one = (name) => v.items.find((i) => i.name === name);
+  v = await act({ op: "observe", image: true });
+  const begin = one("Move").box,
+    end = one("Destino").box;
+  await assert.rejects(
+    act({
+      op: "point",
+      x: 1,
+      y: 1,
+      revision: v.revision,
+      value: "drag",
+      region: [-1, 2],
+    }),
+    /destination/,
+  );
+  v = await act({
+    op: "point",
+    value: "drag",
+    revision: v.revision,
+    x: begin[0] + 5,
+    y: begin[1] + 5,
+    region: [end[0] + 5, end[1] + 5],
+    expect: "Moved",
+  });
+  assert.equal(v.verified, true);
+  v = await act({
+    op: "drop_file",
+    title: "notes.txt",
+    value: "hello",
+    ref: one("Destino").ref,
+    revision: v.revision,
+  });
+  assert.equal(v.attachment.status, "dispatched");
+  v = await act({ op: "screenshot", ref: one("Destino").ref });
+  assert.equal(v.file.mime, "image/jpeg");
+  v = await act({ op: "screenshot", value: "page", image: true });
+  assert(v.file.size > 0);
+  await ctx
+    .pages()[0]
+    .evaluate(() => (document.body.style.background = "orange"));
+  await assert.rejects(
+    act({ op: "screenshot", revision: v.revision, region: [1, 1, 100, 200] }),
+    /changed/,
+  );
   v = await act({ op: "hover", ref: one("Hover").ref, expect: "Over" });
   assert.equal(v.verified, true);
   v = await act({

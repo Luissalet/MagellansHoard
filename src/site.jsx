@@ -153,7 +153,7 @@ export function SiteTools({ state, busy, run, warn }) {
     </>
   );
 }
-export function FileControl({ item, state, run, busy, warn }) {
+export function FileControl({ item, state, run, busy, warn, drop }) {
   const [file, set] = useState(null);
   async function send(e) {
     e.preventDefault();
@@ -164,7 +164,7 @@ export function FileControl({ item, state, run, busy, warn }) {
     try {
       const reader = new FileReader();
       reader.onload = () =>
-        run("attach", {
+        run(drop ? "drop_file" : "attach", {
           ref: item.ref,
           revision: state.revision,
           title: file.name,
@@ -179,7 +179,7 @@ export function FileControl({ item, state, run, busy, warn }) {
   return (
     <form className="fileControl" onSubmit={send}>
       <label>
-        {item.name || "Archivo"}
+        {drop ? "Archivo para soltar" : item.name || "Archivo"}
         <input
           type="file"
           required
@@ -189,7 +189,9 @@ export function FileControl({ item, state, run, busy, warn }) {
         />
       </label>
       <small>La página podrá leer el archivo seleccionado.</small>
-      <button disabled={busy || !file}>Adjuntar a la página</button>
+      <button disabled={busy || !file}>
+        {drop ? "Soltar archivo" : "Adjuntar a la página"}
+      </button>
     </form>
   );
 }

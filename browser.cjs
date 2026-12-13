@@ -983,11 +983,60 @@ async function act(r) {
       "dataset",
       "download",
       "pdf",
+      "screenshot",
     ].includes(r.op)
   )
     throw Error("Test session. Open a new session to collect evidence.");
   denied = 0;
   switch (r.op) {
+    case "storage": {
+      let storage;
+      try {
+        storage = await bench.storage(context, page, value);
+      } catch (err) {
+        if (!bench.state().testing || !["restore", "clear"].includes(value))
+          throw err;
+        storage = { action: value, unconfirmed: true };
+      }
+      try {
+        return {
+          ...(await observe({ ...r, delta: false })),
+          storage,
+          network: bench.state(),
+        };
+      } catch {
+        return { observe_again: true, network: bench.state(), storage };
+      }
+    }
+    case "locator": {
+      const ref = await control(r.ref);
+      const locator = await bench.locator(ref);
+      return {
+        ...(await observe(r)),
+        locator: { ...locator, frame: frameID(ref.frame) },
+      };
+    }
+    case "screenshot": {
+      if (
+        r.region &&
+        (!previousView?.shot ||
+          r.revision !== previousView.key ||
+          previousView.page !== page ||
+          hash(await screenshot()) !== previousView.shot)
+      )
+        throw Error("Image changed. Observe first.");
+      const bytes = await bench.picture(page, r, control);
+      return {
+        ...(await observe(r)),
+        file: {
+          name: "magellan.jpg",
+          mime: "image/jpeg",
+          size: bytes.length,
+          sha256: hash(bytes),
+          base64: bytes.toString("base64"),
+        },
+      };
+    }
     case "network": {
       const network = await bench.configure(context, page, r);
       try {
@@ -1055,10 +1104,22 @@ async function act(r) {
       });
       return { ...(await observe(r)), armed: true };
     }
+    case "find":
     case "accessibility": {
       const frame = focused();
       const tree = await frame.locator("body").ariaSnapshot({ timeout: 4500 });
       const sha = hash(tree);
+      if (r.op === "find") {
+        if (Buffer.byteLength(JSON.stringify(tree)) > 1024 * 1024)
+          throw Error("Large tree. Use accessibility windows instead.");
+        if (r.offset && r.revision !== sha)
+          throw Error("Accessibility tree changed. Restart the search.");
+        return {
+          ...(await observe({ ...r, offset: 0, query: "", delta: false })),
+          tree_sha256: sha,
+          search_tree: tree,
+        };
+      }
       if (r.text_offset && r.revision !== sha)
         throw Error("Accessibility tree changed. Restart reading.");
       const start = Math.max(0, r.text_offset || 0);
@@ -1077,6 +1138,7 @@ async function act(r) {
     }
     case "invoke":
     case "download":
+    case "drop_file":
     case "attach": {
       if (
         !previousView ||
@@ -1090,7 +1152,8 @@ async function act(r) {
         result.invocation = await site.invoke(page, r, previousView.key);
       else {
         const { handle, item } = await control(r.ref);
-        if (r.op === "attach") result.attachment = await site.attach(handle, r);
+        if (r.op === "attach" || r.op === "drop_file")
+          result.attachment = await site.attach(handle, r);
         else result.file = await site.download(handle, item);
       }
       log(history, { op: r.op, origin: new URL(page.url()).origin });
@@ -1130,16 +1193,7 @@ async function act(r) {
         throw Error(
           "Image changed. Observe with image=true before selecting a point.",
         );
-      if (
-        !Number.isInteger(r.x) ||
-        !Number.isInteger(r.y) ||
-        r.x < 0 ||
-        r.x >= page.viewportSize().width ||
-        r.y < 0 ||
-        r.y >= page.viewportSize().height
-      )
-        throw Error("Select a point within the viewport");
-      await page.mouse.click(r.x, r.y);
+      await bench.gesture(page, r);
       break;
     }
     case "reload":

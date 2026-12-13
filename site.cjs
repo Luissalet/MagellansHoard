@@ -351,6 +351,7 @@ async function attach(handle, r) {
   if (!r.ui && !["txt", "csv", "json"].includes(ext))
     throw Error("Agents can attach inline text, CSV or JSON only");
   if (
+    r.op !== "drop_file" &&
     !(await handle.evaluate(
       (n) => n.localName === "input" && n.type === "file" && !n.webkitdirectory,
     ))
@@ -363,6 +364,44 @@ async function attach(handle, r) {
     (!r.ui && buffer.length > 32768)
   )
     throw Error("File empty or too large");
+  if (r.op === "drop_file") {
+    const delivered = await handle
+      .evaluate(
+        (node, { name, type, base64 }) => {
+          const transfer = new DataTransfer();
+          transfer.items.add(
+            new File(
+              [Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))],
+              name,
+              { type },
+            ),
+          );
+          const dispatch = (kind) =>
+            node.dispatchEvent(
+              new DragEvent(kind, {
+                bubbles: true,
+                cancelable: true,
+                dataTransfer: transfer,
+              }),
+            );
+          dispatch("dragenter");
+          if (dispatch("dragover") || !node.isConnected) {
+            dispatch("dragleave");
+            return false;
+          }
+          dispatch("drop");
+          return true;
+        },
+        { name, type: files[ext], base64: buffer.toString("base64") },
+      )
+      .catch(() => false);
+    return {
+      name,
+      size: buffer.length,
+      sha256: digest(buffer),
+      status: delivered ? "dispatched" : "unconfirmed",
+    };
+  }
   await handle.setInputFiles({ name, mimeType: files[ext], buffer });
   const selected = await handle
     .evaluate(

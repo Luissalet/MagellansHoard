@@ -1,3 +1,4 @@
+import { FileControl } from "./site";
 import React, { useState } from "react";
 
 export function Workbench({ api, state, scope, busy, run, warn }) {
@@ -7,6 +8,10 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
     (i) =>
       i.editable || i.options || i.role === "checkbox" || i.role === "radio",
   );
+  const [drop, zone] = useState(""),
+    [pattern, query] = useState(""),
+    [regex, toggle] = useState(false),
+    [search, remember] = useState(null);
   const test = state.network?.testing;
   async function save(e) {
     e.preventDefault();
@@ -66,6 +71,141 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
   }
   return (
     <>
+      <details className="advanced">
+        <summary>Buscar en el árbol de accesibilidad</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const args = { query: pattern, value: regex ? "regex" : "literal" };
+            remember(args);
+            run("find", args);
+          }}
+        >
+          <input
+            aria-label="Texto accesible"
+            value={pattern}
+            onChange={(e) => query(e.target.value)}
+            placeholder="Texto o patrón"
+            required
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={regex}
+              onChange={(e) => toggle(e.target.checked)}
+            />{" "}
+            Expresión regular
+          </label>
+          <button disabled={busy}>Buscar líneas</button>
+        </form>
+        {state.found && (
+          <section>
+            <p role="status">
+              {state.found.total === 1
+                ? "1 línea encontrada"
+                : state.found.total + " líneas encontradas"}
+            </p>
+            {state.found.matches.map((m) => {
+              const t = Array.from(m.text),
+                a = m.start - m.text_offset,
+                b = m.end - m.text_offset;
+              return (
+                <p key={m.line} style={{ overflowWrap: "anywhere" }}>
+                  <strong>{m.line}</strong> · {m.text_offset > 0 ? "…" : ""}
+                  {t.slice(0, a).join("")}
+                  <mark>{t.slice(a, b).join("")}</mark>
+                  {t.slice(b).join("")}
+                  {m.trailing ? "…" : ""}
+                </p>
+              );
+            })}
+            {state.found.more && search && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run("find", {
+                    ...search,
+                    offset: state.found.offset + state.found.matches.length,
+                    revision: state.tree_sha256,
+                  })
+                }
+              >
+                Más líneas
+              </button>
+            )}
+          </section>
+        )}
+      </details>
+      <details className="advanced">
+        <summary>Soltar archivo sobre un control</summary>
+        <select
+          aria-label="Control receptor"
+          value={drop}
+          onChange={(e) => zone(e.target.value)}
+        >
+          <option value="">Elegir zona de entrega</option>
+          {state.items.map((i) => (
+            <option key={i.ref} value={i.ref}>
+              {i.name || i.role}
+            </option>
+          ))}
+        </select>
+        {state.items
+          .filter((i) => i.ref === drop)
+          .map((i) => (
+            <FileControl
+              key={i.ref}
+              item={i}
+              run={run}
+              busy={busy}
+              warn={warn}
+              state={state}
+              drop
+            />
+          ))}
+      </details>
+      <details className="advanced">
+        <summary>Preferencias de prueba</summary>
+        <p>
+          Con una sola pestaña, guarda en memoria las cookies del host y las
+          preferencias locales y de sesión del sitio. Restaurarlas o vaciarlas
+          desactiva la recogida de evidencia hasta cerrar la sesión.
+        </p>
+        <div className="helm">
+          {[
+            ["status", "Consultar cantidades"],
+            ["save", "Guardar estado"],
+            ["restore", "Restaurar estado"],
+            ["clear", "Vaciar preferencias"],
+            ["forget", "Olvidar copia"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              disabled={busy}
+              onClick={() => run("storage", { value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {state.storage && (
+          <p role="status">
+            {state.storage.unconfirmed
+              ? "No se pudo confirmar el cambio."
+              : state.storage.saved
+                ? "Copia en memoria."
+                : "Sin copia para este sitio."}{" "}
+            {state.storage.cookies != null && (
+              <>
+                Cookies {state.storage.cookies} · Locales {state.storage.local}{" "}
+                · De sesión {state.storage.session}
+              </>
+            )}{" "}
+            {state.storage.reload_recommended &&
+              "Recarga para comprobar los cambios."}
+          </p>
+        )}
+      </details>
       {!test && (
         <details className="advanced">
           <summary>Guardar grupo de pestañas</summary>

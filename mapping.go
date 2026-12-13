@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"net/url"
@@ -13,9 +14,9 @@ import (
 
 // XML indexes are treated like a page of links. The caller still enforces
 // host, path, budget and depth before reading a child document.
-func xmlLinks(body string) ([]Hit, bool) {
+func xmlLinks(body string) ([]Hit, bool, bool) {
 	if !strings.HasPrefix(strings.TrimSpace(body), "<") {
-		return nil, false
+		return nil, false, false
 	}
 	d := xml.NewDecoder(strings.NewReader(body))
 	var root string
@@ -23,26 +24,29 @@ func xmlLinks(body string) ([]Hit, bool) {
 	for {
 		t, err := d.Token()
 		if err != nil {
-			return nil, false
+			if root != "" {
+				return rows, true, true
+			}
+			return nil, false, false
 		}
 		switch tag := t.(type) {
 		case xml.StartElement:
 			if root == "" {
 				root = tag.Name.Local
 				if root != "urlset" && root != "sitemapindex" {
-					return nil, false
+					return nil, false, false
 				}
 				continue
 			}
 			if tag.Name.Local != "url" && tag.Name.Local != "sitemap" {
-				return nil, false
+				return rows, true, true
 			}
 			var node struct {
 				URL  string `xml:"loc"`
 				Last string `xml:"lastmod"`
 			}
 			if d.DecodeElement(&node, &tag) != nil {
-				return nil, false
+				return rows, true, true
 			}
 			u, ok := valid(strings.TrimSpace(node.URL))
 			if !ok {
@@ -50,11 +54,11 @@ func xmlLinks(body string) ([]Hit, bool) {
 			}
 			rows = append(rows, Hit{URL: u.String(), Host: u.Hostname(), Published: clip(clean(node.Last), 42), Title: clip(u.Path, 130), Engine: "sitemap"})
 			if len(rows) > 5000 {
-				return rows, true
+				return rows, true, true
 			}
 		case xml.EndElement:
 			if tag.Name.Local == root {
-				return rows, true
+				return rows, true, false
 			}
 		}
 	}
@@ -69,12 +73,13 @@ type mapConfig struct {
 	Budget int    `json:"budget"`
 }
 type mapPage struct {
-	URL     string `json:"url"`
-	Depth   int    `json:"depth"`
-	State   string `json:"state"`
-	Count   int    `json:"links"`
-	Partial bool   `json:"partial,omitempty"`
-	Hash    string `json:"text_sha256,omitempty"`
+	LinkHash string `json:"links_sha256,omitempty"`
+	URL      string `json:"url"`
+	Depth    int    `json:"depth"`
+	State    string `json:"state"`
+	Count    int    `json:"links"`
+	Partial  bool   `json:"partial,omitempty"`
+	Hash     string `json:"text_sha256,omitempty"`
 }
 type mapLink struct {
 	Hit
@@ -140,7 +145,7 @@ func (m *siteIndex) compare(old *siteIndex) {
 	changed := []string{}
 	for _, p := range m.pages {
 		for _, q := range old.pages {
-			if identity(p.URL) == identity(q.URL) && (p.Hash != q.Hash || p.State != q.State || p.Partial != q.Partial) {
+			if identity(p.URL) == identity(q.URL) && (p.Hash != q.Hash || p.LinkHash != q.LinkHash || p.State != q.State || p.Partial != q.Partial) {
 				changed = append(changed, p.URL)
 			}
 		}
@@ -243,6 +248,8 @@ func (e *Engine) siteMap(ctx context.Context, r Request) (any, error) {
 					h.Rank = scoreLink(h, words)
 					candidates = append(candidates, h)
 				}
+				data, _ := json.Marshal(candidates)
+				meta.LinkHash = digest(string(data))
 				sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].Rank > candidates[j].Rank })
 				meta.Count = len(candidates)
 				for _, h := range candidates {

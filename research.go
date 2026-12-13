@@ -172,7 +172,8 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		p.Text = clip(text, maxReader)
 		p.Trimmed = raw.Truncated || raw.Cut || raw.Extract.Cut || len(p.Text) < len(text)
 		if r.mapping {
-			if links, ok := xmlLinks(raw.Text); ok {
+			if links, ok, partial := xmlLinks(raw.Text); ok {
+				p.Trimmed = p.Trimmed || partial
 				p.Links = links
 				p.Text = raw.Text
 			} else {
@@ -189,6 +190,9 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		}
 	}
 	p.State = pageState(p, raw.Blocked, raw.OK)
+	if r.mapping && p.State == "empty" && len(p.Links) > 0 {
+		p.State = "readable"
+	}
 	if raw.Stale {
 		p.State = "stale"
 	}

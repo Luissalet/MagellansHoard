@@ -30,7 +30,7 @@ func TestMapWindows(t *testing.T) {
 				body = `<a href="/docs/new">Nuevo</a>`
 			}
 		}
-		send(w, 200, M{"ok": true, "status": 200, "text": body, "final_url": req.URL, "extract": M{"text": body}})
+		send(w, 200, M{"ok": true, "status": 200, "text": body, "final_url": req.URL, "extract": M{"text": ""}})
 	}))
 	defer srv.Close()
 	e := newEngine(Config{Hub: srv.URL})
@@ -58,7 +58,11 @@ func TestMapWindows(t *testing.T) {
 		t.Fatal("wrong root")
 	}
 	next := invoke(Request{URL: root, Revision: rev, Op: "refresh"})
-	data, _ := json.Marshal(next["changes"])
+	changes := next["changes"].(M)
+	if urls := changes["changed_pages"].([]string); len(urls) != 1 || urls[0] != root+"b" {
+		t.Fatal("href change", urls)
+	}
+	data, _ := json.Marshal(changes)
 	if !strings.Contains(string(data), "/docs/detail") || !strings.Contains(string(data), "/docs/new") || calls.Load() != 4 {
 		t.Fatal(string(data))
 	}
@@ -74,15 +78,19 @@ func TestMapWindows(t *testing.T) {
 	}
 }
 func TestMapXML(t *testing.T) {
-	rows, ok := xmlLinks(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://www.example.org/p?a=1&amp;b=2</loc><lastmod>2026-05-01</lastmod></url><url><loc>data:,x</loc></url></urlset>`)
+	found, xml, partial := xmlLinks(`<urlset><url><loc>https://example.org/a</loc></url><url><loc>https://example.org/b</loc></url><url><loc>https://example.org/c`)
+	if !xml || !partial || len(found) != 2 {
+		t.Fatal("partial XML", found)
+	}
+	rows, ok, _ := xmlLinks(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://www.example.org/p?a=1&amp;b=2</loc><lastmod>2026-05-01</lastmod></url><url><loc>data:,x</loc></url></urlset>`)
 	if !ok || len(rows) != 1 || rows[0].Published != "2026-05-01" || !strings.Contains(rows[0].URL, "&b=2") {
 		t.Fatal(rows)
 	}
-	rows, ok = xmlLinks(`<sitemapindex><sitemap><loc>https://www.example.org/news.xml</loc></sitemap></sitemapindex>`)
+	rows, ok, _ = xmlLinks(`<sitemapindex><sitemap><loc>https://www.example.org/news.xml</loc></sitemap></sitemapindex>`)
 	if !ok || len(rows) != 1 {
 		t.Fatal("invalid index")
 	}
-	if _, ok := xmlLinks("<html></html>"); ok {
+	if _, ok, _ := xmlLinks("<html></html>"); ok {
 		t.Fatal("unexpected XML")
 	}
 }

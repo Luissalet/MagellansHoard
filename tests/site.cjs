@@ -127,6 +127,20 @@ async function run() {
       value: "click",
     };
   };
+  // Alternatives belong to the same observation. Choosing one consumes all.
+  const multi = await check();
+  const second = item("Continuar").ref;
+  const multiCheck = await act({ ...multi, steps: [
+    {ref:multi.ref,op:"click"}, {ref:second,op:"reveal"}
+  ]});
+  assert.equal(multiCheck.destinations.length, 2);
+  assert(multiCheck.destinations.every(x=>typeof x==="string"));
+  await act({...multi,op:"apply",ref:second,value:"reveal"});
+  await assert.rejects(act({...multi,op:"apply"}),/vigente/);
+  const old = await check();
+  await act(old);
+  await act({op:"observe"});
+  await assert.rejects(act({...old,op:"apply"}),/vigente/);
   let proposal = await check();
   await tab.locator("h1").evaluate((n) => (n.textContent = "Oferta A"));
   await assert.rejects(act(proposal), /cambiado/);

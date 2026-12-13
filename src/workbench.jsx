@@ -82,6 +82,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
             e.preventDefault();
             const f = new FormData(e.target);
             run("guide", {
+              limit: Number(f.get("alternatives")),
               query: f.get("goal"),
               value: f.get("filter"),
               target: f.has("vision") ? "vision" : "",
@@ -104,12 +105,20 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
           <label>
             <input name="vision" type="checkbox" /> Incluir captura
           </label>
+          <label>
+            Alternativas
+            <select name="alternatives" defaultValue="1">
+              {[1,2,3,4,5].map(n=><option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
           <button disabled={busy}>Proponer acción</button>
         </form>
-        {state.suggestion && (
+        {(state.suggestions?.length ? state.suggestions : state.suggestion ? [state.suggestion] : []).map((suggestion,index)=>(
+          <React.Fragment key={suggestion.ref || "none"}>
+          {state.suggestions?.length>1 && <strong>Opción {index+1}</strong>}
           <section style={{ overflowWrap: "anywhere" }}>
-            <p>{state.suggestion.reason}</p>
-            {state.suggestion.action !== "none" && (
+            <p>{suggestion.reason}</p>
+            {suggestion.action !== "none" && (
               <form
                 style={{
                   display: "grid",
@@ -120,9 +129,9 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   run("apply", {
-                    ref: state.suggestion.ref,
-                    revision: state.suggestion.revision,
-                    value: state.suggestion.action,
+                    ref: suggestion.ref,
+                    revision: suggestion.revision,
+                    value: suggestion.action,
                     expect: new FormData(e.target).get("expect"),
                   });
                 }}
@@ -133,12 +142,12 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
                       click: "Pulsar",
                       hover: "Pasar el cursor",
                       reveal: "Mostrar",
-                    }[state.suggestion.action]
+                    }[suggestion.action]
                   }{" "}
-                  · {state.suggestion.name}
+                  · {suggestion.name}
                 </strong>
-                {state.suggestion.destination && (
-                  <small>Destino · {state.suggestion.destination}</small>
+                {suggestion.destination && (
+                  <small>Destino · {suggestion.destination}</small>
                 )}
                 <input
                   name="expect"
@@ -149,7 +158,8 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
               </form>
             )}
           </section>
-        )}
+          </React.Fragment>
+        ))}
         {state.applied && (
           <p role="status">
             {state.applied.status === "verified"

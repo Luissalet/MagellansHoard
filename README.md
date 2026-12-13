@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+In **Navigate by goal**, choose up to five alternatives from the same observation. Check each destination and apply one suggestion. Ask for a new observation before acting again.
+
 In a saved investigation, choose **Investigate from this edition** to draft a follow-up. Expand a suggestion to compare its rationale with the cited passage. Review the public queries and page budget before starting a separate investigation with the same filters. This can search beyond the original URLs.
 
 Passage searches can locate multi-character Japanese and Chinese terms within continuous text. Use spaces between search terms. Full-width digits in these terms match their ordinary equivalents. Exact phrases keep digit width significant. Quotes and character positions refer to the unchanged text.

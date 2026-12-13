@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En **Navegar por objetivo**, elige hasta cinco alternativas de la misma vista. Revisa cada destino y aplica una propuesta. Pide otra observación antes de volver a actuar.
+
 En un expediente, abre **Investigar a partir de esta edición**. Despliega cada propuesta para revisar el motivo y la cita en la fuente archivada. Edita las consultas públicas y el límite de páginas antes de abrir otro expediente con los mismos filtros. La búsqueda puede incluir páginas distintas de las direcciones originales.
 
 La búsqueda de pasajes localiza términos japoneses y chinos de varios caracteres dentro de texto continuo. Separa los términos con espacios. Los dígitos de ancho completo de estos términos equivalen a los ordinarios, salvo en frases exactas. Las citas y sus posiciones conservan el texto original.

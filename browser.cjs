@@ -980,7 +980,7 @@ async function resumeTabs(r) {
   return { ...(await observe(r)), restored: results.map((x) => x.report) };
 }
 let proposal;
-async function guideControl(r) {
+async function guideControl(r, review = false) {
   checkDocument();
   if (
     previousView.key !== r.revision ||
@@ -1017,8 +1017,10 @@ async function guideControl(r) {
     data.blocked ||
     (data.dest && !data.dest.startsWith("https://")) ||
     data.dest.length > 4096
-  )
+  ) {
+    if (review) return null;
     throw Error("Elige otro control de lectura.");
+  }
   checkDocument();
   return {
     destination: data.dest,
@@ -1065,23 +1067,25 @@ async function act(r) {
       return view;
     }
     case "guide_check": {
-      const target = await guideControl(r);
-      proposal = {
-        ref: r.ref,
-        revision: r.revision,
-        action: value,
-        signature: target.signature,
-      };
-      return { destination: target.destination };
+      proposal = undefined;
+      if (r.steps?.length > 5) throw Error("Demasiadas propuestas.");
+      const steps = r.steps?.length ? r.steps : [{ ref: r.ref, op: value }];
+      const choices = [], destinations = [];
+      for (const step of steps) {
+        const target = await guideControl({ ...r, ref: step.ref, value: step.op }, true);
+        if (!target) {
+          destinations.push(null);
+          continue;
+        }
+        choices.push({ ref:step.ref, revision:r.revision, action:step.op, signature:target.signature });
+        destinations.push(target.destination);
+      }
+      proposal = choices;
+      return { destination: destinations[0], destinations };
     }
     case "apply": {
-      const p = proposal;
-      if (
-        !p ||
-        p.ref !== r.ref ||
-        p.action !== value ||
-        p.revision !== r.revision
-      )
+      const p = proposal?.find(x=>x.ref===r.ref && x.action===value && x.revision===r.revision);
+      if (!p)
         throw Error("La propuesta ya no está vigente. Pide otra sugerencia.");
       proposal = undefined;
       if (r.expect && (!r.expect.trim() || (await visibleNow(r.expect))))

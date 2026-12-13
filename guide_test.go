@@ -47,3 +47,24 @@ func TestLiveGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestGuideChoices(t *testing.T) {
+	input := []suggestedControl{{4, "click", "invalid"}, {1, "fill", "invalid"}, {3, "hover", "menu"}, {3, "click", "repeat"}, {1, "click", "page"}, {2, "reveal", "more"}}
+	got := guideChoices(input, 3, 2)
+	if len(got) != 2 || got[0].ID != 3 || got[1].ID != 1 {
+		t.Fatal(got)
+	}
+	for _, limit := range []int{-1, 6} {
+		if _, err := newEngine(Config{}).guide(t.Context(), Request{Query: "options", Limit: limit}); err == nil {
+			t.Fatal(limit)
+		}
+	}
+}
+
+func TestGuideAlternativeLabels(t *testing.T) {
+	opts := []M{{"name": "index"}, {"name": "duplicado"}, {"name": "Tutorial"}, {"name": "duplicado"}}
+	choices := []namedChoice{{"Tutorial", "click", "learn"}, {"duplicado", "hover", "ambiguous"}, {"tutorial", "click", "case"}, {"unknown", "click", "missing"}}
+	if got := namedChoices(opts, choices); len(got) != 1 || got[0].ID != 3 {
+		t.Fatal(got)
+	}
+}

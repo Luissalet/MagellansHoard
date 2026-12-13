@@ -315,6 +315,9 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 }
 
 func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
+	if r.Op == "recipe_run" || r.Op == "recipe_inspect" || r.Op == "recipe_resume" {
+		return nil, fmt.Errorf("use magellan_recipe")
+	}
 	if r.Op == "resume_tabs" || r.Op == "collect_tabs" {
 		return nil, fmt.Errorf("use magellan_workspace")
 	}

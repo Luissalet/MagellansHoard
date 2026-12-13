@@ -4,6 +4,10 @@ const { chromium } = require("playwright-core");
 const launch = chromium.launch.bind(chromium);
 const html = `<!doctype html><meta charset="utf-8"><title>Catálogo</title>
 <h1>Catálogo público</h1>
+<button onclick="this.textContent='Modo activo '+(window.n=(window.n||0)+1)">Activar modo</button>
+<button onclick="this.textContent='Catálogo ampliado '+(window.m=(window.m||0)+1)">Mostrar catálogo nuevo</button>
+<button onclick="this.textContent='Solicitudes '+(window.k=(window.k||0)+1)">Solicitar lista</button>
+<button onclick="this.textContent='Lista recibida'">Confirmar lista</button>
 <div aria-label="Editor" contenteditable="true">Sal</div>
 <ul aria-label="Continentes"><li>Asia</li><li hidden>Europa</li></ul>
 <form action="/results" method="get" toolname="buscar" tooldescription="Buscar en el catálogo">

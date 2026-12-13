@@ -44,6 +44,8 @@ Con **Grabar recorrido**, realiza una secuencia de hasta doce acciones en la pes
 
 Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. La navegación automática usa HTTPS público con IPv4 y solicitudes GET o HEAD. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.
 
+Al grabar, marca **Esperar intervención manual** para sustituir una acción por una pausa. Especifica el texto nuevo que confirmará el resultado. Durante la reproducción, completa el paso, pulsa **Revisar paso** y elige **Comprobar sin repetir**. Si falta un control con un resultado esperado, revisa las alternativas y pulsa **Usar y comprobar**. El texto esperado debe aparecer como un elemento visible completo. Al terminar guarda el recorrido corregido como copia. Los pasos previos se conservan mientras siga abierta la sesión.
+
 En **Expedientes → Ventana con cuenta**, introduce la dirección HTTPS y pulsa **Abrir ventana temporal**. Completa el acceso en Chrome, vuelve a Magellan, actualiza las pestañas y elige cuál compartir. Pasa el código al agente para que pueda leer el texto y las tablas de esa página y desplazarse por ella. Las acciones de cuenta se realizan directamente en Chrome. Para retirar el acceso, pulsa **Dejar de compartir**. Cambiar de documento invalida la lectura. Al salir de Expedientes se cierra esa ventana.
 
 ## Expedientes

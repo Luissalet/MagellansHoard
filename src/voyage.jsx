@@ -39,6 +39,8 @@ export function Voyage({
     [gesture, choose] = useState("hover");
   const [rec, record] = useState(null),
     [fields, edit] = useState("");
+  const [interrupted, pause] = useState(false),
+    [copied, savedCopy] = useState(false);
   const close = (id) =>
     id &&
     api("browser", { op: session ? "release" : "close", session: id }).catch(
@@ -54,10 +56,18 @@ export function Voyage({
         scope,
         title: f.get("title"),
         url: rec.url,
-        steps: rec.steps.map((s, i) => ({
-          ...s,
-          expect: f.get("expect" + i) || "",
-        })),
+        steps: rec.steps.map((s, i) =>
+          f.has("manual" + i)
+            ? {
+                op: "checkpoint",
+                value: "Completa el paso " + (i + 1) + " en la página.",
+                expect: f.get("expect" + i),
+              }
+            : {
+                ...s,
+                expect: f.get("expect" + i) || "",
+              },
+        ),
       });
       record(null);
     } catch (e) {
@@ -83,22 +93,36 @@ export function Voyage({
     warn("");
     try {
       const next =
-        op === "workspace"
-          ? await api("workspace", {
-              op: "restore",
-              id: workspace,
+        op === "inspect" || op === "resume"
+          ? await api("recipe", {
+              op,
+              id: recipe,
+              session: sid.current,
               scope,
               image: true,
+              ...args,
             })
-          : op === "recipe"
-            ? await api("recipe", { op: "run", id: recipe, scope, image: true })
-            : await api("browser", {
-                session: sid.current,
-                op,
+          : op === "workspace"
+            ? await api("workspace", {
+                op: "restore",
+                id: workspace,
+                scope,
                 image: true,
-                annotate: marks,
-                ...args,
-              });
+              })
+            : op === "recipe"
+              ? await api("recipe", {
+                  op: "run",
+                  id: recipe,
+                  scope,
+                  image: true,
+                })
+              : await api("browser", {
+                  session: sid.current,
+                  op,
+                  image: true,
+                  annotate: marks,
+                  ...args,
+                });
       if (ended.current) {
         close(next.session);
         return;
@@ -151,7 +175,9 @@ export function Voyage({
         keep({ ...next.capture, query: args.query });
         return;
       }
-      if (next.reason)
+      if (recipe && ["recipe", "inspect", "resume"].includes(op))
+        pause(!!next.recovery);
+      if (next.reason && !next.recovery)
         warn("Paso " + (next.stopped_at + 1) + " detenido · " + next.reason);
       if (
         rec &&
@@ -183,7 +209,11 @@ export function Voyage({
       set(next);
       if (op !== "observe") filter("");
     } catch (e) {
-      warn(e.message);
+      warn(
+        op === "resume" || op === "inspect"
+          ? "No se ha podido confirmar el paso. Revisa la pestaña y el resultado esperado antes de continuar."
+          : e.message,
+      );
     } finally {
       wait(false);
     }
@@ -274,6 +304,142 @@ export function Voyage({
           )}
           <div className="voyageBody">
             <div className="deck">
+              {recipe && interrupted && (
+                <section className="advanced">
+                  {state.recovery && (
+                    <>
+                      <h3>Paso {state.stopped_at + 1} en pausa</h3>
+                      <p>
+                        {state.steps.length === 1
+                          ? "1 paso anterior completado. "
+                          : state.steps.length +
+                            " pasos anteriores completados. "}
+                        {state.recovery.attempted
+                          ? "La acción pudo surtir efecto. Comprueba el resultado antes de continuar."
+                          : "La acción no se ha ejecutado."}
+                      </p>
+                      <p>
+                        {state.recovery.step.name || state.recovery.step.value}{" "}
+                        {state.recovery.step.expect && (
+                          <>
+                            {" "}
+                            · Resultado esperado «{state.recovery.step.expect}»
+                          </>
+                        )}
+                      </p>
+                      {state.recovery.mode === "verify" && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run("resume", {
+                              value: "verify",
+                              revision: state.revision,
+                            })
+                          }
+                        >
+                          Comprobar sin repetir
+                        </button>
+                      )}
+                      {state.recovery.mode === "replace" && (
+                        <form
+                          key={state.revision}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            run("resume", {
+                              value: "replace",
+                              revision: state.revision,
+                              ref: new FormData(e.target).get("ref"),
+                            });
+                          }}
+                        >
+                          <select
+                            aria-label="Control de sustitución"
+                            name="ref"
+                            required
+                          >
+                            <option value="">Elige el control correcto</option>
+                            {state.recovery.choices.map((i) => (
+                              <option key={i.ref} value={i.ref}>
+                                {i.name} ·{" "}
+                                {{
+                                  button: "botón",
+                                  link: "enlace",
+                                  text: "texto",
+                                  search: "búsqueda",
+                                  select: "lista",
+                                  checkbox: "casilla",
+                                  radio: "opción",
+                                  textarea: "texto",
+                                  tab: "pestaña",
+                                  option: "opción",
+                                }[i.role] || "control"}
+                              </option>
+                            ))}
+                          </select>
+                          <button disabled={busy}>Usar y comprobar</button>
+                        </form>
+                      )}
+                      {state.recovery.mode === "inspect" && (
+                        <p>
+                          No se pudo verificar una alternativa. Continúa
+                          manualmente en la pestaña.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <button disabled={busy} onClick={() => run("inspect")}>
+                    Revisar paso
+                  </button>
+                </section>
+              )}
+              {recipe && state.revised_steps && (
+                <section className="advanced">
+                  <h3>Recorrido corregido</h3>
+                  <ol>
+                    {state.revised_steps.map((s, i) => (
+                      <li key={i}>
+                        {[s.op, s.name, s.value, s.expect]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </li>
+                    ))}
+                  </ol>
+                  {copied ? (
+                    <p role="status">
+                      Copia guardada. Se conserva el original.
+                    </p>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const title = new FormData(e.target).get("title");
+                        wait(true);
+                        try {
+                          await api("recipe", {
+                            op: "save",
+                            scope,
+                            title,
+                            url: state.start_url,
+                            steps: state.revised_steps,
+                          });
+                          savedCopy(true);
+                        } catch (err) {
+                          warn(err.message);
+                        } finally {
+                          wait(false);
+                        }
+                      }}
+                    >
+                      <input
+                        required
+                        name="title"
+                        placeholder="Nombre de la copia"
+                      />
+                      <button disabled={busy}>Guardar como copia</button>
+                    </form>
+                  )}
+                </section>
+              )}
               {!session && !rec && (
                 <Workbench
                   state={state}
@@ -659,15 +825,30 @@ export function Voyage({
                     placeholder="Nombre del recorrido"
                   />
                   {rec.steps.map((s, i) => (
-                    <label key={i}>
-                      {[i + 1, s.op, s.name, s.value]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      <input
-                        name={"expect" + i}
-                        placeholder="Texto que debe aparecer después del paso"
-                      />
-                    </label>
+                    <div key={i}>
+                      <label>
+                        {[i + 1, s.op, s.name, s.value]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        <input
+                          name={"expect" + i}
+                          placeholder="Texto que debe aparecer después del paso"
+                        />
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          name={"manual" + i}
+                          onChange={(e) => {
+                            e.target.form.elements.namedItem(
+                              "expect" + i,
+                            ).required = e.target.checked;
+                          }}
+                        />{" "}
+                        Esperar intervención manual en lugar de grabar la acción
+                        y su valor
+                      </label>
+                    </div>
                   ))}
                   <button
                     className="primary"

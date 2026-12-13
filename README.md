@@ -38,6 +38,8 @@ Use **Grabar recorrido** to record public actions with optional visible text che
 
 Select **Contrastar citas** to compare evidence through the Hub model. Quotes are checked against the exact text of the selected edition. To examine a chart, save a live capture to an investigation, select the image and drag across the chart. Review estimated values against the original before using them.
 
+Mark a recorded action for manual completion and give the visible text expected afterwards. For a paused run, use **Revisar paso** to inspect the tab. **Comprobar sin repetir** checks for the new visible text without repeating an uncertain action. When a named control disappears, explicitly choose a proposed replacement with **Usar y comprobar**. A verified revision can be saved as a separate recipe during the session.
+
 ## Running
 
 Build with the Go toolchain specified in go.mod using `go build -trimpath -o magellan.exe .`. Run `magellan.exe serve` and open http://127.0.0.1:5297. Rebuild the embedded frontend with `npm ci` and `npm run build` before compiling after changes in src. The browser UI is in Spanish.

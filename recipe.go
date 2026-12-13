@@ -36,6 +36,10 @@ func (e *Engine) recipe(ctx context.Context, r Request) (any, error) {
 				if clean(s.Name) == "" {
 					return nil, fmt.Errorf("use an exact control name")
 				}
+			case "checkpoint":
+				if clean(s.Expect) == "" || clean(s.Value) == "" {
+					return nil, fmt.Errorf("a manual step needs instructions and a visible result")
+				}
 			case "scroll", "wait":
 			default:
 				return nil, fmt.Errorf("unsupported step")
@@ -54,7 +58,7 @@ func (e *Engine) recipe(ctx context.Context, r Request) (any, error) {
 		}
 		sort.Slice(items, func(i, j int) bool { return items[i].Title < items[j].Title })
 		return M{"items": items}, nil
-	case "run", "delete":
+	case "run", "delete", "inspect", "resume":
 		var rec Recipe
 		if e.loadRecord("recipes", r.ID, &rec) != nil || rec.Scope != r.Scope {
 			return nil, fmt.Errorf("unknown recipe")
@@ -62,12 +66,22 @@ func (e *Engine) recipe(ctx context.Context, r Request) (any, error) {
 		if r.Op == "delete" {
 			return M{"id": r.ID}, os.Remove(filepath.Join(e.dir, "recipes", rec.ID+".json"))
 		}
+		if r.Op == "inspect" || r.Op == "resume" {
+			if r.Session == "" || r.Op == "resume" && (r.Revision == "" || (r.Value != "replace" && r.Value != "verify")) {
+				return nil, fmt.Errorf("inspect the paused run, then choose replace or verify with its revision")
+			}
+			out, err := e.browsers.run(ctx, Request{Op: "recipe_" + r.Op, Session: r.Session, ID: rec.ID, Steps: rec.Steps, Image: r.Image, Revision: r.Revision, Ref: r.Ref, Value: r.Value})
+			if err == nil {
+				out["start_url"] = rec.URL
+			}
+			return out, err
+		}
 		start, err := e.browsers.run(ctx, Request{Op: "open", URL: rec.URL})
 		if err != nil {
 			return nil, err
 		}
 		sid := start["session"].(string)
-		result, err := e.browsers.run(ctx, Request{Op: "perform", Steps: rec.Steps, Session: sid, Image: r.Image})
+		result, err := e.browsers.run(ctx, Request{Op: "recipe_run", ID: rec.ID, Steps: rec.Steps, Session: sid, Image: r.Image})
 		if err != nil {
 			e.browsers.run(ctx, Request{Op: "close", Session: sid})
 			return nil, err

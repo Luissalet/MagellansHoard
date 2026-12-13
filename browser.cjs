@@ -1254,6 +1254,11 @@ async function act(r) {
     case "compare":
     case "diagnose":
       break;
+    case "recipe_inspect":
+      return inspectRun(r);
+    case "recipe_resume":
+      return resumeRun(r);
+    case "recipe_run":
     case "perform":
       return perform(r);
     case "wait":
@@ -1367,12 +1372,181 @@ async function verify(text) {
 
 // Each action resolves against current control names. Stop at ambiguity or
 // a missing postcondition, retaining the last confirmed step for resumption.
-async function perform(r) {
+// An interrupted recipe belongs to its worker, tab and saved definition.
+// After a possible side effect, only a new observation can complete the step.
+let pendingRun;
+async function visibleNow(text) {
+  if (!text?.trim()) return false;
+  return (
+    (await focused()
+      .getByText(text, { exact: true })
+      .filter({ visible: true })
+      .count()) > 0
+  );
+}
+function compatible(i, s) {
+  if (!i.name || (s.role && s.role !== i.role)) return false;
+  if (s.op === "fill" || s.op === "enter") return i.editable;
+  if (s.op === "select") return i.options?.some((o) => o.value === s.value);
+  return true;
+}
+function suggest(view, s) {
+  const terms = (x) =>
+    new Set((x || "").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+  const original = terms(s.name);
+  return view.items
+    .filter((i) => compatible(i, s))
+    .map((i) => {
+      const words = terms(i.name);
+      let shared = 0;
+      for (const w of words) if (original.has(w)) shared++;
+      return { ref: i.ref, name: i.name, role: i.role, shared };
+    })
+    .sort((a, b) => b.shared - a.shared)
+    .slice(0, 12);
+}
+async function inspectRun(r) {
+  const job = pendingRun;
+  if (
+    !job ||
+    job.page !== page ||
+    job.id !== r.id ||
+    job.definition !== hash(JSON.stringify(r.steps))
+  )
+    throw Error("No matching interrupted run in this tab");
+  const s = job.plan[job.index];
+  const view = await observe({ image: r.image });
+  if (
+    new URL(job.url).origin !== new URL(view.url).origin ||
+    job.frame !== focused()
+  )
+    throw Error("Return to the original site and frame");
+  const choices =
+    job.mode === "replace" && job.url === view.url && job.frame === focused()
+      ? suggest(view, s)
+      : [];
+  const recovery = {
+    mode: job.mode,
+    step: s,
+    choices,
+    attempted: job.attempted,
+  };
+  if (
+    job.mode === "replace" &&
+    (!choices.length || job.url !== view.url || !currentDocument(job.document))
+  )
+    recovery.mode = "inspect";
+  job.offered = choices.map((c) => c.ref);
+  job.revision = view.revision;
+  return {
+    ...view,
+    stopped_at: job.index,
+    steps: job.completed,
+    reason: job.reason,
+    recovery,
+  };
+}
+async function resumeRun(r) {
+  const job = pendingRun;
+  if (
+    !job ||
+    job.page !== page ||
+    job.id !== r.id ||
+    job.definition !== hash(JSON.stringify(r.steps)) ||
+    previousView?.key !== r.revision ||
+    job.revision !== r.revision ||
+    new URL(job.url).origin !== new URL(page.url()).origin ||
+    job.frame !== focused() ||
+    r.value !== job.mode
+  )
+    throw Error("Inspect this interrupted run before continuing");
+  checkDocument();
+  const s = job.plan[job.index];
+  if (job.mode === "verify") {
+    if (!job.expected || !(await visibleNow(job.expected)))
+      throw Error("Expected text is still missing. Do not retry the action.");
+    checkDocument();
+    job.completed.push({
+      index: job.index,
+      op: s.op,
+      state: "verified",
+      url: page.url(),
+      observed_later: true,
+    });
+    job.index++;
+  } else if (job.mode === "replace") {
+    if (
+      !currentDocument(job.document) ||
+      job.url !== page.url() ||
+      !job.offered.includes(r.ref)
+    )
+      throw Error("Inspect the suggested controls first");
+    const ref = await control(r.ref);
+    if (
+      !compatible(ref.item, s) ||
+      !s.expect?.trim() ||
+      (await visibleNow(s.expect))
+    )
+      throw Error("A replacement needs a new, observable result");
+    // An exact unique name must resolve to the user's chosen node. The
+    // following step uses this handle directly, without a second lookup.
+    const g = await ref.frame.evaluateHandle(scan, {
+      query: ref.item.name.toLowerCase(),
+      offset: 0,
+      textOffset: 0,
+    });
+    try {
+      const unique = await g.evaluate(
+        ({ summary, nodes }, { name, role, node }) => {
+          const indices = summary.items.flatMap((i, n) =>
+            i.role === role && i.name === name ? [n] : [],
+          );
+          return (
+            summary.total === summary.items.length &&
+            indices.length === 1 &&
+            nodes[indices[0]] === node
+          );
+        },
+        { name: ref.item.name, role: ref.item.role, node: ref.handle },
+      );
+      if (!unique) throw Error("The new control is ambiguous");
+    } finally {
+      await g.dispose();
+    }
+    checkDocument();
+    if (await visibleNow(s.expect))
+      throw Error("The expected text is already visible");
+    job.plan[job.index] = { ...s, name: ref.item.name, role: ref.item.role };
+    job.revised = true;
+    job.replacement = r.ref;
+  } else throw Error("This step needs inspection");
+  pendingRun = undefined;
+  return perform(r, job);
+}
+async function perform(r, job) {
   if (!r.steps?.length || r.steps.length > 12)
     throw Error("Supply 1 to 12 steps");
-  const steps = [];
-  for (const [index, s] of r.steps.entries()) {
+  const saved = r.op === "recipe_run" || r.op === "recipe_resume";
+  job ||= {
+    id: r.id,
+    page,
+    definition: hash(JSON.stringify(r.steps)),
+    plan: r.steps.map((s) => ({ ...s })),
+    completed: [],
+    index: 0,
+  };
+  const steps = job.completed;
+  for (; job.index < job.plan.length; job.index++) {
+    const index = job.index,
+      s = job.plan[index];
+    let mode = "inspect",
+      expected = s.expect || "",
+      attempted = false;
     try {
+      if (saved && s.op === "checkpoint") {
+        if (!(await visibleNow(expected))) mode = "verify";
+        throw Error("Intervención requerida. " + s.value);
+      }
       if (
         ![
           "click",
@@ -1388,20 +1562,37 @@ async function perform(r) {
         ].includes(s.op)
       )
         throw Error("Unsupported step");
-      let ref;
-      if (!["wait", "scroll"].includes(s.op)) {
+      const replacing = !!job.replacement;
+      let ref = job.replacement;
+      job.replacement = undefined;
+      if (!ref && !["wait", "scroll"].includes(s.op)) {
         if (!s.name?.trim())
           throw Error("An exact accessible name is required");
         const view = await observe({ query: s.name });
         const found = view.items.filter(
           (i) => i.name === s.name && (!s.role || s.role === i.role),
         );
-        if (found.length !== 1 || view.total > view.items.length)
+        if (found.length !== 1 || view.total > view.items.length) {
+          if (
+            saved &&
+            s.expect?.trim() &&
+            found.length === 0 &&
+            view.total === view.items.length &&
+            !(await visibleNow(s.expect))
+          )
+            mode = "replace";
           throw Error("No unique control. Observe first.");
+        }
         ref = found[0].ref;
       }
+      if (s.op === "wait" && !expected) expected = s.value;
+      if (saved && expected && !(await visibleNow(expected))) mode = "verify";
+      attempted = true;
       const result = await act({ ...s, ui: r.ui, ref });
-      if (result.verified === false)
+      if (
+        result.verified === false ||
+        (replacing && !(await visibleNow(expected)))
+      )
         throw Error("Expected text was not visible. Inspect before retrying.");
       steps.push({
         index,
@@ -1410,15 +1601,27 @@ async function perform(r) {
         url: result.url,
       });
     } catch (error) {
-      return {
-        ...(await observe(r)),
-        steps,
-        stopped_at: index,
-        reason: error.message.slice(0, 240),
-      };
+      const reason = error.message.slice(0, 240);
+      if (!saved)
+        return { ...(await observe(r)), steps, stopped_at: index, reason };
+      Object.assign(job, {
+        mode,
+        expected,
+        attempted,
+        reason,
+        url: page.url(),
+        frame: focused(),
+        document: previousView,
+      });
+      pendingRun = job;
+      return inspectRun({ ...r, id: job.id });
     }
   }
-  return { ...(await observe(r)), steps };
+  return {
+    ...(await observe(r)),
+    steps,
+    ...(job.revised ? { revised_steps: job.plan } : {}),
+  };
 }
 module.exports = { start, act, stop: () => browser?.close() };
 if (require.main === module)

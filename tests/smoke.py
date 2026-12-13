@@ -20,6 +20,12 @@ from playwright.sync_api import sync_playwright, expect
 BODY = "Atlas de prueba.\n" + "🧭 Índice de rutas. " * 180 + "La cartografía abisal mide profundidades."
 
 
+ROUTE=[dict(op="click",role="button",name="Activar modo",expect="Modo activo 1"),
+       dict(op="click",role="button",name="Mostrar catálogo anterior",expect="Catálogo ampliado 1"),
+       dict(op="checkpoint",value="Completa el paso",expect="Lista recibida"),
+       dict(op="wait",value="Modo activo 1")]
+
+
 class Source(BaseHTTPRequestHandler):
     def answer(self, data):
         self.send_response(200)
@@ -171,6 +177,35 @@ async def tools(binary,env):
                         result=await session.call_tool("magellan_"+name,dict(session=sid,**args))
                         assert result.isError
                 finally:await invoke("browser",op="close",session=sid)
+                async def play(plan):
+                    test=await invoke("recipe",op="save",scope="routes",url="https://catalog.example.org/",title="Journey",steps=plan)
+                    key=dict(id=test["id"],scope="routes")
+                    v=await invoke("recipe",op="run",**key)
+                    sid=v["session"]
+                    key["session"]=sid
+                    try:
+                        if plan==ROUTE:
+                            assert v["stopped_at"]==1 and v["recovery"]["mode"]=="replace",v
+                            args=dict(op="resume",ref=ref(v,"Mostrar catálogo nuevo"),revision=v["revision"],value="replace",**key)
+                            v=await invoke("recipe",**args)
+                            assert v["stopped_at"]==2 and v["recovery"]["mode"]=="verify"
+                            assert (await session.call_tool("magellan_recipe",args)).isError
+                        else:
+                            assert v["stopped_at"]==0 and v["recovery"]["attempted"]
+                            assert v["recovery"]["mode"]=="verify" and "Solicitudes 1" in v["text"]
+                        old=v["revision"]
+                        assert (await session.call_tool("magellan_recipe",dict(op="resume",revision=old,value="verify",**key))).isError
+                        await invoke("browser",session=sid,op="click",ref=ref(v,"Confirmar lista"))
+                        v=await invoke("recipe",op="inspect",**key)
+                        v=await invoke("recipe",op="resume",revision=v["revision"],value="verify",**key)
+                        assert len(v["steps"])==len(plan)
+                        if plan==ROUTE:
+                            assert "Modo activo 1" in v["text"] and "Catálogo ampliado 1" in v["text"]
+                            assert v["revised_steps"][1]["name"]=="Mostrar catálogo nuevo"
+                        else:assert "Solicitudes 1" in v["text"] and "Solicitudes 2" not in v["text"]
+                    finally:await invoke("browser",op="close",session=sid)
+                await play(ROUTE)
+                await play([dict(op="click",role="button",name="Solicitar lista",expect="Lista recibida")])
                 res=await invoke("recipe",op="run",id=rec["id"])
                 assert res["steps"] and res["steps"][0]["state"]=="verified",res.get("reason")
                 await invoke("browser",op="close",session=res["session"])
@@ -447,7 +482,7 @@ def check():
                         p.locator("summary",has_text="Buscar en el árbol").click()
                         p.get_by_label("Texto accesible").fill("Catálogo")
                         p.get_by_role("button",name="Buscar líneas").click()
-                        expect(p.locator(".deck mark")).to_contain_text("Catálogo")
+                        expect(p.locator(".deck mark").first).to_contain_text("Catálogo")
                         shot("accessible")
                         p.locator("summary",has_text="Preferencias de prueba").click()
                         p.get_by_role("button",name="Guardar estado",exact=True).click()
@@ -463,6 +498,26 @@ def check():
                         expect(p.locator(".testNotice")).to_contain_text("En línea")
                         expect(p.get_by_role("button",name="Leer fuente")).to_be_disabled()
                         shot("network")
+                        p.get_by_role("button",name="Cerrar navegación").click()
+                        scope=f"repair-{width}"
+                        seed=httpx.post(url+"/api/ui/call",json={"name":"magellan_recipe","arguments":dict(op="save",scope=scope,url="https://catalog.example.org/",title="Viaje de prueba",steps=ROUTE)},headers={"Origin":url})
+                        assert seed.is_success
+                        p.goto(url+"/?scope="+scope)
+                        p.get_by_role("button",name="Expedientes",exact=True).click()
+                        p.locator("summary",has_text="Recorridos guardados").click()
+                        p.locator("summary",has_text="Viaje de prueba").click()
+                        p.get_by_role("button",name="Reproducir",exact=True).click()
+                        choices=p.get_by_label("Control de sustitución")
+                        choices.select_option(label="Mostrar catálogo nuevo · botón",timeout=12000)
+                        shot("repair")
+                        p.get_by_role("button",name="Usar y comprobar").click()
+                        expect(p.get_by_role("button",name="Comprobar sin repetir")).to_be_visible(timeout=12000)
+                        p.get_by_role("button",name="Confirmar lista",exact=True).click()
+                        p.get_by_role("button",name="Revisar paso",exact=True).click()
+                        p.get_by_role("button",name="Comprobar sin repetir").click()
+                        p.get_by_placeholder("Nombre de la copia").fill("Viaje corregido")
+                        p.get_by_role("button",name="Guardar como copia").click()
+                        expect(p.locator(".deck")).to_contain_text("Copia guardada")
                         p.get_by_role("button",name="Cerrar navegación").click()
                     assert not errors,errors
                     p.close()

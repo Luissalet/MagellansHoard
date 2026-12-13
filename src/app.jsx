@@ -1291,7 +1291,9 @@ function App() {
                                     (passage.page
                                       ? "Pág. " + passage.page + " · "
                                       : "") +
-                                    `${view.title || item.title} — ${view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}`;
+                                    `${view.title || item.title} — ${view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}` +
+                                    (passage.time_range && view.caption_sha256 ? "\nWebVTT · SHA-256 "+view.caption_sha256 : "") +
+                                    (item.trackParent ? "\nPágina del medio · "+item.trackParent.view.final_url : "");
                                   try {
                                     await navigator.clipboard.writeText(
                                       `«${passage.text}»\n${ref}`,

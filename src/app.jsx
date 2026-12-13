@@ -369,6 +369,26 @@ function App() {
   }
   function refresh(tier = "auto") {
     rev(0);
+    if (dateWindow) {
+      run("Comprobando publicación", () => api("research", {
+        urls: [item.url], queries:data.queries || [], fresh:true, tier,
+        format:page?.format==="markdown"?"markdown":"text",
+        published_from:dateWindow.from, published_through:dateWindow.through,
+      }), result=>{
+        const next=result.pages?.[0];
+        if(!next || next.url!==item.url || !result.publication_window) throw Error("No se pudo confirmar el periodo.");
+        const pages=data.pages.map(p=>p.url===item.url?next:p);
+        const states={};
+        for(const p of pages) states[p.state]=(states[p.state]||0)+1;
+        const hit={...item,snippet:"",title:next.title||item.title};
+        set({...data,pages,hits:data.hits.map(h=>h.url===item.url?hit:h),context:undefined,
+          states:data.states?states:undefined,publication_window:{...dateWindow,states}});
+        pick(hit);
+        read({...next,excerpt:true});
+        copied(false);
+      });
+      return;
+    }
     if (saved)
       run("Comprobando", () => act("refresh", { id: saved.id, tier }), apply);
     else
@@ -381,10 +401,12 @@ function App() {
   function cite(h) {
     return (h.title || h.url) + " — " + h.url;
   }
+  const dateWindow=tab==="search" && data?.publication_window;
+  const exportable=dateWindow ? visible.filter(h=>data.pages.some(p=>p.url===h.url && p.state==="readable")) : visible;
   function exportSources() {
     const blob = new Blob(
       [
-        visible
+        exportable
           .map((h) => "- " + cite(h) + (h.note ? "\n  " + h.note : ""))
           .join("\n"),
       ],
@@ -728,7 +750,7 @@ function App() {
                     <button
                       title="Exportar fuentes en Markdown"
                       aria-label="Exportar fuentes"
-                      disabled={!visible.length}
+                      disabled={!exportable.length}
                       onClick={exportSources}
                     >
                       <FileArrowDown size={20} />
@@ -858,7 +880,7 @@ function App() {
                             <CompassRose /> Navegar
                           </button>
                         )}
-                        <button
+                        <button disabled={!!dateWindow && state!=="readable"}
                           onClick={async () => {
                             try {
                               await navigator.clipboard.writeText(cite(item));
@@ -871,7 +893,12 @@ function App() {
                           {copy === true ? <Check /> : <Copy />}
                           {copy === true ? "Copiada" : "Citar"}
                         </button>
-                        {!saved && (
+                        {!saved && dateWindow && state==="readable" && (
+                          <button disabled={!!busy || copy==="library"} onClick={()=>run("Guardando enlace",()=>act("save",{title:item.title,url:item.url}),()=>copied("library"))}>
+                            <BookmarkSimple />{copy==="library"?"Enlace guardado":"Guardar enlace"}
+                          </button>
+                        )}
+                        {!saved && !dateWindow && (
                           <button
                             className="primary"
                             disabled={!!busy}
@@ -896,6 +923,9 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {dateWindow && <p className="caution">
+                          {state==="readable"?"Publicación dentro del periodo.":"Fuente excluida de las citas."} {dateWindow.from||"…"} – {dateWindow.through||"…"}
+                        </p>}
                         {view?.publication && <details className="dateClaims">
                           <summary>Publicación · {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
                             {view.publication.modified && " · Actualizada "+view.publication.modified}
@@ -1267,7 +1297,7 @@ function App() {
                             Seguir leyendo
                           </button>
                         )}
-                        {view?.excerpt && !view.snapshot && (
+                        {view?.excerpt && !view.snapshot && !dateWindow && (
                           <button className="primary" onClick={() => refresh()}>
                             Ampliar lectura
                           </button>

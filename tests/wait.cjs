@@ -42,6 +42,17 @@ async function run(){
   await assert.rejects(wait("gone","",undefined,600));
   await assert.rejects(wait("invalid","Updated"));
   assert.ok((await act({op:"wait",value:"Updated"})).revision);
+  await page.setContent('<p><span>Visible </span><span hidden>Secret</span></p><div style="opacity:0">Transparent<button>Other</button></div><p>All <b>shown</b></p>');
+  for (const exact of [true,false]) {
+    for (const value of ["Visible Secret", "Transparent"]) {
+      const args={op:"wait", exact, value, timeout_ms:400};
+      assert.equal((await act({...args, condition:"text"})).verified,false);
+      assert.equal((await act({...args, condition:"gone"})).verified,true);
+    }
+    for (const value of ["Visible","All shown"])
+      assert.equal((await act({op:"wait",condition:"text",exact,value,timeout_ms:500})).verified,true);
+  }
+  await check("hidden","Other","button");
   console.log("Conditional and legacy waits passed");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(stop);

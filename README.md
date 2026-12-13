@@ -32,6 +32,8 @@ In a public tab, **Navegar por objetivo** asks the Hub model to suggest a contro
 
 Use **Buscar en el árbol de accesibilidad** to find literal or regular expression matches in the focused frame. In **Dirección, marcos y gestos**, check a control for a unique locator or download an image. The viewport accepts point gestures, drag and region captures. **Soltar archivo sobre un control** shares a file with the site. Check its effect before retrying. **Preferencias de prueba** keeps one in-memory checkpoint of host cookies and local and session storage for one public tab. Restoring or clearing switches to test mode. Reload to see the effects.
 
+In **Expedientes**, **Segundos por ejecución** limits each reading run to 1–480 seconds. Resume after a timeout with a new limit. If pending URLs remain at the page limit, use **Ampliar y continuar** to raise the total up to 30. Finished readings and citations remain in the same edition. Active time excludes pauses and starts over with a new edition.
+
 **Mapa del sitio** follows same-host links from HTML or public XML sitemaps. Choose a query, optional path prefix, up to three additional levels and a budget of up to twelve pages. Browse a frozen index, compare a fresh sample or select up to thirty URLs for an investigation.
 
 Under **Contrastar**, choose **Contexto de lectura** to receive whole passages within a character budget. Use **Abrir lectura guardada** to recover the surrounding text from the same in-memory snapshot. **Citas del informe** applies a quote budget to an investigation report. Metadata and change records are separate.

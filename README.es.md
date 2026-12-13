@@ -74,6 +74,8 @@ En **Analizar la edición**, escribe la afirmación que quieres comprobar y puls
 
 Para leer un gráfico, usa **Navegar**, sitúa el gráfico en pantalla y elige **Leer fuente → Guardar en expediente**. Selecciona la captura en **Material**. Arrastra para delimitar la zona y pulsa **Interpretar gráfico**. Compara los valores detectados y las estimaciones con la imagen guardada. Puedes descargar el análisis o repetirlo.
 
+En **Expedientes**, ajusta **Segundos por ejecución** entre 1 y 480. Cada pausa conserva las lecturas terminadas. Al pulsar **Continuar**, puedes cambiar el tiempo para las siguientes ejecuciones. Si quedan direcciones pendientes al alcanzar el máximo de páginas, sube el total hasta 30 con **Ampliar y continuar**. Se mantiene la edición y sus citas. El tiempo activo excluye las pausas y se reinicia al crear otra edición.
+
 Puedes pausar el trabajo, continuarlo y crear una nueva edición. Las capturas iniciales se conservan en el disco local. Las siguientes ediciones vuelven a consultar las direcciones públicas y no reproducen las interacciones de la sesión. La vigilancia de campos compara el contenido de las líneas seleccionadas. Revisa las entregas afectadas desde el aviso de cambio. El servicio debe estar activo para vigilar.
 
 En cada pasaje, **Preparar entrega** permite descargar la cita o comprobar los datos antes de enviarlos a una aplicación del Hub. Elige el proyecto cuando proceda y revisa el contenido. Tras confirmar, conserva el recibo. Si el resultado queda sin confirmar, comprueba el destino antes de volver a actuar.

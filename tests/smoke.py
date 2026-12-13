@@ -64,6 +64,11 @@ class Source(BaseHTTPRequestHandler):
                 self.answer({"ok":True,"model":"test","json":{"status":"single","explanation":"Medición documentada.","citations":[{"id":1,"quote":"cartografía abisal mide profundidades"}]}})
             return
         assert self.path=="/api/web/fetch" and body["profile"]=="public"
+        if "/delayed/" in body["url"]:
+            time.sleep(1.4)
+            try:self.answer({"ok":True,"status":200,"final_url":body["url"],"extract":{"title":"Demora","text":BODY}})
+            except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError): pass
+            return
         if body["url"].endswith("/release"):
             extra="Distribución "+body["url"].split("/")[2]
             text=extra+"\n"+" ".join(f"palabra{n}" for n in range(160))+"\nPrecio 20 EUR\n"+extra
@@ -100,6 +105,21 @@ async def tools(binary,env):
             assert cell["value"]=="profundidades"
             evidence=await invoke("evidence",ref=cell["ref"])
             assert evidence["quote"]==cell["citation"]["text"]
+            timed=await invoke("case",op="start",scope="timed",urls=["https://example.org/delayed/one","https://example.org/fast","https://example.org/last"],budget=2,time_budget_s=1)
+            async def checkpoint():
+                for _ in range(60):
+                    state=await invoke("case",op="brief",scope="timed",id=timed["id"])
+                    if state["status"]!="running":return state
+                    await asyncio.sleep(.2)
+                raise AssertionError("case did not stop")
+            part=await checkpoint()
+            assert part["read"]==1 and part["pending"]==2 and part["stop_reason"]=="time_budget",part
+            await invoke("case",op="resume",scope="timed",id=timed["id"],version=1,time_budget_s=15)
+            part=await checkpoint()
+            assert part["read"]==2 and part["stop_reason"]=="budget",part
+            await invoke("case",op="extend",scope="timed",id=timed["id"],version=1,budget=3)
+            part=await checkpoint()
+            assert part["read"]==3 and part["timing"]["runs"]==3 and part["pending"]==0 and part["version"]==1
             survey=await invoke("case",op="start",scope="sources",urls=[f"https://diario{i}.org/release" for i in range(5)],fields=["Precio","Entrega"])
             for _ in range(60):
                 edition=await invoke("case",op="get",id=survey["id"],scope="sources")
@@ -333,6 +353,21 @@ def check():
                     expect(p.locator(".invest textarea[name=queries]")).to_have_value("cartografía abisal\nprofundidades")
                     expect(p.get_by_label("Campo 1",exact=True)).to_have_value("Medición")
                     shot("planner")
+                    p.goto(url+f"/?scope=timed{width}")
+                    p.get_by_role("button",name="Expedientes",exact=True).click()
+                    p.locator(".invest textarea[name=urls]").fill("https://example.org/delayed/one\nhttps://example.org/fast\nhttps://example.org/last")
+                    p.get_by_label("Máximo de páginas",exact=True).fill("2")
+                    p.get_by_label("Segundos por ejecución",exact=True).fill("1")
+                    p.get_by_role("button",name="Iniciar investigación").click()
+                    expect(p.get_by_text("Se agotó el tiempo",exact=False)).to_be_visible(timeout=12000)
+                    expect(p.locator(".caseClock")).to_contain_text("2 en cola")
+                    p.get_by_label("Segundos por ejecución",exact=True).fill("15")
+                    p.get_by_role("button",name="Continuar",exact=True).click()
+                    expect(p.get_by_label("Nuevo máximo de páginas")).to_have_value("3",timeout=12000)
+                    shot("budget")
+                    p.get_by_role("button",name="Ampliar y continuar").click()
+                    expect(p.locator(".caseClock")).to_contain_text("0 en cola")
+                    expect(p.locator(".caseClock")).to_contain_text("3 ejecuciones")
                     p.goto(url+f"/?scope=matrix{width}")
                     p.get_by_role("button",name="Expedientes",exact=True).click()
                     p.locator(".invest textarea[name=urls]").fill("https://diario1.org/release\nhttps://diario2.org/release")

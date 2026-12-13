@@ -246,6 +246,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
         schema,
         ...searchOptions(f, f.get("source")),
         budget: Number(f.get("budget")),
+        time_budget_s: Number(f.get("time_budget_s")),
         depth: Number(f.get("depth")),
         source: f.get("source"),
         ocr: f.has("ocr"),
@@ -534,6 +535,17 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 />
               </label>
               <label>
+                Segundos por ejecución
+                <input
+                  type="number"
+                  min="1"
+                  max="480"
+                  name="time_budget_s"
+                  required
+                  defaultValue="480"
+                />
+              </label>
+              <label>
                 Seguir enlaces
                 <select name="depth">
                   <option value="0">Solo resultados</option>
@@ -576,6 +588,69 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               {c.plan.budget} páginas posibles
             </small>
             <h1>{c.title}</h1>
+            {c.timing?.runs > 0 && (
+              <p className="caseClock">
+                Tiempo activo{" "}
+                {(c.timing.elapsed_ms / 1000).toLocaleString("es-ES", {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                s · {c.timing.runs}{" "}
+                {c.timing.runs === 1 ? "ejecución" : "ejecuciones"} · Límite de{" "}
+                {c.plan.time_budget_s} s por ejecución · {c.queue?.length || 0}{" "}
+                en cola
+              </p>
+            )}
+            {c.stop_reason === "time_budget" && (
+              <p>
+                Se agotó el tiempo de lectura. Las fuentes terminadas se
+                conservan.
+              </p>
+            )}
+            {c.stop_reason === "interrupted" && (
+              <p>
+                La ejecución se interrumpió. Puedes continuar desde el último
+                guardado.
+              </p>
+            )}
+            {c.stop_reason === "budget" && (
+              <>
+                <p>
+                  Se alcanzó el límite de páginas.{" "}
+                  {c.queue.length === 1
+                    ? "Queda una dirección sin leer."
+                    : "Quedan " + c.queue.length + " direcciones sin leer."}
+                </p>
+                {!historic && c.plan.budget < 30 && (
+                  <form
+                    className="runbar"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      update("extend", {
+                        version: c.version,
+                        budget: Number(new FormData(e.target).get("total")),
+                      });
+                    }}
+                  >
+                    <label>
+                      Nuevo máximo de páginas
+                      <input
+                        name="total"
+                        type="number"
+                        required
+                        min={c.plan.budget + 1}
+                        max="30"
+                        key={c.plan.budget}
+                        defaultValue={Math.min(
+                          30,
+                          c.plan.budget + Math.min(5, c.queue.length),
+                        )}
+                      />
+                    </label>
+                    <button disabled={busy}>Ampliar y continuar</button>
+                  </form>
+                )}
+              </>
+            )}
             <div className="runbar">
               {current.version > 1 && (
                 <select
@@ -607,14 +682,34 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   ) : (
                     <>
                       {c.status === "paused" && (
-                        <button
-                          className="primary"
-                          disabled={busy}
-                          onClick={() => update("resume")}
+                        <form
+                          className="runbar"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            update("resume", {
+                              version: c.version,
+                              time_budget_s: Number(
+                                new FormData(e.target).get("seconds"),
+                              ),
+                            });
+                          }}
                         >
-                          <Play />
-                          Continuar
-                        </button>
+                          <label>
+                            Segundos por ejecución
+                            <input
+                              name="seconds"
+                              type="number"
+                              min="1"
+                              max="480"
+                              required
+                              defaultValue={c.plan.time_budget_s || 480}
+                            />
+                          </label>
+                          <button className="primary" disabled={busy}>
+                            <Play />
+                            Continuar
+                          </button>
+                        </form>
                       )}
                       <button disabled={busy} onClick={() => update("refresh")}>
                         <ArrowsClockwise />
@@ -685,12 +780,6 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 showSource={showSource}
                 download={saveJSON}
               />
-            )}
-            {c.stop_reason === "budget" && (
-              <p>
-                Se alcanzó el límite de páginas. Quedan {c.queue?.length}{" "}
-                direcciones sin leer.
-              </p>
             )}
             {c.deltas?.length > 0 && (
               <div className="notice">

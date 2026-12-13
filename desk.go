@@ -49,6 +49,7 @@ type Fact struct {
 	End   int    `json:"end"`
 }
 type dossier struct {
+	Timing     caseClock     `json:"timing"`
 	Findings   []Finding     `json:"findings,omitempty"`
 	Deltas     []Delta       `json:"deltas,omitempty"`
 	Deliveries []Destination `json:"deliveries,omitempty"`
@@ -119,7 +120,7 @@ func (e *Engine) cases(scope string) []M {
 			continue
 		}
 		if c.Status == "running" && e.desk.active[id] == nil {
-			c.Status = "paused"
+			c.interrupted()
 		}
 		rows = append(rows, M{"id": id, "title": c.Title, "status": c.Status, "updated": c.Updated, "minutes": c.Watch, "count": len(c.Sources), "changes": len(c.Changes)})
 	}
@@ -145,6 +146,9 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 		return M{"items": e.cases(r.Scope)}, nil
 	}
 	var c dossier
+	if r.Seconds < 0 || r.Seconds > defaultSeconds {
+		return nil, fmt.Errorf("usa de 1 a 480 segundos")
+	}
 	if r.Op == "start" {
 		if len(r.Schema) > 0 {
 			if err := validateFields(r.Schema); err != nil {
@@ -211,7 +215,7 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 		}
 		running := d.active[c.ID] != nil
 		if !running && c.Status == "running" {
-			c.Status = "paused"
+			c.interrupted()
 		}
 		switch r.Op {
 		case "report":
@@ -234,8 +238,9 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			}
 			return report, nil
 		case "brief":
-			return M{"id": c.ID, "version": c.Version, "status": c.Status, "stop_reason": c.Stop, "read": len(c.Sources), "pending": len(c.Queue), "findings": c.Findings, "changes": c.Changes, "issues": c.Issues}, nil
+			return M{"timing": c.clockAt(time.Now().UnixMilli()), "budget": c.Plan.Budget, "time_budget_s": c.Plan.Seconds, "id": c.ID, "version": c.Version, "status": c.Status, "stop_reason": c.Stop, "read": len(c.Sources), "pending": len(c.Queue), "findings": c.Findings, "changes": c.Changes, "issues": c.Issues}, nil
 		case "get":
+			c.Timing = c.clockAt(time.Now().UnixMilli())
 			return c, nil
 		case "pause":
 			if running {
@@ -298,6 +303,7 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			}
 			c.Previous = c.Sources
 			c.Version++
+			c.Timing = caseClock{}
 			c.Sources = []source{}
 			c.Queue = nil
 			c.Issues = nil
@@ -310,7 +316,14 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			for _, u := range c.Plan.URLs {
 				c.enqueue(candidate{u, "direct", 0})
 			}
+		case "extend":
+			if err := e.extend(&c, r); err != nil {
+				return nil, err
+			}
 		case "resume":
+			if r.Version != 0 && r.Version != c.Version {
+				return nil, fmt.Errorf("edición cambiada")
+			}
 			if c.Status != "paused" {
 				return nil, fmt.Errorf("only paused investigations resume")
 			}
@@ -324,14 +337,18 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 	if d.active == nil {
 		d.active = map[string]context.CancelFunc{}
 	}
+	if r.Seconds > 0 {
+		c.Plan.Seconds = r.Seconds
+	}
+	c.begin()
 	c.Stop = ""
 	c.Status = "running"
 	if err := e.saveCase(&c); err != nil {
 		return nil, err
 	}
-	work, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
+	work, cancel := context.WithDeadline(context.Background(), time.UnixMilli(c.Timing.Deadline))
 	d.active[c.ID] = cancel
-	result := M{"id": c.ID, "status": c.Status, "version": c.Version}
+	result := M{"id": c.ID, "status": c.Status, "version": c.Version, "timing": c.Timing}
 	go e.runCase(work, c)
 	return result, nil
 }
@@ -497,13 +514,17 @@ func (e *Engine) discover(ctx context.Context, c *dossier, qs []string) {
 }
 func (e *Engine) runCase(ctx context.Context, c dossier) {
 	d := &e.desk
+	elapsed := c.Timing.Elapsed
 	defer func() {
+		c.Timing.Elapsed = elapsed + max(int64(0), time.Now().UnixMilli()-c.Timing.Started)
 		d.Lock()
 		defer d.Unlock()
 		if c.Status == "running" {
 			c.Stop = "checkpoint"
-			if ctx.Err() != nil {
-				c.Stop = ctx.Err().Error()
+			if ctx.Err() == context.DeadlineExceeded {
+				c.Stop = "time_budget"
+			} else if ctx.Err() != nil {
+				c.Stop = "paused"
 			}
 			c.Status = "paused"
 		}
@@ -536,6 +557,7 @@ func (e *Engine) runCase(ctx context.Context, c dossier) {
 			break
 		}
 		pages := make([]Page, n)
+		finished := make([]bool, n)
 		var wg sync.WaitGroup
 		for i, h := range c.Queue[:n] {
 			wg.Go(func() {
@@ -544,18 +566,25 @@ func (e *Engine) runCase(ctx context.Context, c dossier) {
 					page = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
 				}
 				pages[i] = page
+				finished[i] = ctx.Err() == nil
 			})
 		}
 		wg.Wait()
-		if ctx.Err() != nil {
-			return
-		}
-		for _, page := range pages {
-			if err := e.addSource(&c, c.Queue[0], page); err != nil {
+		// Keep finished pages even if another read in the batch was cancelled.
+		for i, removed := 0, 0; i < n; i++ {
+			if !finished[i] {
+				continue
+			}
+			pos := i - removed
+			if err := e.addSource(&c, c.Queue[pos], pages[i]); err != nil {
 				c.Issues = append(c.Issues, "snapshot write failed")
 				return
 			}
-			c.Queue = c.Queue[1:]
+			c.Queue = append(c.Queue[:pos], c.Queue[pos+1:]...)
+			removed++
+		}
+		if ctx.Err() != nil {
+			return
 		}
 		if err := e.saveCase(&c); err != nil {
 			return
@@ -569,6 +598,7 @@ func (e *Engine) runCase(ctx context.Context, c dossier) {
 	c.Stop = "exhausted"
 	if len(c.Queue) > 0 {
 		c.Stop = "budget"
+		c.Status = "partial"
 	}
 	for _, f := range c.contrast() {
 		if f.Kind == "field" && (f.Status == "missing" || f.Status == "review") {

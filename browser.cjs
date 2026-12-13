@@ -1064,6 +1064,7 @@ async function guideControl(r) {
 }
 async function act(r) {
   if (personal) return privateAction(r);
+  if (r.op === "guest_market") return require("./market.cjs").market(context, r);
   if (r.op === "guest_quote") return require("./quote.cjs").quote(context, r);
   if (!["apply", "guide_check"].includes(r.op)) proposal = undefined;
   if (r.op === "handoff" || r.op === "release")

@@ -1,5 +1,7 @@
 # Web research
 
+Use magellan_market with query for Spanish Google Shopping or a product url for GAME (optional province and city), TCGGO or Cardmarket. Only state observed yields observations. Never treat pickup, language references or fallback web hits as confirmed delivery. A blocked source has unknown stock.
+
 Use magellan_discover with queries for parallel searches and per-query errors. Use magellan_quote with url, postcode, province, optional city and Shopify variant ID for one unit to Spain. It submits destination and cart requests in a separate guest session, never an order. Only state quoted includes a comparable EUR total. Check the variant, title and language evidence separately.
 
 The Hub discovers faustus-plugin.json and launches the local process on demand. Run `magellan.exe mcp` for MCP stdio. Listing tools does not launch a browser or search. The HTTP equivalents are GET /api/agent/tools and POST /api/agent/call with the data/mcp-token bearer and a JSON object containing name and arguments. The server and MCP read MAGELLAN_DATA_DIR or the data folder beside the executable.

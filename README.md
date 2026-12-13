@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+Use **Consultar mercado** with search terms for Google Shopping in Spain or a clean product URL for GAME pickup by province and European prices by language from TCGGO or Cardmarket. When Shopping is inaccessible, regular web results appear separately. These observations exclude shipping.
+
 **Contrastar búsquedas y calcular envío** interleaves up to five searches and exposes provider failures. Check one item for delivery to Spain in a disposable guest cart. The store receives the destination. Compatible Shopify, WooCommerce and Wix shops can return estimates. Amazon Spain can report destination restrictions. An unverified cost or variant stays pending.
 
 Local web research, source comparison and versioned reading lists. [Manual en español](README.es.md)

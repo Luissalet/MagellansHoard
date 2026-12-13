@@ -9,7 +9,9 @@ export function Commerce({ api }) {
     const search=args.queries !== undefined;
     if(search) args.queries=args.queries.split("\n").map(x=>x.trim()).filter(Boolean);
     setBusy(true);setResult(null);
-    try { setResult(await api(search?"discover":"quote",args)); }
+    const market=args.query !== undefined;
+    if(market){ args.url=args.product; delete args.product; args.province=args.area; delete args.area; }
+    try { setResult(await api(market?"market":search?"discover":"quote",args)); }
     catch(e){setResult({reason:e.message});}
     finally{setBusy(false);}
   }
@@ -28,7 +30,23 @@ export function Commerce({ api }) {
       <button disabled={busy}>Consultar envío</button>
     </form>
     <small>Una unidad en una cesta temporal sin compra. La tienda recibe los datos de destino.</small>
+    <form onSubmit={submit}>
+      <label>Google Shopping<input name="query" placeholder="Producto"/></label>
+      <label>O enlace de GAME, TCGGO o Cardmarket<input type="url" name="product" placeholder="https://…"/></label>
+      <label>Provincia de recogida<input name="area"/></label>
+      <button disabled={busy}>Consultar mercado</button>
+    </form>
     <div aria-live="polite">
+      {result?.provider && <>
+        <a href={result.url} target="_blank" rel="noreferrer">{result.provider} ↗</a> · Precios orientativos sin envío
+        {result.state==="blocked" && <p>Acceso restringido</p>}
+        {result.area && <p>{result.variant} · {result.sku} · Recogida inmediata en {result.area.available} de {result.area.checked} tiendas de la zona · {result.area.unknown} sin confirmar · {result.national.checked} consultadas en España</p>}
+        {result.stores?.map((s,i)=><div key={i}>{s.name} · {s.state==="available"?"Disponible":s.state==="sold_out"?"Agotado":"Sin confirmar"} {s.price && s.price+" €"}</div>)}
+        {result.truncated && <small>Primeras 60 tiendas. Filtra por provincia para acotar la lista.</small>}
+        {result.references?.map(s=><div key={s.language}>{s.language.toUpperCase()} · {s.price} €</div>)}
+        {result.items?.map((s,i)=><div key={i}>{s.url?<a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>:s.title} · {s.price} €</div>)}
+        {result.fallback && <><p>Alternativas de búsqueda web</p>{result.fallback.hits.map(h=><div key={h.url}><a href={h.url} target="_blank" rel="noreferrer">{h.title}</a></div>)}</>}
+      </>}
       {busy && "Consultando…"}
       {result?.hits && <><p>{result.hits.length} enlaces distintos</p>
         {result.searches.map((s,i)=><div key={i}>{s.query} · {s.count} {s.error || Object.keys(s.errors||{}).join(", ")}</div>)}

@@ -148,6 +148,9 @@ func (f *fleet) close(id string, v *voyage) {
 	}
 }
 func (f *fleet) run(ctx context.Context, r Request) (M, error) {
+	if r.Op == "guest_market" && !r.guest {
+		return nil, fmt.Errorf("use magellan_market")
+	}
 	if r.Op == "guest_quote" && !r.guest {
 		return nil, fmt.Errorf("use magellan_quote")
 	}

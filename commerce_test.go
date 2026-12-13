@@ -8,6 +8,20 @@ import (
 	"testing"
 )
 
+func TestMarketTargets(t *testing.T) {
+	for _, raw := range []string{"https://www.game.es@bad.test/a/123456", "http://www.game.es/a/123456", "https://www.game.es/a/123456?buy=1", "https://www.cardmarket.com/account", "https://www.tcggo.com/a/../cart"} {
+		if _, err := marketTarget(Request{URL: raw}); err == nil {
+			t.Fatal(raw)
+		}
+	}
+	if target, err := marketTarget(Request{Query: "a&b"}); err != nil || target != "https://www.google.es/search?udm=28&hl=es&gl=es&q=a%26b" {
+		t.Fatal(target)
+	}
+	if _, err := newEngine(Config{}).browsers.run(context.Background(), Request{Op: "guest_market"}); err == nil {
+		t.Fatal("shared session")
+	}
+}
+
 func TestCommerceLimits(t *testing.T) {
 	e := newEngine(Config{})
 	for _, r := range []Request{{URL: "https://shop.example", Postcode: "x"}, {URL: "http://example.org", Postcode: "12345"}, {URL: "https://127.0.0.1", Postcode: "12345"}} {

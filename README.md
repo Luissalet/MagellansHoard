@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+On a public page, **Extraer datos** collects authors, dates with nearby headings, metadata, JSON-LD entities, products and form labels. Declared values may differ from visible content. For Amazon Spain, a delivery lookup can show a seller and the charges displayed for the postcode. The advertised subtotal still needs cart confirmation.
+
 **Imágenes** combines Wikimedia Commons and Openverse. Select a thumbnail for the original file, source page, dimensions and reported attribution. Check the original page before reuse. Filters apply to the current page and match the exact license label, ignoring case. Upload dates do not establish publication dates. The browser requests previews from the two services as results become visible.
 
 **Estudios** combines Crossref, OpenAlex and arXiv, using title, authors and year to rank results. **Código** also searches repository names and shows language, stars and archived status. Results keep available sources when another index fails.

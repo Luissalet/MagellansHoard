@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En una página pública, **Extraer datos** recoge autores, fechas con encabezados próximos, metadatos, entidades JSON-LD, productos y etiquetas de formularios. Los valores declarados pueden diferir del contenido visible. Al consultar entregas, la ficha de Amazon España puede indicar vendedor y envío al código postal. El subtotal anunciado queda pendiente de confirmar en la cesta.
+
 **Imágenes** combina Wikimedia Commons y Openverse. Selecciona una miniatura para consultar la ficha de origen, el original, las dimensiones y la atribución indicada. Verifica las condiciones de uso en la ficha. Los filtros se aplican a la página actual y buscan la etiqueta exacta de licencia sin distinguir mayúsculas. La fecha de subida no acredita la publicación. El navegador solicita miniaturas a ambos servicios al mostrar los resultados.
 
 **Estudios** combina Crossref, OpenAlex y arXiv y ordena por título, autor y año. **Código** también busca por nombre de repositorio y muestra lenguaje, estrellas y estado de archivo. Si falla un índice, se conservan los resultados de los demás.

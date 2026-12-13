@@ -1,3 +1,4 @@
+const {structuredPage}=require("./structured.cjs");
 const metrics = require("./metrics.cjs");
 const bench = require("./workbench.cjs");
 // Playwright worker. One disposable browser per session, no profile sharing.
@@ -618,43 +619,6 @@ async function observe(r) {
             v.toString(16).padStart(2, "0"),
           ).join("");
         }
-        const products = [];
-        function visit(o, level = 0) {
-          if (!o || typeof o !== "object" || level > 5 || products.length >= 20)
-            return;
-          if (Array.isArray(o)) {
-            o.slice(0, 80).forEach((i) => visit(i, level + 1));
-            return;
-          }
-          if ([o["@type"]].flat().includes("Product")) {
-            const val = (x) => String(x ?? "").slice(0, 180);
-            const offers = [o.offers]
-              .flat()
-              .filter(Boolean)
-              .slice(0, 5)
-              .map((a) => ({
-                price: val(a.price ?? a.lowPrice),
-                currency: val(a.priceCurrency),
-                availability: val(a.availability),
-              }));
-            products.push({ name: val(o.name), sku: val(o.sku), offers });
-          }
-          for (const field of [
-            "@graph",
-            "mainEntity",
-            "itemListElement",
-            "item",
-          ])
-            visit(o[field], level + 1);
-        }
-        for (const node of Array.from(
-          document.querySelectorAll('script[type="application/ld+json"]'),
-        ).slice(0, 30)) {
-          if (node.textContent.length < 800000)
-            try {
-              visit(JSON.parse(node.textContent));
-            } catch {}
-        }
         return {
           headings,
           heading_count: headers.length,
@@ -662,7 +626,6 @@ async function observe(r) {
           dataset,
           table_info: descriptions,
           table_count: all.length,
-          products,
         };
       },
       {
@@ -690,6 +653,13 @@ async function observe(r) {
         table: { ...data.dataset, revision: data.table_info[0].revision },
       };
       delete data.dataset;
+    }
+    if (!personal) {
+      const current = frame.url();
+      const structured = await frame.evaluate(structuredPage);
+      if (frame.url() !== current) throw Error("Page changed. Extract again.");
+      if (r.op === "extract") Object.assign(data, structured);
+      else data.products = structured.products;
     }
     result.data = data;
   }

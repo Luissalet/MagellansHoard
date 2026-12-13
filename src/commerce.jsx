@@ -59,8 +59,14 @@ export function Commerce({ api }) {
         {result.searches.map((s,i)=><div key={i}>{s.query} · {s.count} {s.error || Object.keys(s.errors||{}).join(", ")}</div>)}
         <ol>{result.hits.map(h=><li key={h.url}><a href={h.url} target="_blank" rel="noreferrer">{h.title||h.url}</a></li>)}</ol></>}
       {result?.title && <strong>{result.title} · {result.postcode}</strong>}
+        {result?.advertised && <section>
+          <strong>{result.advertised.seller} · {result.advertised.price.toFixed(2)} € · {result.advertised.availability}</strong>
+          <p>{result.advertised.delivery}</p>
+          {result.advertised.subtotal!=null && <p>Precio con envío anunciado a {result.advertised.postcode} · {result.advertised.subtotal.toFixed(2)} €</p>}
+          <small>Importes de ficha pendientes de confirmar en la cesta.</small>
+        </section>}
       {result?.state==="quoted" && <p>{result.method} · Artículo {result.price} € + envío {result.shipping} € + cargos {result.fees} € · <b>{result.total.toFixed(2)} €</b></p>}
-      {result?.reason && <p>{result.state==="unavailable"?"No disponible":"Sin total confirmado"} · {result.reason}</p>}
+      {result?.reason && !result.advertised && <p>{result.state==="unavailable"?"No disponible":"Sin total confirmado"} · {result.reason}</p>}
       {result?.variants?.length>1 && result.variants.map(v=><div key={v.id}>{v.name} · {v.id} {!v.available && "· Agotado"}</div>)}
     </div>
   </details>;

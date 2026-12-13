@@ -162,6 +162,52 @@ async function wix(page,r,info) {
   return result;
 }
 
+// A delivery message is a listing observation, never a cart quote.
+function advertisedOffer(data,postcode){
+  const money=s=>{
+    const v=String(s).replace(/\s/g,"");
+    if(!/^(?:\d{1,6}|\d{1,3}(?:\.\d{3})+),\d{2}€$/.test(v))return NaN;
+    return amount(v.replace(/\./g,""));
+  };
+  if(!/^[0-9]{5}$/.test(postcode)||!new RegExp("\\b"+postcode+"\\b").test(data.destination||""))
+    return unavailable("postcode_not_confirmed");
+  if(!/^en stock\b/i.test(data.stock)||data.quantity!=="1"||!data.seller)
+    return unavailable("check_seller_shipping");
+  const price=money(data.price);
+  if(!euros(price)||!price)return unavailable("check_seller_shipping");
+  const advertised={postcode,currency:"EUR",price:price/100,seller:data.seller.slice(0,140),
+    availability:data.stock.slice(0,100),delivery:data.delivery.slice(0,240)};
+  const shipping=data.charge==="GRATIS"?0:money(data.charge);
+  const primary=data.delivery.trim();
+  const amountText=primary.match(/^Entrega\s+(GRATIS|(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2}\s*€)(?:\s|$)/i);
+  const dateOnly=/^Entrega\s+(?:GRATIS|[\d.]+,\d{2}\s*€)\s+(?:el\s+)?(?:(?:lunes|martes|miércoles|jueves|viernes|sábado|domingo),?\s+)?\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\.?(?:\s+Ver detalles)?$/i;
+  if(dateOnly.test(primary)&&euros(shipping)&&amountText&&amountText[1].replace(/\s/g,"")===data.charge.replace(/\s/g,"")
+      && !pickup.test(primary)){
+    advertised.shipping=shipping/100;
+    advertised.subtotal=(price+shipping)/100;
+  }
+  return {...unavailable("listing_only"),advertised};
+}
+
+function amazonFields(root){
+  const visible=n=>!!n?.getClientRects().length&&getComputedStyle(n).visibility!=="hidden";
+  const one=(selector,container=root)=>{
+    const els=Array.from(container.querySelectorAll(selector)).filter(visible);
+    return els.length===1?els[0]:null;
+  };
+  const txt=n=>n?.innerText.trim()||"";
+  const primary=one("#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE");
+  const charge=primary && one("[data-csa-c-delivery-price]",primary);
+  const price=one("#corePrice_feature_div .a-price:not(.a-text-price)");
+  const prices=price?.querySelectorAll(".a-offscreen");
+  const seller=txt(one("#offer-display-features")).match(/(?:^|\n)(?:Remitente\s*\/\s*Vendedor|Vendido por|Vendedor)\s*\n([^\n]+)/i);
+  const quantity=one("#quantity");
+  return {price:prices?.length===1?prices[0].textContent:"",stock:txt(one("#availability")),
+    seller:seller?.[1]?.trim()||"",destination:txt(one("#contextualIngressPtLabel_deliveryShortLine")),
+    quantity:quantity?.value??root.querySelector("#quantity")?.value??"1",
+    delivery:txt(primary),charge:charge?.getAttribute("data-csa-c-delivery-price")?.trim()||""};
+}
+
 async function amazon(page,r,info){
   info.platform="amazon";
   info.title=(await page.locator("#productTitle").first().innerText()).trim();
@@ -172,10 +218,14 @@ async function amazon(page,r,info){
   await page.keyboard.press("Enter");
   await page.waitForTimeout(1800);
   await page.reload({waitUntil:"domcontentloaded"});
-  const box=await page.locator("#desktop_buybox").innerText();
+  const product=url=>new URL(url).pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/)?.[1];
+  if(!product(r.url)||product(page.url())!==product(r.url))return unavailable("different_product");
+  info.title=(await page.locator("#productTitle").first().innerText()).trim().slice(0,320);
+  const target=page.locator("#desktop_buybox");
+  const box=await target.innerText();
   if(!box.includes(r.postcode))return unavailable("postcode_not_confirmed");
   if(/no puede enviarse|no se puede enviar|cannot be shipped/i.test(box))return blocked("no_delivery");
-  return unavailable("check_seller_shipping");
+  return advertisedOffer(await target.evaluate(amazonFields),r.postcode);
 }
 async function quote(context,r){
   let origin=new URL(r.url).origin;
@@ -212,4 +262,4 @@ async function quote(context,r){
     return {...info,...unavailable(/^cart_http_\d+$/.test(e.message)?e.message:"incomplete_cart")};
   }
 }
-module.exports={quote,amount,total,permitted,validCents};
+module.exports={quote,amount,total,permitted,validCents,advertisedOffer,amazonFields};

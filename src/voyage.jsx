@@ -1109,7 +1109,12 @@ export function Voyage({
                       {JSON.stringify(
                         {
                           headings: state.data.headings,
+                          metadata: state.data.metadata,
+                          entities: state.data.entities,
+                          dates: state.data.dates,
                           products: state.data.products,
+                          forms: state.data.forms,
+                          structured: state.data.structured,
                         },
                         null,
                         2,

@@ -1,0 +1,41 @@
+const assert=require("node:assert/strict");
+const {start,act,stop}=require("../browser.cjs");
+const {advertisedOffer}=require("../quote.cjs");
+const ad={price:"1.234,56€",seller:"Shop",stock:"En stock",destination:"Enviar a 28001",charge:"GRATIS",delivery:"Entrega GRATIS el viernes, 3 de abril. Ver detalles",quantity:"1"};
+const listing=(patch={})=>advertisedOffer({...ad,...patch},"28001");
+assert.equal(listing().advertised.subtotal,1234.56);
+assert.equal(listing().state,"pending");
+assert.equal(listing({charge:"2,10 €",delivery:"Entrega 2,10 € el 3 de abril"}).advertised.subtotal,1236.66);
+for(const patch of [{destination:"128001"},{price:"desde 22,00€"},{seller:""},{quantity:"2"},{stock:"Sin existencias"}])
+  assert(!listing(patch).advertised);
+for(const delivery of ["Devoluciones GRATIS","Entrega GRATIS para miembros","Entrega GRATIS con pedido de 30 €",ad.delivery+" con cupón","Entrega GRATIS en punto de recogida","Entrega 4,90 € el viernes, 3 de abril"])
+  assert(!Object.hasOwn(listing({delivery}).advertised,"subtotal"));
+
+const html=`<!doctype html><html lang="es"><title>Fixtures</title>
+<meta name="citation_author" content="First"><meta name="citation_author" content="Last">
+<meta name="citation_date" content="2025-03-03">
+<script type="application/ld+json">{"@graph":[{"@type":"Event","name":"Reading","startDate":"2025-03-04","location":{"name":"Park","address":{"addressLocality":"Madrid"}}},
+{"@type":"ProductGroup","name":"Table","hasVariant":[{"@type":"https://schema.org/Product","name":"Table A","sku":"A","gtin13":"0000000000017","offers":{"@type":"AggregateOffer","lowPrice":"99","priceCurrency":"EUR","highPrice":"200","url":"javascript:alert()"}}]}]}</script>
+<script type="application/ld+json">{invalid}</script>
+<ul><li><h3><a href="/info">Reading</a></h3><time datetime="2025-03-04">March 4</time><span class="event-location">Park</span></li></ul>
+<form><label>City<input required value="SENSITIVE"></label><label>Notes<textarea>SENSITIVE</textarea></label>
+<input type="hidden" name="key" value="SENSITIVE"><input type="password" value="SENSITIVE"></form>`;
+async function run(){
+ const ctx=await start({proxy:"http://127.0.0.1:9",key:"test"});
+ await ctx.route("https://*.example.org/**",r=>r.fulfill({contentType:"text/html",body:html}));
+ await act({op:"open",url:"https://top.example.org/"});
+ const {data:d}=await act({op:"extract"});
+ assert.deepEqual(d.structured.invalid,[1]);
+ assert.equal(d.metadata.published,"2025-03-03");
+ assert.deepEqual(d.metadata.authors,["First","Last"]);
+ assert.equal(d.dates[0].url,"https://top.example.org/info");
+ assert.equal(d.dates[0].location,"Park");
+ assert.equal(d.entities[0].address,"Madrid");
+ assert.equal(d.products[0].gtin,"0000000000017");
+ assert.equal(d.products[0].offers[0].price_kind,"lowPrice");
+ assert(!d.products[0].offers[0].url);
+ assert.equal(d.forms[0].fields.length,2);
+ assert(!JSON.stringify(d.forms).includes("SENSITIVE"));
+ console.log("structured extraction and seller messages OK");
+}
+run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

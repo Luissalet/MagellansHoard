@@ -41,7 +41,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
       const value = f.get(c.ref);
       if (value !== null && value !== "")
         steps.push({
-          op: c.editable ? "fill" : c.options ? "select" : "check",
+          op: c.editable ? (f.has("byKey")?"type":"fill") : c.options ? "select" : "check",
           ref: c.ref,
           value,
         });
@@ -417,6 +417,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
                 )}
               </label>
             ))}
+            <label><input type="checkbox" name="byKey"/> Texto tecla a tecla</label>
             <button disabled={busy}>Rellenar y verificar</button>
           </form>
         )}

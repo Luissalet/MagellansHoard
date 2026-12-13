@@ -71,6 +71,8 @@
   border-bottom: 1px solid var(--line);
   padding: 4px 0;
 }
+.voyageRow form { flex: 1; flex-wrap: wrap; }
+.voyageRow form input { flex-basis: 100%; }
 .voyageRow button:first-child {
   flex: 1;
   min-width: 0;

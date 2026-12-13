@@ -227,6 +227,7 @@ export function Voyage({
         [
           "click",
           "fill",
+          "type",
           "enter",
           "select",
           "scroll",
@@ -1200,6 +1201,7 @@ export function Voyage({
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
                   {i.label && <b>{i.label}</b>}
+                  {i.read_only && <small>Solo lectura</small>}
                   {i.role === "file" ? (
                     <FileControl
                       item={i}
@@ -1212,7 +1214,7 @@ export function Voyage({
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
-                        run("fill", {
+                        run(e.nativeEvent.submitter?.value==="type"?"type":"fill", {
                           ref: i.ref,
                           value: new FormData(e.target).get("value"),
                         });
@@ -1220,11 +1222,13 @@ export function Voyage({
                     >
                       <input
                         name="value"
-                        placeholder={i.name || "Texto"}
+                        placeholder={(i.name || "Texto")+(i.required?" *":"")}
+                        aria-invalid={i.invalid||undefined}
                         aria-label={i.name || "Texto"}
                         autoComplete="off"
                       />
                       <button disabled={busy}>Escribir</button>
+                      <button value="type" title="Sustituir el texto pulsando cada tecla para activar sugerencias" disabled={busy}>Tecla a tecla</button>
                       <button
                         type="button"
                         disabled={busy}

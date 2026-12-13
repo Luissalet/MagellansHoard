@@ -12,6 +12,8 @@ En **Contrastar**, indica una o dos fechas de publicación para limitar la evide
 
 En **Lugares**, busca una localidad pública y, si conviene, indica dos letras de país. Elige un resultado para ver la hora local y de 1 a 16 días de previsión. Se consultan [Open-Meteo](https://open-meteo.com/en/terms) y datos de [GeoNames](https://www.geonames.org/) bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El servicio gratuito está destinado a uso no comercial. Envía al proveedor el nombre consultado y las coordenadas públicas del lugar elegido. No introduzcas direcciones privadas.
 
+En **Navegar**, usa **Tecla a tecla** para escribir en campos que muestran sugerencias al pulsar una tecla. Reemplaza el texto con una línea de hasta 256 caracteres. Esta opción también está disponible al rellenar varios campos. Los de solo lectura aparecen identificados.
+
 En **Navegar → Esperar un cambio**, comprueba texto visible o ausente, una URL HTTPS exacta o un control por su rol y nombre accesible. Los controles visibles o habilitados deben ser únicos. La espera se realiza en el marco seleccionado. El resultado distingue condición cumplida, tiempo agotado o cambio durante la lectura. Una ausencia indica que el elemento no se ve, aunque ya estuviera ausente al iniciar la espera.
 
 En Noticias, Magellan busca el titular en el dominio del medio cuando el índice solo ofrece un enlace indirecto. Conserva la entrada original, su fecha y el tipo de coincidencia. Comprueba en la página la fecha de publicación y el contenido antes de citarlos. Las lecturas de noticias con menos de 35 palabras quedan marcadas para revisión. Si la extracción pública es muy corta, el lector puede recuperar los párrafos de un único artículo del mismo HTML y lo indica en `warning`.

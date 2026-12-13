@@ -240,12 +240,42 @@ async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
 }
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({ query, offset, textOffset, protect }) {
+function scan({ query, offset, textOffset, protect, verifyControl }) {
   const clean = (s) =>
     String(s || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 160);
+  function describe(n) {
+    const label = n.labels?.[0];
+    const legacy = clean(n.getAttribute("aria-label") || label?.innerText ||
+      n.placeholder || n.title || n.innerText || n.querySelector("img")?.alt ||
+      (n.type === "submit" ? n.value : "") || n.name);
+    const labelled = (n.getAttribute("aria-labelledby") || "").split(/\s+/)
+      .filter(Boolean).map(id => n.getRootNode().getElementById(id)?.textContent || "").join(" ").trim();
+    let caption;
+    if (label?.contains(n) && n.localName === "select") {
+      const copy = label.cloneNode(true);
+      for (const field of copy.querySelectorAll("input,textarea,select,button")) field.remove();
+      caption = copy.textContent.trim();
+    }
+    const name = clean(labelled || n.getAttribute("aria-label") || caption || legacy);
+    const readOnly = !!n.readOnly || n.getAttribute("aria-readonly") === "true";
+    const editable = !readOnly && (n.localName === "textarea" || n.isContentEditable ||
+      (n.localName === "input" && ["text", "search", "url"].includes(n.type)));
+    return { name, legacy_name: legacy !== name && legacy || undefined,
+      read_only: readOnly || undefined, editable: editable || undefined,
+      required: n.required || n.getAttribute("aria-required") === "true" || undefined,
+      invalid: n.getAttribute("aria-invalid") === "true" || undefined };
+  }
+  const disabled = (n) => n.matches(":disabled") || !!n.closest('[aria-disabled="true"],[inert]');
+  if (verifyControl) {
+    const {node, item} = verifyControl;
+    const current = describe(node);
+    return node.isConnected && !disabled(node) && current.name === item.name &&
+      !!current.editable === !!item.editable && !!current.read_only === !!item.read_only &&
+      (!item.href || node.href.slice(0, 450) === item.href);
+  }
   const items = [],
     nodes = [];
   const selector =
@@ -256,8 +286,7 @@ function scan({ query, offset, textOffset, protect }) {
       if (n.shadowRoot) collect(n.shadowRoot);
       if (
         !n.matches(selector) ||
-        n.disabled ||
-        n.getAttribute("aria-disabled") === "true" ||
+        disabled(n) ||
         !n.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       )
         continue;
@@ -270,16 +299,8 @@ function scan({ query, offset, textOffset, protect }) {
           : n.tagName === "INPUT"
             ? n.type
             : n.localName);
-      const name = clean(
-        n.getAttribute("aria-label") ||
-          n.labels?.[0]?.innerText ||
-          n.placeholder ||
-          n.title ||
-          n.innerText ||
-          n.querySelector("img")?.alt ||
-          (n.type === "submit" ? n.value : "") ||
-          n.name,
-      );
+      const description = describe(n);
+      const { name, legacy_name } = description;
       const href =
         n.localName === "a" &&
         typeof n.href === "string" &&
@@ -288,7 +309,7 @@ function scan({ query, offset, textOffset, protect }) {
           : undefined;
       if (
         query &&
-        !(name + " " + role + " " + (href || "")).toLowerCase().includes(query)
+        !(name + " " + (legacy_name || "") + " " + role + " " + (href || "")).toLowerCase().includes(query)
       )
         continue;
       if (total++ < offset || nodes.length >= 45) continue;
@@ -298,14 +319,10 @@ function scan({ query, offset, textOffset, protect }) {
               .slice(0, 32)
               .map((o) => ({ name: clean(o.text), value: clean(o.value) }))
           : undefined;
-      const editable =
-        n.localName === "textarea" ||
-        n.isContentEditable ||
-        (n.localName === "input" && ["text", "search", "url"].includes(n.type));
       const box = [rect.x, rect.y, rect.width, rect.height].map(Math.round);
       items.push({
         role,
-        name,
+        ...description,
         href,
         options,
         box,
@@ -315,7 +332,6 @@ function scan({ query, offset, textOffset, protect }) {
           n.localName === "select"
             ? clean(n.selectedOptions[0]?.text)
             : (n.getAttribute("aria-selected") ?? undefined),
-        editable: editable || undefined,
         visible:
           rect.bottom > 0 &&
           rect.top < innerHeight &&
@@ -896,30 +912,7 @@ async function control(id) {
   if (!ref || ref.page !== page || ref.frame !== focused())
     throw Error("Stale reference. Observe the page first.");
   const { handle, item } = ref;
-  if (
-    !(await handle.evaluate((n, i) => {
-      const clean = (x) =>
-        String(x || "")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 160);
-      const name = clean(
-        n.getAttribute("aria-label") ||
-          n.labels?.[0]?.innerText ||
-          n.placeholder ||
-          n.title ||
-          n.innerText ||
-          n.querySelector("img")?.alt ||
-          (n.type === "submit" ? n.value : "") ||
-          n.name,
-      );
-      return (
-        n.isConnected &&
-        name === i.name &&
-        (!i.href || n.href.slice(0, 450) === i.href)
-      );
-    }, item))
-  )
+  if (!(await ref.frame.evaluate(scan, { verifyControl: { node: handle, item } })))
     throw Error("Control changed. Observe again.");
   if (!(await handle.isVisible()))
     throw Error("Control no longer visible. Observe again.");
@@ -1414,6 +1407,7 @@ async function act(r) {
     case "drag":
     case "reveal":
     case "fill":
+    case "type":
     case "select":
     case "enter":
     case "click": {
@@ -1447,9 +1441,10 @@ async function act(r) {
         } finally {
           await page.mouse.up();
         }
-      } else if (r.op === "fill" || r.op === "enter") {
+      } else if (r.op === "fill" || r.op === "type" || r.op === "enter") {
         if (!item.editable) throw Error("Choose a text or search field");
-        if (r.op === "fill") await handle.fill(value.slice(0, 3000));
+        if (r.op === "type") await bench.typeField(handle, value);
+        else if (r.op === "fill") await handle.fill(value.slice(0, 3000));
         else await handle.press("Enter");
       } else if (r.op === "select") await handle.selectOption({ value });
       else await handle.click();
@@ -1467,6 +1462,7 @@ async function act(r) {
       "key",
       "hover",
       "fill",
+      "type",
       "enter",
       "click",
       "select",
@@ -1513,7 +1509,7 @@ async function visibleNow(text) {
 }
 function compatible(i, s) {
   if (!i.name || (s.role && s.role !== i.role)) return false;
-  if (s.op === "fill" || s.op === "enter") return i.editable;
+  if (s.op === "fill" || s.op === "type" || s.op === "enter") return i.editable;
   if (s.op === "select") return i.options?.some((o) => o.value === s.value);
   return true;
 }
@@ -1682,6 +1678,7 @@ async function perform(r, job) {
           "key",
           "reveal",
           "fill",
+          "type",
           "enter",
           "select",
           "wait",
@@ -1696,7 +1693,7 @@ async function perform(r, job) {
           throw Error("An exact accessible name is required");
         const view = await observe({ query: s.name });
         const found = view.items.filter(
-          (i) => i.name === s.name && (!s.role || s.role === i.role),
+          (i) => (i.name === s.name || i.legacy_name === s.name) && (!s.role || s.role === i.role),
         );
         if (found.length !== 1 || view.total > view.items.length) {
           if (

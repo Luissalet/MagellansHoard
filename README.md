@@ -12,6 +12,8 @@ In **Contrastar**, set either or both inclusive publication bounds to limit evid
 
 In **Lugares**, search for a public locality with an optional two-letter country code. Select the destination for local time and a 1–16 day forecast. Name and public location coordinates go to [Open-Meteo](https://open-meteo.com/en/terms). This free endpoint is for non-commercial use. Data from Open-Meteo and [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use only public place names.
 
+In **Navigate**, use **Type key by key** for fields that display suggestions on keystrokes. This replaces the text with one line of up to 256 characters and works with multi-field entry. Read-only fields are identified separately.
+
 In **Navigate → Wait for a change**, check visible or absent text, an exact HTTPS URL or a control by role and accessible name. Visible or enabled controls must be unique. The selected frame is used. A wait reports success, timeout or a change during observation. Absence can also mean the element was already missing at the start.
 
 In News, Magellan looks up opaque index entries by headline on the publisher’s domain. The original entry, index date and match type remain available. Check the publication date and content on the publisher page before citing it. News research marks extracts under 35 words as suspect. For very short extracts the public reader can recover paragraphs from a single article in the same HTML and flags this in `warning`.

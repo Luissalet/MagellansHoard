@@ -32,7 +32,7 @@ func (e *Engine) recipe(ctx context.Context, r Request) (any, error) {
 		}
 		for _, s := range r.Steps {
 			switch s.Op {
-			case "click", "enter", "select", "fill", "key", "hover", "double", "reveal":
+			case "click", "enter", "select", "fill", "type", "key", "hover", "double", "reveal":
 				if clean(s.Name) == "" {
 					return nil, fmt.Errorf("use an exact control name")
 				}

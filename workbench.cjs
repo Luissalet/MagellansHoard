@@ -143,15 +143,36 @@ async function verify(handle, rule, expected) {
   }
   return false;
 }
+function validateTyping(value) {
+  if (typeof value !== "string" || value.length > 256 || /[\u0000-\u001f\u007f]/.test(value))
+    throw Error("Type up to 256 characters on one line");
+}
+
+async function typeField(handle, value) {
+  validateTyping(value);
+  await handle.fill("");
+  await handle.focus();
+  for (const char of value) {
+    const ready = await handle.evaluate(n => n.isConnected &&
+      n.getRootNode().activeElement === n && !n.readOnly &&
+      !n.matches(":disabled,[aria-readonly=true]") && !n.closest("[inert],[aria-disabled=true]") &&
+      (n.isContentEditable || n.localName === "textarea" ||
+        (n.localName === "input" && ["text", "search", "url"].includes(n.type))));
+    if (!ready) throw Error("Typing interrupted. Observe the field before continuing.");
+    await handle.type(char, { delay: 16 });
+  }
+}
+
 async function fillMany(steps, resolve) {
   if (!steps?.length || steps.length > 12)
     throw Error("Supply 1–12 form fields");
   const seen = new Set();
   for (const step of steps) {
     const c = await resolve(step.ref);
-    if (seen.has(step.ref) || !["fill", "select", "check"].includes(step.op))
+    if (seen.has(step.ref) || !["fill", "type", "select", "check"].includes(step.op))
       throw Error("Use one action per field");
-    if (step.op === "fill" && (!c.item.editable || step.value.length > 3000))
+    if (step.op === "type") validateTyping(step.value);
+    if (["fill","type"].includes(step.op) && (!c.item.editable || step.value.length > 3000))
       throw Error("Not a public text field");
     if (
       step.op === "select" &&
@@ -171,6 +192,7 @@ async function fillMany(steps, resolve) {
     try {
       const { handle } = await resolve(step.ref);
       if (step.op === "fill") await handle.fill(step.value);
+      else if (step.op === "type") await typeField(handle, step.value);
       else if (step.op === "select")
         await handle.selectOption({ value: step.value });
       else await handle.setChecked(step.value === "true");
@@ -207,7 +229,7 @@ async function fillMany(steps, resolve) {
       results.length === steps.length && results.every((v) => v.verified),
   };
 }
-module.exports = { state, configure, intercept, verify, fillMany };
+module.exports = { state, configure, intercept, verify, fillMany, typeField };
 
 // The public worker owns exactly one checkpoint. Never return storage
 // values or allow a caller to supply cookie data or a filesystem path.

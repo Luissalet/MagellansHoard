@@ -107,6 +107,7 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
+	Video     *videoInfo  `json:"video,omitempty"`
 	News      *newsOrigin `json:"news,omitempty"`
 	Media     *imageInfo  `json:"media,omitempty"`
 	Authors   []string    `json:"authors,omitempty"`
@@ -138,6 +139,7 @@ type Engine struct {
 	archive    archive
 	desk       desk
 
+	videoSlots           chan struct{}
 	newsSlots            chan struct{}
 	browsers             fleet
 	cfg                  Config
@@ -153,7 +155,7 @@ type Engine struct {
 }
 
 func newEngine(cfg Config) *Engine {
-	return &Engine{cfg: cfg, newsSlots: make(chan struct{}, 5), client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cache: map[string]Results{}, slots: make(chan struct{}, 6), jobs: make(chan struct{}, 4)}
+	return &Engine{cfg: cfg, videoSlots: make(chan struct{}, 6), newsSlots: make(chan struct{}, 5), client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cache: map[string]Results{}, slots: make(chan struct{}, 6), jobs: make(chan struct{}, 4)}
 }
 func clip(s string, n int) string {
 	if len(s) <= n {
@@ -348,6 +350,8 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 		if err == nil {
 			return e.newsResults(ctx, r, items, errors)
 		}
+	case "videos":
+		return e.specialist(ctx, r, e.videoLookup("YouTube", "youtube.com"), e.videoLookup("Vimeo", "vimeo.com"), lookup{"sepia", e.peerVideos})
 	case "images":
 		if r.Days > 0 {
 			return rank(nil, r, map[string]string{"images": "Publication dates are unavailable. Omit freshness_days for images."})
@@ -407,6 +411,9 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		if h.News != nil {
 			searchable += " " + strings.ToLower(h.News.FeedTitle+" "+h.News.PublisherHost)
 		}
+		if h.Video != nil {
+			searchable += " " + strings.ToLower(h.Video.Author+" "+h.Video.Provider)
+		}
 		if h.Media != nil {
 			searchable += " " + strings.ToLower(strings.Join([]string{h.Media.Creator, h.Media.License, h.Media.Provider}, " "))
 		}
@@ -454,7 +461,7 @@ func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	if r.Source == "" {
 		r.Source = "web"
 	}
-	if r.Source != "web" && r.Source != "papers" && r.Source != "code" && r.Source != "news" && r.Source != "images" {
+	if r.Source != "web" && r.Source != "papers" && r.Source != "code" && r.Source != "news" && r.Source != "images" && r.Source != "videos" {
 		return Results{}, fmt.Errorf("invalid source")
 	}
 	if r.Limit < 1 {

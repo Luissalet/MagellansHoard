@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Videos** searches by topic and combines with web, images, papers, news and code. Results distinguish YouTube and Vimeo provider metadata from index links and public PeerTube listings in Sepia. Author, duration and publication are shown when available. Freshness excludes undated clips. Open the source and verify the actual recording or transcript before citing it.
+
 In **Contrastar**, set either or both inclusive publication bounds to limit evidence by the publisher’s calendar date. This also applies to pasted links. Expand the date details to inspect individual publication and modification claims. Pages outside the window or with conflicting, partial or missing publication metadata stay listed without excerpts. Search engine recency is independent.
 
 In **Lugares**, search for a public locality with an optional two-letter country code. Select the destination for local time and a 1–16 day forecast. Name and public location coordinates go to [Open-Meteo](https://open-meteo.com/en/terms). This free endpoint is for non-commercial use. Data from Open-Meteo and [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use only public place names.

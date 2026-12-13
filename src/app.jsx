@@ -29,6 +29,7 @@ import {
   CaretRight,
   Newspaper,
   Images,
+  VideoCamera,
   Trash,
   FolderOpen,
 } from "@phosphor-icons/react";
@@ -58,6 +59,7 @@ const kinds = [
   ["code", "Código", GithubLogo],
   ["news", "Noticias", Newspaper],
   ["images", "Imágenes", Images],
+  ["videos", "Vídeos", VideoCamera],
 ];
 const stamp = (t) =>
   t
@@ -107,6 +109,14 @@ function Contours() {
   }, []);
   return <canvas aria-hidden ref={canvas} width="940" height="500" />;
 }
+function VideoLabel({video}) {
+  const d = video.duration_seconds;
+  return <small>{[
+    video.provider, video.author,
+    d > 0 && Math.floor(d/60)+":"+String(d%60).padStart(2,"0")+" min",
+    {indexed:"Solo índice",oembed:"Ficha del proveedor",sepia:"Índice Sepia"}[video.metadata_status],
+  ].filter(Boolean).join(" · ")}</small>;
+}
 function Source({ h, active, onPick, children }) {
   return (
     <button className={"row " + (active ? "active" : "")} onClick={onPick}>
@@ -125,6 +135,7 @@ function Source({ h, active, onPick, children }) {
         {["unresolved","lookup_failed"].includes(h.news.match) ? "Solo índice" : "Titular localizado"} · {h.news.publisher_host}
         {h.news.feed_published && " · Índice del "+h.news.feed_published.slice(0,10)}
       </small>}
+      {h.video && <VideoLabel video={h.video} />}
       {h.media && <small>{[
         h.media.width && h.media.height && h.media.width+" × "+h.media.height,
         h.media.license || "Sin licencia indicada", h.media.creator,
@@ -938,6 +949,10 @@ function App() {
                           {["unresolved","lookup_failed"].includes(item.news.match) ? "Sin enlace directo comprobado." : "Comprueba el artículo y su fecha en el medio."}{" "}
                           <a href={item.news.feed_url} target="_blank" rel="noopener noreferrer">Ver entrada del índice ↗</a>
                         </p>}
+                        {item.video && <section>
+                          <VideoLabel video={item.video} />
+                          <p>La ficha identifica la grabación. Para citar su contenido, comprueba el vídeo o su transcripción.</p>
+                        </section>}
                         {item.media && (
                           <figure className="mediaDetails">
                             {item.media.thumbnail && (

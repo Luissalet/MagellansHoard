@@ -20,8 +20,8 @@ type pathRank struct {
 type route struct{ source, language string }
 
 func routes(r Request) ([]route, error) {
-	if r.Page < 0 || r.Page > 10 || len(r.Languages) > 3 || len(r.Prefer) > 8 || len(r.Channels) > 5 {
-		return nil, fmt.Errorf("up to 3 languages, 5 channels, 8 preferred domains and page 1–10")
+	if r.Page < 0 || r.Page > 10 || len(r.Languages) > 3 || len(r.Prefer) > 8 || len(r.Channels) > 6 {
+		return nil, fmt.Errorf("up to 3 languages, 6 channels, 8 preferred domains and page 1–10")
 	}
 	for _, d := range r.Prefer {
 		if len(d) > 200 || !sitePattern.MatchString(normalizedDomain(d)) {
@@ -51,12 +51,14 @@ func routes(r Request) ([]route, error) {
 	seen := map[route]bool{}
 	for _, c := range channels {
 		switch c {
-		case "web", "code", "news", "papers", "images":
+		case "web", "code", "news", "papers", "images", "videos":
 		default:
 			return nil, fmt.Errorf("unknown search channel")
 		}
 		values := languages
-		if c != "web" {
+		if c == "videos" {
+			values = languages[:1]
+		} else if c != "web" {
 			values = []string{""}
 		}
 		for _, l := range values {
@@ -167,6 +169,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	engines := map[string]bool{}
 	ids := map[string]int{}
 	weights := map[string]float64{}
+	canonical := videoAliases(rows)
 	for i, k := range list {
 		v := rows[i]
 		routeName := k.source
@@ -184,7 +187,9 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 		for _, s := range v.Engines {
 			engines[s] = true
 		}
+		credited := map[string]bool{}
 		for _, h := range v.Hits {
+			h = canonical(h)
 			id := identity(h.URL)
 			pos, ok := ids[id]
 			if !ok {
@@ -195,6 +200,10 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 			}
 			hit := &out.Hits[pos]
 			mergeHit(hit, h)
+			if credited[id] {
+				continue
+			}
+			credited[id] = true
 			hit.Routes = append(hit.Routes, pathRank{routeName, h.Rank})
 			weights[id] += 1 / (12 + float64(h.Rank))
 		}
@@ -228,6 +237,11 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 }
 
 func mergeHit(old *Hit, h Hit) {
+	if h.Video != nil && (old.Video == nil || old.Video.Status == "indexed" && h.Video.Status != "indexed") {
+		old.Video = h.Video
+		old.Published = h.Published
+		old.Title = h.Title
+	}
 	if old.News == nil && h.News != nil {
 		old.News = h.News
 	}
@@ -243,7 +257,7 @@ func mergeHit(old *Hit, h Hit) {
 	if old.DOI == "" {
 		old.DOI = h.DOI
 	}
-	if old.Published == "" {
+	if old.Published == "" && old.Video == nil {
 		old.Published = h.Published
 	}
 	if old.Language == "" {

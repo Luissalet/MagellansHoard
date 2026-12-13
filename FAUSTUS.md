@@ -1,5 +1,7 @@
 # Web research
 
+Use `source=videos` or include `videos` in `channels` for search, discover and cases. The first web locale applies to the scoped index queries. Page through results with `page`. Inspect `video.provider`, `id`, `metadata_status` (`indexed`, `oembed`, `sepia`), optional `author`, `duration_seconds` and hit `published`. YouTube oEmbed lacks publication dates so `freshness_days` skips it. A snippet is a lead. Verify claims against the recording or transcript. No embed or playback is loaded by the search.
+
 `magellan_read` and `magellan_research` expose page-declared dates in `publication.signals`. The `published` and `modified` days keep their original calendar dates. Set `published_from` or `published_through` in research for an inclusive YYYY-MM-DD evidence window. Only `readable` pages then qualify. Check `publication_window.states` for `date_unconfirmed` and `outside_dates`. An index timestamp or an edit does not establish original publication. These limits check selected sources and do not guarantee exhaustive coverage.
 
 Use `magellan_places` with `query` and optional ISO country code `country` for a public destination. Resolve ambiguity using `id`, `feature_code`, country and region. Call again with `place_id`, optional `country` and `forecast_days` up to 16. Use `daily[].date` in the destination timezone. `current` is a recent model value. Missing values are null. Cite Open-Meteo and GeoNames with the supplied URLs. Never send private addresses, itineraries or identifiers. Non-commercial endpoint.

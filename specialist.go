@@ -47,7 +47,7 @@ func (e *Engine) specialist(ctx context.Context, r Request, providers ...lookup)
 			}
 			found = true
 			h := b[j]
-			if r.Source == "papers" && r.Days > 0 && !withinPeriod(h.Published, r.Days, time.Now()) {
+			if (r.Source == "papers" || r.Source == "videos") && r.Days > 0 && !withinPeriod(h.Published, r.Days, time.Now()) {
 				continue
 			}
 			items = append(items, h)
@@ -57,7 +57,7 @@ func (e *Engine) specialist(ctx context.Context, r Request, providers ...lookup)
 		}
 	}
 	result := rank(items, r, errors)
-	if r.Source == "papers" {
+	if r.Source == "papers" || r.Source == "videos" {
 		query := words(r.Query)
 		sort.SliceStable(result.Hits, func(i, j int) bool { return relevance(query, result.Hits[i]) > relevance(query, result.Hits[j]) })
 		for i := range result.Hits {

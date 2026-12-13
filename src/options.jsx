@@ -3,6 +3,7 @@ const channels = [
   ["web", "Web"],
   ["news", "Noticias"],
   ["images", "Imágenes"],
+  ["videos", "Vídeos"],
   ["papers", "Estudios"],
   ["code", "Código"],
 ];
@@ -36,7 +37,7 @@ export function SearchOptions() {
         <input name="prefer" placeholder="ejemplo.org, ejemplo.net" />
       </label>
       <label>
-        Página web o de imágenes
+        Página de web, imágenes o vídeos
         <input type="number" name="page" min="1" max="10" defaultValue="1" />
       </label>
       <details className="combined">

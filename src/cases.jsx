@@ -524,6 +524,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   <option value="news">Noticias</option>
                   <option value="papers">Estudios</option>
                   <option value="images">Imágenes</option>
+                  <option value="videos">Vídeos</option>
                   <option value="code">Código</option>
                 </select>
               </label>

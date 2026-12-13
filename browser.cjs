@@ -224,7 +224,7 @@ async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
 }
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({ query, offset, textOffset }) {
+function scan({ query, offset, textOffset, protect }) {
   const clean = (s) =>
     String(s || "")
       .replace(/\s+/g, " ")
@@ -324,6 +324,7 @@ function scan({ query, offset, textOffset }) {
   return {
     nodes,
     summary: {
+      contextText: protect ? raw.slice(0, 1000000) : undefined,
       total,
       items,
       text: full.slice(textOffset, end),
@@ -348,6 +349,7 @@ async function observe(r) {
   const frame = focused();
   const documentIdentity = { frame, epoch: epochs.get(page), url: page.url() };
   const group = await frame.evaluateHandle(scan, {
+    protect: r.op === "guide" || r.protect,
     query,
     offset,
     textOffset: Math.max(0, r.text_offset || 0),
@@ -400,6 +402,9 @@ async function observe(r) {
         } else item.visible = false;
       }),
     );
+  const contextDigest =
+    summary.contextText === undefined ? null : hash(summary.contextText);
+  delete summary.contextText;
   const fingerprint = hash(
     JSON.stringify([
       page.url(),
@@ -408,6 +413,7 @@ async function observe(r) {
       generation.get(page),
       page.viewportSize(),
       summary,
+      contextDigest,
       query,
       offset,
       denied,
@@ -1002,11 +1008,12 @@ async function guideControl(r) {
   )
     throw Error("La propuesta ya no está vigente. Observa de nuevo.");
   if (!previousView.intent) throw Error("La propuesta ya no está vigente.");
-  if (previousView.intent.vision) await checkImage(r);
+  if (previousView.shot) await checkImage(r);
   const current = await observe({
     op: "observe",
     query: previousView.intent.query,
     offset: previousView.intent.offset,
+    protect: true,
     delta: true,
     revision: r.revision,
   });
@@ -1071,7 +1078,6 @@ async function act(r) {
       previousView.intent = {
         query: r.query,
         offset: r.offset,
-        vision: r.target === "vision",
       };
       return view;
     }

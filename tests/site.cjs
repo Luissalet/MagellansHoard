@@ -92,8 +92,9 @@ async function run() {
       "<button onclick=\"this.textContent='No confirmado'\">Comprobar</button><button onclick=\"this.textContent='Ejecutada'\">Continuar</button>",
     );
   });
-  const check = async () => {
-    v = await act({ op: "guide" });
+  const check = async (args = {}) => {
+    v = await act({ op: "guide", ...args });
+    if (args.query) assert(!JSON.stringify(v).includes("Oferta "));
     return {
       op: "guide_check",
       revision: v.revision,
@@ -112,6 +113,19 @@ async function run() {
     await tab.getByText("Modo activo 1", { exact: true }).count(),
     0,
   );
+  for (const image of [false, true]) {
+    proposal = await check({ query: "Activar", image });
+    await tab.locator("h1").evaluate((n) => (n.textContent = "Oferta C"));
+    await assert.rejects(act(proposal), /cambiado|changed/);
+    proposal = await check({ query: "Activar", image });
+    await act(proposal);
+    await tab.locator("h1").evaluate((n) => (n.textContent = "Oferta B"));
+    await assert.rejects(act({ ...proposal, op: "apply" }), /cambiado|changed/);
+    assert.equal(
+      await tab.getByText("Modo activo 1", { exact: true }).count(),
+      0,
+    );
+  }
   await tab.locator("h1").evaluate((n) => (n.textContent = "Catálogo público"));
   const plan = (expect) => ({
     op: "recipe_run",

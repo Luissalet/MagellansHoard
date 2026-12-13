@@ -16,9 +16,34 @@ async function run() {
     });
   v = await act({ op: "viewport", x: 390, y: 844, image: true });
   assert.equal(v.viewport.width, 390);
+  const profile = (value) => act({ op: "profile", value });
+  await assert.rejects(profile("stop"));
+  assert.equal((await profile("start")).profiling.state, "sampling");
+  await assert.rejects(profile("start"));
   v = await act({ op: "trace", value: "start" });
   v = await act({ op: "reload" });
+  const tab = ctx.pages()[0];
+  await tab.evaluate(() => {
+    window.metrics = { LCP: { value: 123456 } };
+  });
+  await tab.evaluate(
+    "(function testLoad(){const end=performance.now()+140;while(performance.now()<end){Math.sqrt(performance.now())}})()\n//# sourceURL=https://example.org/private.js?hidden",
+  );
   v = await act({ op: "diagnose" });
+  console.log(v.diagnostics.vitals, v.diagnostics.trace);
+  assert(v.diagnostics.vitals.FCP.value >= 0);
+  assert(v.diagnostics.vitals.LCP.value !== 123456);
+  assert(v.diagnostics.trace.some((x) => x.elapsed_ms >= 0));
+  const result = await profile("stop");
+  const file = Buffer.from(result.file.base64, "base64").toString();
+  assert(!file.includes("private.js"));
+  assert.equal(JSON.parse(file).samples.length, result.cpu.samples);
+  assert(result.cpu.hot.some((x) => x.name === "testLoad"));
+  assert.equal(result.profiling, null);
+  await profile("start");
+  await act({ op: "handoff" });
+  await act({ op: "release", ui: true });
+  await assert.rejects(profile("stop"));
   assert(v.diagnostics.trace.some((x) => x.text === "Aviso de prueba"));
   assert(v.diagnostics.trace.some((x) => x.path === "/"));
   v = await act({ op: "trace", value: "clear" });
@@ -85,7 +110,7 @@ async function run() {
     }),
   );
   await assert.rejects(invoke("lookup"), /changed/);
-  const tab = ctx.pages()[0];
+
   await tab.evaluate(() => {
     document.body.insertAdjacentHTML(
       "beforeend",

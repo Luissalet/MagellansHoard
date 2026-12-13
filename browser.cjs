@@ -1,3 +1,4 @@
+const metrics = require("./metrics.cjs");
 const bench = require("./workbench.cjs");
 // Playwright worker. One disposable browser per session, no profile sharing.
 const site = require("./site.cjs");
@@ -12,7 +13,8 @@ const events = [],
 let previousView,
   manual = false;
 function log(list, event) {
-  list.push({ ...event, at: Date.now() });
+  event.at = Date.now();
+  list.push(event);
   if (list.length > 60) list.shift();
 }
 let browser,
@@ -110,13 +112,26 @@ async function start({ proxy, key, personal: privateWindow }) {
     p.on("pageerror", (err) =>
       detail({ error: String(err.message).slice(0, 320) }),
     );
+    const timing = new WeakMap();
+    p.on("requestfinished", async (req) => {
+      const row = timing.get(req);
+      if (!row) return;
+      const t = req.timing();
+      if (t.responseEnd >= 0) row.elapsed_ms = Math.round(t.responseEnd);
+      if (t.responseStart >= 0) row.first_byte_ms = Math.round(t.responseStart);
+      const sizes = await req.sizes().catch(() => null);
+      if (sizes) row.encoded_body_bytes = sizes.responseBodySize;
+    });
     p.on("response", (response) => {
-      if (traces.has(p))
-        detail({
+      if (traces.has(p)) {
+        const row = {
           ...resource(response.request()),
           status: response.status(),
           mime: response.headers()["content-type"]?.split(";")[0],
-        });
+        };
+        timing.set(response.request(), row);
+        detail(row);
+      }
 
       if (
         response.status() >= 400 ||
@@ -467,6 +482,7 @@ async function observe(r) {
     viewport: page.viewportSize(),
     ...(bench.state().testing ? { network: bench.state() } : {}),
     tracing: traces.has(page),
+    profiling: metrics.status(page),
     url: page.url(),
     title: await page.title(),
     frame: frameID(frame),
@@ -682,6 +698,7 @@ async function observe(r) {
       events,
       history,
       trace: traces.get(page),
+      vitals: manual ? null : await metrics.vitals(page),
       performance: await page.evaluate(() => {
         const nav = performance.getEntriesByType("navigation")[0];
         const all = performance.getEntriesByType("resource");
@@ -1052,6 +1069,7 @@ async function act(r) {
     for (const p of tabs.values()) {
       prompts.delete(p);
       traces.delete(p);
+      await metrics.clear(p);
     }
   if (r.op === "handoff") manual = true;
   if (r.op === "release" && r.ui) manual = false;
@@ -1230,6 +1248,11 @@ async function act(r) {
         throw Error("Viewport requires width 320–1920 and height 320–1400");
       await page.setViewportSize({ width: r.x, height: r.y });
       break;
+    }
+    case "profile": {
+      if (manual) throw Error("Profiling unavailable during handoff");
+      const extra = await metrics.profile(page, value);
+      return { ...(await observe(r)), ...extra };
     }
     case "trace": {
       if (value === "start") traces.set(page, []);

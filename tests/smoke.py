@@ -129,10 +129,14 @@ async def tools(binary,env):
                 try:
                     vp=await invoke("browser",op="viewport",session=sid,x=390,y=844)
                     assert vp["viewport"]["width"]==390
+                    assert (await invoke("browser",op="profile",session=sid,value="start"))["profiling"]["state"]=="sampling"
                     await invoke("browser",op="trace",session=sid,value="start")
                     await invoke("browser",op="reload",session=sid)
                     diag=await invoke("browser",op="diagnose",session=sid)
-                    assert diag["diagnostics"]["trace"]
+                    assert diag["diagnostics"]["vitals"]["FCP"]["value"]>=0
+                    assert any("elapsed_ms" in x for x in diag["diagnostics"]["trace"])
+                    cpu=await session.call_tool("magellan_browser",dict(op="profile",session=sid,value="stop"))
+                    assert cpu.structuredContent["cpu"]["samples"]>0 and cpu.content[1].resource.mimeType=="application/json"
                     await invoke("browser",op="trace",session=sid,value="clear")
                     armed=await invoke("browser",op="dialog",session=sid,expect="Confirm test")
                     button=next(i for i in armed["items"] if i["name"]=="Prompt")
@@ -481,10 +485,17 @@ def check():
                         p.get_by_role("button",name="Navegar",exact=True).click()
                         p.locator("summary",has_text="Dirección").click(timeout=30000)
                         p.get_by_label("Tamaño de la vista").select_option("390x844")
+                        p.get_by_role("button",name="Medir CPU").click()
                         p.get_by_role("button",name="Registrar red y consola").click()
                         p.get_by_role("button",name="Recargar").click()
                         p.get_by_role("button",name="Diagnóstico").click()
                         expect(p.locator(".deck pre")).to_contain_text("Aviso de prueba")
+                        expect(p.locator(".vitals")).to_contain_text("Primer byte")
+                        with p.expect_download() as downloading:
+                            p.get_by_role("button",name="Descargar perfil de CPU").click()
+                        assert json.loads(downloading.value.path().read_bytes())["samples"]
+                        expect(p.locator(".cpuSummary")).to_contain_text("muestras")
+                        shot("cpu")
                         p.get_by_role("button",name="Borrar traza").click()
                         p.locator("summary",has_text="Confirmar un diálogo").click()
                         p.get_by_placeholder("Mensaje exacto").fill("Confirm test")

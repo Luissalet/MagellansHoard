@@ -495,6 +495,61 @@ export function Voyage({
                     </button>
                   )}
                 </div>
+                {!session && (
+                  <>
+                    <div className="helm">
+                      <button
+                        disabled={busy || !!rec}
+                        onClick={() =>
+                          run("profile", {
+                            value: state.profiling ? "stop" : "start",
+                          })
+                        }
+                      >
+                        {state.profiling
+                          ? "Descargar perfil de CPU"
+                          : "Medir CPU"}
+                      </button>
+                      {state.profiling && (
+                        <button
+                          disabled={busy}
+                          onClick={() => run("profile", { value: "clear" })}
+                        >
+                          Descartar perfil
+                        </button>
+                      )}
+                    </div>
+                    {state.profiling && (
+                      <p>
+                        Reproduce el problema en esta pestaña. Se registran
+                        hasta 30 segundos. El archivo incluye nombres de
+                        funciones y orígenes.
+                      </p>
+                    )}
+                    {state.cpu && (
+                      <div className="cpuSummary">
+                        <strong>
+                          {state.cpu.samples} muestras en {state.cpu.elapsed_ms}{" "}
+                          ms
+                        </strong>
+                        {state.cpu.file_omitted && (
+                          <p>
+                            El perfil supera 4 MiB. Repite con una grabación más
+                            corta.
+                          </p>
+                        )}
+                        <ol>
+                          {state.cpu.hot.map((item, i) => (
+                            <li key={i}>
+                              {item.name} · {item.samples} muestras{" "}
+                              {item.origin}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </>
+                )}
                 {state.tracing && (
                   <p>
                     Diagnóstico muestra las últimas 60 entradas, con rutas y
@@ -914,7 +969,44 @@ export function Voyage({
                 warn={warn}
               />
               {state.diagnostics && (
-                <pre>{JSON.stringify(state.diagnostics, null, 2)}</pre>
+                <>
+                  {state.diagnostics.vitals && (
+                    <div className="vitals">
+                      <strong>Rendimiento de esta visita</strong>
+                      <ul>
+                        {Object.entries({
+                          TTFB: "Primer byte",
+                          FCP: "Primer contenido",
+                          LCP: "Contenido principal",
+                          CLS: "Desplazamiento visual",
+                          INP: "Respuesta a interacciones",
+                        }).map(([k, label]) => {
+                          const m = state.diagnostics.vitals[k];
+                          return (
+                            <li key={k}>
+                              {label} ({k}) ·{" "}
+                              {m
+                                ? m.value +
+                                  (k === "CLS" ? "" : " ms") +
+                                  " · " +
+                                  ({
+                                    good: "bueno",
+                                    "needs-improvement": "mejorable",
+                                    poor: "deficiente",
+                                  }[m.rating] || "")
+                                : "sin medir"}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p>
+                        Valores provisionales. Vuelve a pulsar Diagnóstico
+                        después de interactuar.
+                      </p>
+                    </div>
+                  )}
+                  <pre>{JSON.stringify(state.diagnostics, null, 2)}</pre>
+                </>
               )}
               {state.data && (
                 <>

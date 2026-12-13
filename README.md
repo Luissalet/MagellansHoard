@@ -24,6 +24,8 @@ Use the download arrow on same-origin links for supported documents, data and im
 
 **Comprobar controles y formularios** verifies individual controls and batches of up to twelve fields. **Pruebas de red** supports temporary disconnection and JSON fixtures for matching same-origin GET requests. These changes mark the entire session as a test. Start a new session to archive evidence.
 
+**Diagnóstico** shows provisional Web Vitals for this visit. Check again after interacting. Start **Registrar red y consola** before reloading for request timing and size. Use **Medir CPU**, reproduce the issue and select **Descargar perfil de CPU** to inspect up to 30 seconds in a CPU profile viewer. Files include function names and script origins.
+
 In a public tab, **Navegar por objetivo** asks the Hub model to suggest a control. Optionally filter the control names or include a screenshot. Review the proposed action and destination, then use **Aplicar propuesta** with an optional new text to check. Inspect uncertain results before retrying.
 
 Use **Buscar en el árbol de accesibilidad** to find literal or regular expression matches in the focused frame. In **Dirección, marcos y gestos**, check a control for a unique locator or download an image. The viewport accepts point gestures, drag and region captures. **Soltar archivo sobre un control** shares a file with the site. Check its effect before retrying. **Preferencias de prueba** keeps one in-memory checkpoint of host cookies and local and session storage for one public tab. Restoring or clearing switches to test mode. Reload to see the effects.

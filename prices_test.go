@@ -40,6 +40,11 @@ func TestPriceSelection(t *testing.T) {
 			t.Fatal(name, kind)
 		}
 	}
+	for _, suffix := range []string{"en inglés Pokémon Center", "en español o Otra Expansión", "in English case of 10", "en español con envío a Valencia edición especial"} {
+		if n, _ := sealedName("ETB Blue Cloud " + suffix); n == "blue cloud" {
+			t.Fatal(suffix)
+		}
+	}
 	node := func(url string) string { return "<url><loc>" + url + "</loc></url>" }
 	pick := func(s string) string {
 		return sealedLink([]byte("<urlset>"+s+"</urlset>"), "blue cloud elite trainer box")

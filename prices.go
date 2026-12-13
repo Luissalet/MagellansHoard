@@ -32,11 +32,14 @@ func priceWords(s string) string {
 }
 
 var shoppingPrefix = regexp.MustCompile("^((donde|puedo|encontrar|comprar|la|el|una|un|busco|quiero|buscar|mejor|cheap|buy|the) )+")
-var shoppingSuffix = regexp.MustCompile(" (en (espanol|ingles|castellano)|con envio|lo mas barata|in english|precio|shipping to)( |$)")
+
+// Consume only complete shopping clauses. An edition or bundle after a language
+// must survive normalization so it cannot silently select the ordinary box.
+var shoppingSuffix = regexp.MustCompile("( en (espanol|ingles|castellano)( o (en )?(espanol|ingles|castellano))?| in english)?( lo mas barata( posible)?| precio)?( con envio( a [a-z]+)?| shipping to [a-z]+)?$")
 
 func sealedName(query string) (string, string) {
 	q := shoppingPrefix.ReplaceAllString(priceWords(query), "")
-	q = shoppingSuffix.Split(q, 2)[0]
+	q = shoppingSuffix.ReplaceAllString(q, "")
 	m := editionType.FindStringSubmatch(q)
 	if m == nil {
 		return "", ""

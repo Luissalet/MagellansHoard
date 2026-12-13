@@ -42,20 +42,38 @@ function structuredPage() {
     if(dates.length===24)break;
   }
   const forms=[];
+  let formsCut=false;
+  const formProp=(form,key)=>Object.getOwnPropertyDescriptor(HTMLFormElement.prototype,key).get.call(form);
+  function visibleLabel(label){
+    if (!label)return "";
+    const walker=document.createTreeWalker(label,NodeFilter.SHOW_TEXT);
+    const range=document.createRange(), parts=[];
+    for (let i=0, n; (n=walker.nextNode()); i++){
+      if (i>=100){formsCut=true;break;}
+      const parent=n.parentElement;
+      if (!parent || parent.closest('input,textarea,select,button,script,style,[hidden],[contenteditable],[aria-hidden="true"]')) continue;
+      if (!parent.checkVisibility({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}))continue;
+      range.selectNodeContents(n);
+      if (range.getClientRects().length)parts.push(clean(n.data,100));
+    }
+    return clean(parts.join(" "),100);
+  }
   for(const [index,f] of Array.from(document.forms).slice(0,12).entries()){
     const fields=[];
-    for(const node of Array.from(f.elements).slice(0,80)){
+    const elements=formProp(f,"elements");
+    if (elements.length>80) formsCut=true;
+    for(let i=0;i<Math.min(80,elements.length);i++){
+      const node=elements[i];
       if(!["INPUT","TEXTAREA","SELECT"].includes(node.tagName) ||
           ["hidden","file","password","submit","button","image","reset"].includes(node.type) ||
           node.disabled || !node.getClientRects().length || getComputedStyle(node).visibility!=="visible")continue;
-      const label=node.labels?.[0]?.cloneNode(true);
-      label?.querySelectorAll("input,textarea,select,button,script,style,[hidden]").forEach(n=>n.remove());
+      const label=visibleLabel(node.labels?.[0]);
       fields.push(sparse({type:clean(node.type,40),required:node.required,
-        label:clean(node.getAttribute("aria-label")||label?.textContent||node.placeholder||node.name,100),
+        label:clean(node.getAttribute("aria-label")||label||node.placeholder||node.name,100),
         choices:node.options?.length}));
       if(fields.length===24)break;
     }
-    if(fields.length) forms.push({index,method:f.method,fields});
+    if(fields.length) forms.push({index,method:formProp(f,"method"),fields});
   }
   const products=[],entities=[],errors=[];
   let visited=0, bytes=0, truncated=false;
@@ -102,6 +120,6 @@ function structuredPage() {
     try{walk(JSON.parse(raw),"jsonld["+i+"]");}catch{errors.push(i);}
   }
   return {metadata,products,entities,forms,dates,structured:{scripts:sources.length,invalid:errors,
-    truncated:truncated||sources.length>30||citations.length>40||clocks.length>60||dates.length===24||document.forms.length>12||forms.some(f=>f.fields.length===24)}};
+    truncated:truncated||formsCut||sources.length>30||citations.length>40||clocks.length>60||dates.length===24||document.forms.length>12||forms.some(f=>f.fields.length===24)}};
 }
 module.exports={structuredPage};

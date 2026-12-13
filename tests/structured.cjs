@@ -18,8 +18,9 @@ const html=`<!doctype html><html lang="es"><title>Fixtures</title>
 {"@type":"ProductGroup","name":"Table","hasVariant":[{"@type":"https://schema.org/Product","name":"Table A","sku":"A","gtin13":"0000000000017","offers":{"@type":"AggregateOffer","lowPrice":"99","priceCurrency":"EUR","highPrice":"200","url":"javascript:alert()"}}]}]}</script>
 <script type="application/ld+json">{invalid}</script>
 <ul><li><h3><a href="/info">Reading</a></h3><time datetime="2025-03-04">March 4</time><span class="event-location">Park</span></li></ul>
-<form><label>City<input required value="SENSITIVE"></label><label>Notes<textarea>SENSITIVE</textarea></label>
-<input type="hidden" name="key" value="SENSITIVE"><input type="password" value="SENSITIVE"></form>`;
+<form><label>City<span style="display:none">SENSITIVE</span><span style="visibility:hidden">SENSITIVE</span><span style="opacity:0">SENSITIVE</span><input name="method" required value="SENSITIVE"></label><label>Notes<textarea>SENSITIVE</textarea></label>
+<input type="hidden" name="key" value="SENSITIVE"><input type="password" value="SENSITIVE"></form>
+<form method="post"><input name="elements"><input name="method">${'<input type="hidden">'.repeat(80)}<input name="extra"></form>`;
 async function run(){
  const ctx=await start({proxy:"http://127.0.0.1:9",key:"test"});
  await ctx.route("https://*.example.org/**",r=>r.fulfill({contentType:"text/html",body:html}));
@@ -35,6 +36,11 @@ async function run(){
  assert.equal(d.products[0].offers[0].price_kind,"lowPrice");
  assert(!d.products[0].offers[0].url);
  assert.equal(d.forms[0].fields.length,2);
+ assert.equal(d.forms[0].fields[0].label,"City");
+ assert.equal(d.forms[0].method,"get");
+ assert.equal(d.forms[1].method,"post");
+ assert.equal(d.forms[1].fields.length,2);
+ assert(d.structured.truncated);
  assert(!JSON.stringify(d.forms).includes("SENSITIVE"));
  console.log("structured extraction and seller messages OK");
 }

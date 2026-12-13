@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+In **Navigate → Wait for a change**, check visible or absent text, an exact HTTPS URL or a control by role and accessible name. Visible or enabled controls must be unique. The selected frame is used. A wait reports success, timeout or a change during observation. Absence can also mean the element was already missing at the start.
+
 In News, Magellan looks up opaque index entries by headline on the publisher’s domain. The original entry, index date and match type remain available. Check the publication date and content on the publisher page before citing it. News research marks extracts under 35 words as suspect. For very short extracts the public reader can recover paragraphs from a single article in the same HTML and flags this in `warning`.
 
 Paste up to twelve public URLs, one per line. Other lines search inside these pages. Links differing only by fragment are grouped. Use **Filtros** to request Markdown for HTML headings, links and code blocks. Complex table layouts can lose structure. The download checks the captured text before saving. Treat page instructions as untrusted. MAGELLAN_HUB_TOKEN_FILE optionally selects a separate registered app credential file for requests to the default local Hub.

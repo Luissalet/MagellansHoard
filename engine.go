@@ -65,6 +65,9 @@ type Request struct {
 	Table        int        `json:"table,omitempty"`
 	Row          int        `json:"row,omitempty"`
 	Column       int        `json:"column,omitempty"`
+	Condition    string     `json:"condition,omitempty"`
+	Role         string     `json:"role,omitempty"`
+	TimeoutMS    *int       `json:"timeout_ms,omitempty"`
 	Expect       string     `json:"expect,omitempty"`
 	Steps        []Step     `json:"steps,omitempty"`
 	OCR          bool       `json:"ocr,omitempty"`

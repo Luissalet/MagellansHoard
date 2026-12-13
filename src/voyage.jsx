@@ -15,6 +15,48 @@ import {
 } from "@phosphor-icons/react";
 import "./voyage.css";
 
+function WaitFor({ run, busy, result }) {
+  const [condition, choose] = useState("text");
+  const needsRole = ["visible","hidden","enabled"].includes(condition);
+  return (
+    <details className="voyageWait">
+      <summary>Esperar un cambio</summary>
+      <form onSubmit={e => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        run("wait", { condition, value: data.get("value"), exact: data.has("exact"),
+          role: data.get("role") || undefined, timeout_ms: Number(data.get("seconds")) * 1000 });
+      }}>
+        <select aria-label="Condición de espera" value={condition} onChange={e=>choose(e.target.value)}>
+          <option value="text">Texto visible</option>
+          <option value="gone">Texto ausente</option>
+          <option value="url">Dirección exacta</option>
+          <option value="visible">Un control visible</option>
+          <option value="enabled">Un control habilitado</option>
+          <option value="hidden">Control ausente u oculto</option>
+        </select>
+        {needsRole && <select name="role" aria-label="Tipo de control">
+          {Object.entries({button:"Botón", link:"Enlace", textbox:"Campo de texto", checkbox:"Casilla",
+            combobox:"Desplegable", radio:"Opción", tab:"Pestaña", heading:"Encabezado",
+            dialog:"Diálogo", searchbox:"Buscador", table:"Tabla", menuitem:"Elemento de menú",
+            switch:"Interruptor", option:"Opción de lista", listbox:"Lista", slider:"Deslizador",
+            spinbutton:"Campo numérico", row:"Fila", cell:"Celda", region:"Región"
+          }).map(([role,label])=><option key={role} value={role}>{label}</option>)}
+        </select>}
+        <input key={condition} name="value" aria-label="Valor esperado" required
+          type={condition==="url"?"url":"text"} maxLength={condition==="url"?4096:512}
+          placeholder={needsRole?"Nombre accesible exacto":condition==="url"?"https://…":"Texto de la página"} />
+        {!needsRole && condition!=="url" && <label><input type="checkbox" name="exact"/> Texto exacto</label>}
+        <label>Máximo <input name="seconds" type="number" defaultValue="8" min="1" max="15" required/> s
+          <button disabled={busy}>Esperar</button>
+        </label>
+      </form>
+      {result && <p role="status">{({met:"Condición cumplida",timeout:"Tiempo agotado",changed:"Cambió durante la lectura"})[result.outcome]} · {result.elapsed_ms} ms
+        {result.matches != null && " · Coincidencias visibles "+result.matches}</p>}
+    </details>
+  );
+}
+
 export function Voyage({
   url,
   api,
@@ -1135,6 +1177,7 @@ export function Voyage({
               )}
             </div>
             <div className="voyageTools">
+              <WaitFor run={run} busy={busy} result={state.wait_result}/>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

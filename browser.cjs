@@ -1376,6 +1376,19 @@ async function act(r) {
     case "perform":
       return perform(r);
     case "wait":
+      if (r.condition || r.role || r.timeout_ms !== undefined) {
+        const tab = page, frame = focused();
+        const current = () => {
+          if (page !== tab || tab.isClosed() || frame !== focused())
+            throw Error("Browsing context changed. Observe again.");
+          return epochs.get(tab);
+        };
+        log(history, { op: "wait", origin: new URL(tab.url()).origin });
+        return require("./wait.cjs").waitForCondition(
+          frame, { ...r, condition: r.condition || "text" }, current,
+          () => observe({ ...r, delta: false }),
+        );
+      }
       if (!value.trim()) throw Error("Provide text to wait for");
       await focused()
         .getByText(value)

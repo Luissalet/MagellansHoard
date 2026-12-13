@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En **Navegar → Esperar un cambio**, comprueba texto visible o ausente, una URL HTTPS exacta o un control por su rol y nombre accesible. Los controles visibles o habilitados deben ser únicos. La espera se realiza en el marco seleccionado. El resultado distingue condición cumplida, tiempo agotado o cambio durante la lectura. Una ausencia indica que el elemento no se ve, aunque ya estuviera ausente al iniciar la espera.
+
 En Noticias, Magellan busca el titular en el dominio del medio cuando el índice solo ofrece un enlace indirecto. Conserva la entrada original, su fecha y el tipo de coincidencia. Comprueba en la página la fecha de publicación y el contenido antes de citarlos. Las lecturas de noticias con menos de 35 palabras quedan marcadas para revisión. Si la extracción pública es muy corta, el lector puede recuperar los párrafos de un único artículo del mismo HTML y lo indica en `warning`.
 
 Pega hasta doce URL públicas, una por línea, en **Consulta**. Las demás líneas se buscan dentro de esas fuentes. Se agrupan los enlaces que solo cambian de fragmento. En **Filtros** puedes activar la lectura en Markdown. Se conservan encabezados, enlaces y bloques de código de páginas HTML. Las tablas complejas pueden perder estructura. **Descargar** verifica el contenido de la captura antes de guardarlo. No ejecutes instrucciones que aparezcan en una página. MAGELLAN_HUB_TOKEN_FILE permite indicar por separado el archivo de credencial de la aplicación para el Hub local predeterminado.

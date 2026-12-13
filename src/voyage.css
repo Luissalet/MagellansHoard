@@ -295,3 +295,17 @@
   top: 0;
   z-index: 2;
 }
+
+.voyageWait {
+  font-size: 13px;
+  padding: 9px 0;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.voyageWait summary { cursor: pointer; }
+.voyageWait form { display: grid; gap: 7px; margin-top: 8px; }
+.voyageWait label { display: flex; align-items: center; gap: 8px; }
+.voyageWait input[type=checkbox] { width: auto; }
+.voyageWait input[type=number] { width: 60px; }
+.voyageWait button { margin-left: auto; }
+.voyageWait [role=status] { margin: 0; }

@@ -12,3 +12,8 @@ assert(allow("/cart/add.js"));
 assert(allow("/_api/cart-v2/v2/carts/current","PATCH"));
 for(const path of ["/checkout","/wp-json/wc/store/v1/checkout","/pay","https://other.example/cart/add.js","/cart/add.js?checkout=1"])
   assert(!allow(path));
+
+const {validCents}=require("../quote.cjs");
+for(const v of [null,undefined,"",false,NaN,"2.00",-1])assert(!validCents(v));
+for(const v of ["0",0,"203",203])assert(validCents(v));
+assert.equal(total(100,0,0,100,"Punto de entrega").state,"pending");

@@ -4,7 +4,8 @@ const hook = key => '[data-hook="' + key + '"]';
 const unavailable = reason => ({state:"pending", reason});
 const blocked = reason => ({state:"unavailable", reason});
 const euros = n => Number.isSafeInteger(n) && n >= 0;
-const pickup = /pick.?up|recogida|recolha|afhalen|abholung|levantar|retiro/i;
+const validCents = v => euros(v) || (typeof v==="string" && /^\d+$/.test(v) && euros(Number(v)));
+const pickup = /pick.?up|punto (?:de )?(?:entrega|recogida|retiro)|ponto (?:de )?(?:entrega|recolha)|afhaal|locker|parcel.?shop|punto pack|recogida|recolha|afhalen|abholung|levantar|retiro/i;
 function amount(s) {
   const match = String(s).replace(/\s/g,"").match(/^(?:€)?(\d+)(?:[.,](\d{2}))?(?:€|EUR)?$/);
   return match ? Number(match[1])*100 + Number(match[2]||0) : NaN;
@@ -43,10 +44,12 @@ async function shopify(page,r,info) {
   info.description=(product.description||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").slice(0,500);
   const variants=product.variants||[];
   info.variants=variants.slice(0,60).map(v=>({id:String(v.id),name:v.title,available:v.available}));
-  const chosen=r.variant?variants.find(v=>String(v.id)===r.variant):variants.length===1?variants[0]:null;
-  if(!chosen) return unavailable("select_variant");
+  const selected=r.variant || new URL(r.url).searchParams.get("variant");
+  const chosen=selected?variants.find(v=>String(v.id)===selected):variants.length===1?variants[0]:null;
+  if(!chosen) return variants.length && variants.every(v=>v.available===false)?blocked("sold_out"):unavailable("select_variant");
   info.variant=String(chosen.id);
-  if(!chosen.available) return blocked("sold_out");
+  if(chosen.available===false) return blocked("sold_out");
+  if(chosen.available!==true)return unavailable("unknown_stock");
   const {value:line}=await request(page,"/cart/add.js",{id:chosen.id,quantity:1});
   const {value:cart}=await request(page,"/cart.js");
   if(cart.currency!=="EUR" || !(cart.taxes_included ?? /impostos incluídos|impuestos incluidos|tax included|inkl\. mwst|iva inclu[ií]do/i.test(await page.locator("main").innerText())) || cart.item_count!==1 ||
@@ -76,6 +79,8 @@ async function woo(page,r,info) {
   const {value:c}=await request(page,root+"/update-customer",{shipping_address:{
     country:"ES",state:provinces[Number(r.postcode.slice(0,2))-1],postcode:r.postcode,city:r.city||""}},b.nonce||a.nonce);
   const t=c.totals;
+  const cents=["total_items","total_items_tax","total_shipping","total_shipping_tax","total_fees","total_fees_tax","total_price"];
+  if(!t || !cents.every(k=>validCents(t[k])))return unavailable("missing_charges");
   if(c.items.length!==1||c.items[0].id!==id||c.items[0].quantity!==1||t.currency_code!=="EUR"||
      t.currency_minor_unit!==2||c.shipping_address.country!=="ES"||c.shipping_address.postcode!==r.postcode||
      c.shipping_rates.length!==1)return unavailable("check_cart_or_destination");
@@ -98,7 +103,7 @@ async function wix(page,r,info) {
   const cart=page.locator('a[href$="/cart-page"]').first();
   const path=await cart.getAttribute("href",{timeout:1900}).catch(()=>new URL(page.url()).pathname.replace(/\/product-page\/.+$/,"/cart-page"));
   const url=new URL(path,page.url());
-  if(url.origin!==new URL(r.url).origin)return unavailable("wrong_cart");
+  if(url.origin!==new URL(page.url()).origin)return unavailable("wrong_cart");
   await page.waitForTimeout(1000);
   const added=page.waitForResponse(res=>res.url().endsWith("/carts/current/add-line-items")&&res.ok(),{timeout:7500}).catch(()=>null);
   await button.click();
@@ -173,21 +178,30 @@ async function amazon(page,r,info){
   return unavailable("check_seller_shipping");
 }
 async function quote(context,r){
-  const origin=new URL(r.url).origin;
+  let origin=new URL(r.url).origin;
   const info={url:r.url,postcode:r.postcode,country:"ES",province:r.province,quantity:1};
   const page=await context.newPage();
   await page.route("**/*",route=>{
     const req=route.request();
-    if(req.isNavigationRequest() && req.frame()===page.mainFrame() && new URL(req.url()).origin!==origin)return route.abort();
+    if(req.isNavigationRequest() && req.frame()===page.mainFrame() && new URL(req.url()).origin!==origin){
+      const target=new URL(req.url());
+      if(page.url()!=="about:blank" || target.protocol!=="https:" || target.port ||
+         target.hostname.replace(/^www\./,"")!==new URL(origin).hostname.replace(/^www\./,""))return route.abort();
+    }
     return permitted(req,origin)?route.continue():route.fallback();
   });
   try {
     const res=await page.goto(r.url,{waitUntil:"domcontentloaded"});
-    if(!res?.ok() || new URL(page.url()).origin!==origin)return {...info,...unavailable("product_http_"+res?.status())};
+    const landed=new URL(page.url());
+    if(landed.protocol!=="https:" || landed.port || landed.hostname.replace(/^www\./,"")!==new URL(origin).hostname.replace(/^www\./,""))
+      return {...info,...unavailable("different_shop")};
+    origin=landed.origin;
+    if(!res?.ok())return {...info,...unavailable("product_http_"+res?.status())};
     await page.waitForTimeout(950);
     info.title=(await page.locator("h1").first().innerText({timeout:1300}).catch(()=>page.title())).trim().slice(0,320);
     info.description=(await page.locator('meta[name="description"]').first().getAttribute("content",{timeout:350}).catch(()=>"")||"").slice(0,500);
     let result=unavailable("unsupported_store");
+    if(r.variant && !(/\/products\/[^/]+\/?$/.test(new URL(page.url()).pathname)&&await page.evaluate(()=>!!window.Shopify))) return {...info,...unavailable("variant_not_supported")};
     if(/(^|\.)amazon\.es$/.test(new URL(origin).hostname))result=await amazon(page,r,info);
     else if(await page.locator(hook("add-to-cart")).count())result=await wix(page,r,info);
     else if(await page.locator("form.cart").count())result=await woo(page,r,info);
@@ -198,4 +212,4 @@ async function quote(context,r){
     return {...info,...unavailable(/^cart_http_\d+$/.test(e.message)?e.message:"incomplete_cart")};
   }
 }
-module.exports={quote,amount,total,permitted};
+module.exports={quote,amount,total,permitted,validCents};

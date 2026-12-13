@@ -72,3 +72,22 @@ func TestSourceGrouping(t *testing.T) {
 		t.Fatal("sample thresholds")
 	}
 }
+func TestCaseSensitiveUnits(t *testing.T) {
+	e := newEngine(Config{})
+	e.dir = t.TempDir()
+	c := dossier{ID: randomID(), Version: 1, Plan: Request{Fields: []string{"Power"}}}
+	for _, unit := range []string{"MW", "mW"} {
+		u := "https://site.org/" + unit
+		if err := e.addSource(&c, candidate{}, Page{URL: u, Final: u, State: "readable", Text: "Power 1 " + unit}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := c.contrast()[0]
+	if f.Excerpts != 2 || f.Status != "review" || len(f.Groups) != 1 {
+		t.Fatal(f)
+	}
+	quotes := c.report()["rows"].([]M)[0]["citations"].([]excerpt)
+	if len(quotes) != 2 || quotes[0].Quote != "Power 1 MW" || quotes[1].Quote != "Power 1 mW" {
+		t.Fatal(quotes)
+	}
+}

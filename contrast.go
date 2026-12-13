@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 )
 
 type Finding struct {
@@ -67,7 +66,7 @@ func (c *dossier) contrast() []Finding {
 				if s.Duplicate == "" {
 					domains[s.Publisher] = true
 				}
-				quotes[strings.ToLower(clean(quote))] = true
+				quotes[clean(quote)] = true
 			}
 			r.Groups = c.groups(r.Matches, bySource)
 			r.Domains = len(domains)

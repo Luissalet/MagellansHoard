@@ -372,7 +372,7 @@ function App() {
               input("");
             }}
           >
-            <CompassRose size={33} weight="duotone" />
+            <img src="/magellan.png" width="33" height="33" alt="" />
             Magellan
           </button>
           <nav>

@@ -132,9 +132,8 @@ dd {
   font-size: 26px;
   padding: 0;
 }
-.brand svg {
-  color: var(--brand);
-  font-size: 37px;
+.brand img {
+  border-radius: 7px;
 }
 nav {
   gap: 20px;

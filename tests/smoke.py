@@ -84,6 +84,33 @@ async def tools(binary,env):
             rec=await invoke("recipe",op="save",title="Map",url="https://example.org",steps=[dict(op="wait",value="Learn more")])
             assert (await invoke("recipe",op="list"))["items"][0]["id"]==rec["id"]
             if os.getenv("MAGELLAN_LIVE_BROWSER"):
+                site=await invoke("browser",op="open",url="https://catalog.example.org/")
+                sid=site["session"]
+                try:
+                    vp=await invoke("browser",op="viewport",session=sid,x=390,y=844)
+                    assert vp["viewport"]["width"]==390
+                    await invoke("browser",op="trace",session=sid,value="start")
+                    await invoke("browser",op="reload",session=sid)
+                    diag=await invoke("browser",op="diagnose",session=sid)
+                    assert diag["diagnostics"]["trace"]
+                    await invoke("browser",op="trace",session=sid,value="clear")
+                    armed=await invoke("browser",op="dialog",session=sid,expect="Confirm test")
+                    button=next(i for i in armed["items"] if i["name"]=="Prompt")
+                    click=await invoke("browser",op="click",ref=button["ref"],session=sid)
+                    assert "Confirmed" in click["text"]
+                    tree=await invoke("browser",op="accessibility",session=sid)
+                    assert "Catálogo público" in tree["accessibility"]
+                    d=await invoke("browser",op="tools",session=sid)
+                    ref=next(x["ref"] for x in d["site_tools"]["items"] if x["name"]=="lookup")
+                    result=await invoke("browser",op="invoke",session=sid,ref=ref,revision=d["revision"],input={"topic":"Atlas"})
+                    assert result["invocation"]["output"]["content"][0]["text"]=="Atlas"
+                    file=next(i for i in result["items"] if i["role"]=="file")
+                    attached=await invoke("browser",op="attach",session=sid,ref=file["ref"],value="one,two",title="demo.csv",revision=result["revision"])
+                    link=next(i for i in attached["items"] if i.get("name")=="Datos")
+                    got=await session.call_tool("magellan_browser",dict(op="download",ref=link["ref"],session=sid,revision=attached["revision"]))
+                    assert not got.isError and got.content[1].type=="resource" and got.content[1].resource.mimeType=="text/csv"
+                    assert "base64" not in got.structuredContent["file"]
+                finally:await invoke("browser",op="close",session=sid)
                 res=await invoke("recipe",op="run",id=rec["id"])
                 assert res["steps"] and res["steps"][0]["state"]=="verified",res.get("reason")
                 await invoke("browser",op="close",session=res["session"])
@@ -131,6 +158,8 @@ def check():
             settings["ssh"]=os.environ["MAGELLAN_TEST_SSH"]
         Path(tmp,"settings.json").write_text(json.dumps(settings))
         env=dict(os.environ,MAGELLAN_DATA_DIR=tmp,MAGELLAN_TEST_HEADLESS="1")
+        if os.getenv("MAGELLAN_LIVE_BROWSER"):
+            env["NODE_OPTIONS"]='--require "'+Path(__file__).with_name("site-fixture.cjs").resolve().as_posix()+'"'
         url=f"http://127.0.0.1:{port}"
         proc=subprocess.Popen([str(binary),"serve"],env=env)
         try:
@@ -296,6 +325,40 @@ def check():
                         p.get_by_role("button",name="Preparar tabla para Nightingale").click()
                         expect(p.get_by_role("button",name=f"Enviar {table['count']} filas a Nightingale")).to_be_visible()
                         shot("table")
+                    if os.getenv("MAGELLAN_LIVE_BROWSER"):
+                        p.goto(url+"/?scope=tools")
+                        p.get_by_label("Consulta",exact=True).fill("https://catalog.example.org/")
+                        p.get_by_role("button",name="Buscar",exact=True).click()
+                        p.get_by_role("button",name="Navegar",exact=True).click()
+                        p.locator("summary",has_text="Dirección").click(timeout=30000)
+                        p.get_by_label("Tamaño de la vista").select_option("390x844")
+                        p.get_by_role("button",name="Registrar red y consola").click()
+                        p.get_by_role("button",name="Recargar").click()
+                        p.get_by_role("button",name="Diagnóstico").click()
+                        expect(p.locator(".deck pre")).to_contain_text("Aviso de prueba")
+                        p.get_by_role("button",name="Borrar traza").click()
+                        p.locator("summary",has_text="Confirmar un diálogo").click()
+                        p.get_by_placeholder("Mensaje exacto").fill("Confirm test")
+                        p.get_by_role("button",name="Preparar confirmación").click()
+                        p.get_by_role("button",name="Prompt",exact=True).click()
+                        expect(p.get_by_role("button",name="Confirmed",exact=True)).to_be_visible()
+                        p.locator("summary",has_text="Dirección").click()
+                        p.get_by_role("button",name="Herramientas web").click(timeout=30000)
+                        p.get_by_label("Herramienta del sitio").select_option(label="WebMCP · lookup")
+                        p.get_by_label("Argumentos JSON").fill('{"topic":"Atlántico"}')
+                        shot("tools")
+                        p.get_by_role("button",name="Consultar herramienta").click()
+                        expect(p.locator(".siteTools")).to_contain_text("Atlántico")
+                        p.get_by_role("button",name="Accesibilidad",exact=True).click()
+                        expect(p.locator(".siteTools pre")).to_contain_text("Catálogo público")
+                        p.locator(".fileControl input").set_input_files({"name":"data.csv","mimeType":"text/csv","buffer":b"a,b"})
+                        p.get_by_role("button",name="Adjuntar a la página").click()
+                        expect(p.locator(".deck")).to_contain_text("Seleccionado")
+                        with p.expect_download() as downloaded:
+                            p.get_by_role("button",name="Descargar enlace Datos").click()
+                        assert downloaded.value.path().read_bytes()==b"x,y\n1,2\n"
+                        assert p.locator(".voyage").evaluate("el=>el.scrollWidth<=el.clientWidth")
+                        p.get_by_role("button",name="Cerrar navegación").click()
                     assert not errors,errors
                     p.close()
                 browser.close()

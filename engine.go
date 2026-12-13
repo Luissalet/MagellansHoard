@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Input     M           `json:"input,omitempty"`
 	Schema    []fieldSpec `json:"schema,omitempty"`
 	Languages []string    `json:"languages,omitempty"`
 	Prefer    []string    `json:"prefer,omitempty"`

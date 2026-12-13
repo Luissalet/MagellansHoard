@@ -1,8 +1,11 @@
 // Playwright worker. One disposable browser per session, no profile sharing.
+const site = require("./site.cjs");
 const { chromium } = require("playwright-core");
 const { createInterface } = require("node:readline");
 const { createHash } = require("node:crypto");
 const hash = (s) => createHash("sha256").update(s).digest("hex");
+const prompts = new WeakMap(),
+  traces = new WeakMap();
 const events = [],
   history = [];
 let previousView,
@@ -37,6 +40,7 @@ async function start({ proxy, key, personal: privateWindow }) {
       bypass: "<-loopback>",
     },
     args: [
+      ...(!personal ? ["--enable-blink-features=WebMCP"] : []),
       "--disable-quic",
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],
@@ -68,8 +72,12 @@ async function start({ proxy, key, personal: privateWindow }) {
     if (tabs.size >= 6) return void p.close().catch(() => {});
     const id = String(++serial);
     tabs.set(id, p);
+    if (!personal) site.watch(p);
     p.on("framenavigated", (f) => {
-      if (f === p.mainFrame()) generation.set(p, (generation.get(p) || 0) + 1);
+      if (f === p.mainFrame()) {
+        prompts.delete(p);
+        generation.set(p, (generation.get(p) || 0) + 1);
+      }
     });
     const origin = (url) => {
       try {
@@ -78,7 +86,33 @@ async function start({ proxy, key, personal: privateWindow }) {
         return "";
       }
     };
+    const detail = (data) => {
+      if (traces.has(p)) log(traces.get(p), data);
+    };
+    const resource = (req) => {
+      try {
+        const url = new URL(req.url());
+        return {
+          origin: url.origin,
+          path: url.pathname.slice(0, 200),
+          type: req.resourceType(),
+          method: req.method(),
+        };
+      } catch {
+        return {};
+      }
+    };
+    p.on("pageerror", (err) =>
+      detail({ error: String(err.message).slice(0, 320) }),
+    );
     p.on("response", (response) => {
+      if (traces.has(p))
+        detail({
+          ...resource(response.request()),
+          status: response.status(),
+          mime: response.headers()["content-type"]?.split(";")[0],
+        });
+
       if (
         response.status() >= 400 ||
         ["xhr", "fetch", "document"].includes(response.request().resourceType())
@@ -99,6 +133,8 @@ async function start({ proxy, key, personal: privateWindow }) {
       }),
     );
     p.on("console", (msg) => {
+      if (traces.has(p))
+        detail({ console: msg.type(), text: msg.text().slice(0, 320) });
       if (["warning", "error"].includes(msg.type()))
         log(events, {
           tab: id,
@@ -107,7 +143,25 @@ async function start({ proxy, key, personal: privateWindow }) {
         });
     });
     p.on("close", () => tabs.delete(id));
-    p.on("dialog", (d) => d.dismiss().catch(() => {}));
+    p.on("dialog", (d) => {
+      const expected = prompts.get(p);
+      prompts.delete(p);
+      const ok =
+        !personal &&
+        expected &&
+        expected.expires > Date.now() &&
+        expected.url === p.url() &&
+        expected.text === d.message() &&
+        d.type() !== "beforeunload";
+      log(events, {
+        tab: id,
+        dialog: d.type(),
+        message: personal ? undefined : d.message().slice(0, 240),
+        decision: ok ? "accept" : "dismiss",
+      });
+      if (ok) d.accept(expected.value).catch(() => {});
+      else d.dismiss().catch(() => {});
+    });
     p.on("download", (d) => d.cancel().catch(() => {}));
   });
   return context;
@@ -336,6 +390,8 @@ async function observe(r) {
   };
   const result = {
     revision: previousView.key,
+    viewport: page.viewportSize(),
+    tracing: traces.has(page),
     url: page.url(),
     title: await page.title(),
     frame: frameID(frame),
@@ -550,11 +606,36 @@ async function observe(r) {
     result.diagnostics = {
       events,
       history,
+      trace: traces.get(page),
+      performance: await page.evaluate(() => {
+        const nav = performance.getEntriesByType("navigation")[0];
+        const all = performance.getEntriesByType("resource");
+        return {
+          navigation_ms: Math.round(nav?.duration || 0),
+          first_contentful_paint_ms:
+            performance.getEntriesByName("first-contentful-paint")[0]
+              ?.startTime ?? null,
+          resources: all.length,
+          transferred_bytes: all.reduce(
+            (total, x) => total + x.transferSize,
+            0,
+          ),
+          slowest: all
+            .sort((a, b) => b.duration - a.duration)
+            .slice(0, 8)
+            .map((x) => ({
+              type: x.initiatorType,
+              duration_ms: Math.round(x.duration),
+              transfer_bytes: x.transferSize,
+            })),
+        };
+      }),
+
       frames: page.frames().length,
       denied,
       ...(await page.evaluate(() => ({
         ready: document.readyState,
-        web_mcp: !!navigator.modelContext,
+        web_mcp: !!(document.modelContext || navigator.modelContext),
         pending_images: [...document.images].filter((n) => !n.complete).length,
         broken_images: [...document.images].filter(
           (n) => n.complete && !n.naturalWidth,
@@ -784,6 +865,11 @@ async function control(id) {
 }
 async function act(r) {
   if (personal) return privateAction(r);
+  if (r.op === "handoff" || r.op === "release")
+    for (const p of tabs.values()) {
+      prompts.delete(p);
+      traces.delete(p);
+    }
   if (r.op === "handoff") manual = true;
   if (r.op === "release" && r.ui) manual = false;
   if (manual && !r.ui && !["handoff", "observe", "diagnose"].includes(r.op))
@@ -791,6 +877,81 @@ async function act(r) {
   const value = r.value || "";
   denied = 0;
   switch (r.op) {
+    case "viewport": {
+      if (
+        !Number.isInteger(r.x) ||
+        !Number.isInteger(r.y) ||
+        r.x < 320 ||
+        r.x > 1920 ||
+        r.y < 320 ||
+        r.y > 1400
+      )
+        throw Error("Viewport requires width 320–1920 and height 320–1400");
+      await page.setViewportSize({ width: r.x, height: r.y });
+      break;
+    }
+    case "trace": {
+      if (value === "start") traces.set(page, []);
+      else if (value === "clear") traces.delete(page);
+      else throw Error("Use start or clear");
+      break;
+    }
+    case "dialog": {
+      if (!r.expect || r.expect.length > 240 || value.length > 240)
+        throw Error("Specify the exact expected dialog message");
+      prompts.set(page, {
+        url: page.url(),
+        text: r.expect,
+        value,
+        expires: Date.now() + 30000,
+      });
+      return { ...(await observe(r)), armed: true };
+    }
+    case "accessibility": {
+      const frame = focused();
+      const tree = await frame.locator("body").ariaSnapshot({ timeout: 4500 });
+      const sha = hash(tree);
+      if (r.text_offset && r.revision !== sha)
+        throw Error("Accessibility tree changed. Restart reading.");
+      const start = Math.max(0, r.text_offset || 0);
+      let end = start + 16000;
+      if (/[\uD800-\uDBFF]/.test(tree[end - 1] || "")) end++;
+      return {
+        ...(await observe({ ...r, text_offset: 0, delta: false })),
+        accessibility: tree.slice(start, end),
+        tree_sha256: sha,
+        next_tree: end < tree.length ? end : null,
+      };
+    }
+    case "tools": {
+      const view = await observe({ ...r, delta: false });
+      return { ...view, site_tools: await site.discover(page, view.revision) };
+    }
+    case "invoke":
+    case "download":
+    case "attach": {
+      if (
+        !previousView ||
+        previousView.page !== page ||
+        !r.revision ||
+        r.revision !== previousView.key
+      )
+        throw Error("Page changed. Observe first.");
+      const result = {};
+      if (r.op === "invoke")
+        result.invocation = await site.invoke(page, r, previousView.key);
+      else {
+        const { handle, item } = await control(r.ref);
+        if (r.op === "attach") result.attachment = await site.attach(handle, r);
+        else result.file = await site.download(handle, item);
+      }
+      log(history, { op: r.op, origin: new URL(page.url()).origin });
+      try {
+        return { ...(await observe({ ...r, delta: false })), ...result };
+      } catch {
+        return { ...result, observe_again: true };
+      }
+    }
     case "frame": {
       const frame = visibleFrames().find((f) => frameID(f) === value);
       if (!frame) throw Error("Frame no longer available");
@@ -825,9 +986,9 @@ async function act(r) {
         !Number.isInteger(r.x) ||
         !Number.isInteger(r.y) ||
         r.x < 0 ||
-        r.x >= 1280 ||
+        r.x >= page.viewportSize().width ||
         r.y < 0 ||
-        r.y >= 840
+        r.y >= page.viewportSize().height
       )
         throw Error("Select a point within the viewport");
       await page.mouse.click(r.x, r.y);

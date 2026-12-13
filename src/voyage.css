@@ -207,3 +207,57 @@
 .trail summary {
   padding-block: 3px;
 }
+.siteTools {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.siteTools fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+.siteTools label,
+.siteTools textarea,
+.fileControl label {
+  width: 100%;
+  display: block;
+  min-width: 0;
+  margin-block: 8px;
+}
+.siteTools textarea {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.siteTools .check input {
+  display: inline;
+  width: auto;
+}
+.voyage form.fileControl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fileControl small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.voyage .fileControl button,
+.siteTools button {
+  justify-self: start;
+}
+.siteTools summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 600;
+}
+.siteTools pre {
+  max-height: 300px;
+  overflow: auto;
+}

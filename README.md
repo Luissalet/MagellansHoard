@@ -16,6 +16,10 @@ Choose **Extraer datos → Guardar tabla → Guardar en expediente** to archive 
 
 **Filtros** supports multiple search channels, web languages, result pages and preferred publishers. Merged hits retain their individual ranks. A preferred publisher can appear through an additional domain query. Multiple rankings do not constitute independent evidence.
 
+**Herramientas web** discovers WebMCP tools on the main page and can prepare compatible same-origin GET forms. Review the site-provided parameters. Native support depends on the Chromium build and is enabled in temporary public profiles. Actions without a read-only declaration need human confirmation in the UI. **Accesibilidad** reads the active frame's accessibility tree. **Dirección, marcos y gestos** controls viewport size, exact dialog confirmation and optional network and console traces.
+
+Use the download arrow on same-origin links for supported documents, data and images up to 4 MiB. File controls accept public files explicitly selected in the UI. The web page can read an attachment immediately.
+
 ## Investigations
 
 In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.
@@ -34,6 +38,6 @@ Optional settings in data/settings.json include Port, Hub and Searx (JSON-enable
 
 ## Structure
 
-The executable embeds ui/. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
+The executable embeds ui/. Keep browser.cjs and site.cjs next to it for live browsing. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
 
 MIT license. Bundled dependency notices in licenses/.

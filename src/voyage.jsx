@@ -1,3 +1,4 @@
+import { SiteTools, FileControl } from "./site";
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -97,6 +98,26 @@ export function Voyage({
         return;
       }
       if (args.annotate !== undefined) draw(args.annotate);
+      if (next.file) {
+        const f = next.file,
+          link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0))], {
+            type: f.mime,
+          }),
+        );
+        link.download = f.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        delete f.base64;
+      }
+      if (next.observe_again) {
+        warn(
+          "La página cambió. Observa el resultado antes de repetir la acción.",
+        );
+        set({ ...state, ...next, site_tools: null, items: [] });
+        return;
+      }
       if (next.pdf) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(
@@ -238,6 +259,86 @@ export function Voyage({
               )}
               <details className="advanced">
                 <summary>Dirección, marcos y gestos</summary>
+                <div className="helm">
+                  <select
+                    aria-label="Tamaño de la vista"
+                    disabled={busy || !!rec}
+                    value={state.viewport?.width + "x" + state.viewport?.height}
+                    onChange={(e) => {
+                      const [x, y] = e.target.value.split("x").map(Number);
+                      run("viewport", { x, y });
+                    }}
+                  >
+                    {[
+                      ...new Set([
+                        "1280x840",
+                        "390x844",
+                        "820x1180",
+                        "1440x900",
+                        state.viewport?.width + "x" + state.viewport?.height,
+                      ]),
+                    ].map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                  {!session && (
+                    <button
+                      disabled={busy || !!rec}
+                      aria-pressed={!!state.tracing}
+                      onClick={() =>
+                        run("trace", {
+                          value: state.tracing ? "clear" : "start",
+                        })
+                      }
+                    >
+                      {state.tracing
+                        ? "Borrar traza"
+                        : "Registrar red y consola"}
+                    </button>
+                  )}
+                </div>
+                {state.tracing && (
+                  <p>
+                    Diagnóstico muestra las últimas 60 entradas, con rutas y
+                    mensajes de consola de esta pestaña. Borra la traza al
+                    terminar.
+                  </p>
+                )}
+                <details>
+                  <summary>Confirmar un diálogo previsto</summary>
+                  <p>
+                    Durante 30 segundos se aceptará un único diálogo si su
+                    mensaje coincide exactamente. Los demás se descartan.
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.target);
+                      run("dialog", {
+                        expect: f.get("expect"),
+                        value: f.get("answer"),
+                      });
+                    }}
+                  >
+                    <input
+                      required
+                      maxLength={240}
+                      placeholder="Mensaje exacto"
+                      name="expect"
+                    />
+                    <input
+                      maxLength={240}
+                      placeholder="Respuesta opcional"
+                      name="answer"
+                    />
+                    <button disabled={busy || !!rec}>
+                      Preparar confirmación
+                    </button>
+                  </form>
+                  {state.armed && <small>Confirmación preparada</small>}
+                </details>
                 <form
                   key={state.url}
                   onSubmit={(e) => {
@@ -362,14 +463,22 @@ export function Voyage({
               </div>
               <img
                 className={point ? "aim" : ""}
+                style={{
+                  maxWidth: state.viewport?.width,
+                  marginInline: "auto",
+                }}
                 onClick={(e) => {
                   if (!point || busy || rec) return;
                   const box = e.currentTarget.getBoundingClientRect();
                   const x = Math.floor(
-                      (1280 * (e.clientX - box.x - 1)) / (box.width - 2),
+                      ((state.viewport?.width || 1280) *
+                        (e.clientX - box.x - 1)) /
+                        (box.width - 2),
                     ),
                     y = Math.floor(
-                      (840 * (e.clientY - box.y - 1)) / (box.height - 2),
+                      ((state.viewport?.height || 840) *
+                        (e.clientY - box.y - 1)) /
+                        (box.height - 2),
                     );
                   run("point", { x, y, revision: state.revision });
                 }}
@@ -388,6 +497,12 @@ export function Voyage({
                 </button>
                 <button disabled={busy} onClick={() => run("extract")}>
                   <Table /> Extraer datos
+                </button>
+                <button disabled={busy || !!rec} onClick={() => run("tools")}>
+                  Herramientas web
+                </button>
+                <button disabled={busy} onClick={() => run("accessibility")}>
+                  Accesibilidad
                 </button>
                 <button disabled={busy} onClick={() => run("diagnose")}>
                   Diagnóstico
@@ -481,6 +596,13 @@ export function Voyage({
                   </table>
                 </div>
               )}
+              <SiteTools
+                key={state.revision}
+                state={state}
+                busy={busy}
+                run={run}
+                warn={warn}
+              />
               {state.diagnostics && (
                 <pre>{JSON.stringify(state.diagnostics, null, 2)}</pre>
               )}
@@ -627,7 +749,15 @@ export function Voyage({
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
                   {i.label && <b>{i.label}</b>}
-                  {i.editable ? (
+                  {i.role === "file" ? (
+                    <FileControl
+                      item={i}
+                      run={run}
+                      state={state}
+                      warn={warn}
+                      busy={busy || !!rec}
+                    />
+                  ) : i.editable ? (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -679,6 +809,21 @@ export function Voyage({
                       >
                         {i.name || i.href || i.role}
                       </button>
+                      {i.href &&
+                        i.href.startsWith(new URL(state.url).origin + "/") && (
+                          <button
+                            aria-label={"Descargar enlace " + i.name}
+                            disabled={busy || !!rec}
+                            onClick={() =>
+                              run("download", {
+                                ref: i.ref,
+                                revision: state.revision,
+                              })
+                            }
+                          >
+                            ↓
+                          </button>
+                        )}
                       {i.href && (
                         <button
                           aria-label="Abrir en otra pestaña"

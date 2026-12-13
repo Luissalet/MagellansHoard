@@ -191,10 +191,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 				out.Hits = append(out.Hits, h)
 			}
 			hit := &out.Hits[pos]
-			if len(h.Snippet) > len(hit.Snippet) {
-				hit.Snippet = h.Snippet
-			}
-			hit.Engine = mergeEngines(hit.Engine + "+" + h.Engine)
+			mergeHit(hit, h)
 			hit.Routes = append(hit.Routes, pathRank{routeName, h.Rank})
 			weights[id] += 1 / (12 + float64(h.Rank))
 		}
@@ -225,4 +222,25 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 		out.Hits[i].Rank = i + 1
 	}
 	return out, nil
+}
+
+func mergeHit(old *Hit, h Hit) {
+	if len(h.Snippet) > len(old.Snippet) {
+		old.Snippet = h.Snippet
+	}
+	if len(h.Authors) > len(old.Authors) {
+		old.Authors = h.Authors
+	}
+	if old.DOI == "" {
+		old.DOI = h.DOI
+	}
+	if old.Published == "" {
+		old.Published = h.Published
+	}
+	if old.Language == "" {
+		old.Language = h.Language
+	}
+	old.Stars = max(old.Stars, h.Stars)
+	old.Archived = old.Archived || h.Archived
+	old.Engine = mergeEngines(old.Engine + "+" + h.Engine)
 }

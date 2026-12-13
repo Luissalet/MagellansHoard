@@ -28,6 +28,29 @@ func TestScientificRankingAndProvenance(t *testing.T) {
 		t.Fatal(results)
 	}
 }
+func TestSpecialistExclusions(t *testing.T) {
+	h := paperHit("Climate", "10.123/ABC", "", "2025", "crossref", "", []string{"First", "Second", "Third", "Fourth"})
+	for _, q := range []string{"Fourth", "10.123/abc", "PYTHON"} {
+		h.Language = "Python"
+		if v := rank([]Hit{h}, Request{Exclude: q}, nil); len(v.Hits) != 0 {
+			t.Fatal(q)
+		}
+	}
+}
+
+func TestMergeStructuredMetadata(t *testing.T) {
+	web := Hit{Title: "Web", Engine: "web", Snippet: "An independent summary"}
+	mergeHit(&web, Hit{Engine: "arxiv", Authors: []string{"Example"}, DOI: "10.123/ABC", Published: "2025"})
+	if web.DOI == "" || len(web.Authors) != 1 || web.Snippet == "" || web.Published != "2025" {
+		t.Fatal(web)
+	}
+	repo := Hit{Engine: "web"}
+	mergeHit(&repo, Hit{Engine: "github", Language: "Go", Stars: 99, Archived: true})
+	if repo.Language != "Go" || repo.Stars != 99 || !repo.Archived {
+		t.Fatal(repo)
+	}
+}
+
 func TestPublicationDate(t *testing.T) {
 	now := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	if !withinPeriod("2025-12-31", 1, now) {

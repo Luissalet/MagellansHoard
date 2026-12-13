@@ -370,8 +370,9 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 			continue
 		}
 		skip := false
+		searchable := strings.ToLower(strings.Join([]string{h.Title, h.Snippet, h.Host, strings.Join(h.Authors, " "), h.DOI, h.Language}, " "))
 		for _, term := range strings.Split(r.Exclude, ",") {
-			if term = strings.TrimSpace(term); term != "" && strings.Contains(strings.ToLower(h.Title+" "+h.Snippet+" "+h.Host), strings.ToLower(term)) {
+			if term = strings.TrimSpace(term); term != "" && strings.Contains(searchable, strings.ToLower(term)) {
 				skip = true
 				break
 			}
@@ -387,19 +388,7 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		}
 		if pos, ok := seen[key]; ok {
 			old := &out.Hits[pos]
-			if len(old.Snippet) < len(h.Snippet) {
-				old.Snippet = h.Snippet
-			}
-			if len(old.Authors) == 0 && len(h.Authors) > 0 {
-				old.Authors = h.Authors
-			}
-			if old.DOI == "" {
-				old.DOI = h.DOI
-			}
-			if old.Published == "" {
-				old.Published = h.Published
-			}
-			old.Engine = mergeEngines(old.Engine + "+" + h.Engine)
+			mergeHit(old, h)
 			continue
 		}
 		seen[key] = len(out.Hits)

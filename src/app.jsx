@@ -190,10 +190,10 @@ function Source({ h, active, onPick, children }) {
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
 import { SiteMap } from "./map.jsx";
-async function sourceFile(page) {
+async function sourceFile(page,rules) {
   let offset=0, parts=[];
   do {
-    const next=await api("read",{url:page.url,revision:page.snapshot,text_offset:offset});
+    const next=await api("read",{url:page.url,revision:page.snapshot,text_offset:offset,...rules});
     if (next.snapshot!==page.snapshot || next.text_sha256!==page.text_sha256 ||
         (next.text_offset||0)!==offset || (next.next_text && next.next_text<=offset)) {
       throw Error("La captura ha cambiado.");
@@ -295,6 +295,15 @@ function App() {
       read({ ...c.versions[0], url: c.url, title: c.title, links: [] });
     else read({ state: c.last_attempt, url: c.url, title: c.title });
   }
+  function showReading(p) {
+    if (sourceRules) set(previous=>{
+      if(!previous?.domainRules) return previous;
+      const pages=previous.pages?.map(old=>old.url===p.url?p:old);
+      const hits=previous.hits.map(h=>h.url===p.url?{...h,readingState:p.state}:h);
+      return {...previous,hits,pages};
+    });
+    read(p);
+  }
   function select(h) {
     clear();
     pick(h);
@@ -312,7 +321,7 @@ function App() {
       return;
     }
     if (p) read({ ...p, excerpt: true });
-    else run("Leyendo página", () => api("read", { url: h.url, ...data?.domainRules }), read);
+    else run("Leyendo página", () => api("read", { url: h.url, ...sourceRules }), showReading);
   }
   async function search(e) {
     e.preventDefault();
@@ -345,9 +354,11 @@ function App() {
     }
     if (isURL(q)) {
       const h = { title: q, url: q };
-      set({ hits: [h],domainRules });
-      pick(h);
-      run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh") }), read);
+      run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh") }), p=>{
+        set({hits:[{...h,readingState:p.state}],domainRules});
+        pick(h);
+        read(p);
+      });
       return;
     }
     const [query, ...queries] = q
@@ -395,7 +406,7 @@ function App() {
     const query = new FormData(e.target).get("explore");
     run(
       "Explorando enlaces del sitio",
-      () => api("explore", { url: item.url, query, limit: 4 }),
+      () => api("explore", { url: item.url, query, limit: 4,...sourceRules }),
       (v) => {
         if (!v.hits?.length) {
           warn("No hay enlaces coincidentes en esta página.");
@@ -403,7 +414,7 @@ function App() {
         }
         find("");
         copied(false);
-        set(v);
+        set({...v,domainRules:sourceRules});
         setTab("search");
         record(null);
         rev(0);
@@ -439,15 +450,18 @@ function App() {
     else
       run(
         "Leyendo página",
-        () => api("read", { url: item.url, tier, fresh: true,...(tab==="search"?data?.domainRules:{}) }),
-        read,
+        () => api("read", { url: item.url, tier, fresh: true,...sourceRules }),
+        showReading,
       );
   }
   function cite(h) {
     return (h.title || h.url) + " — " + h.url;
   }
   const dateWindow=tab==="search" && data?.publication_window;
-  const exportable=dateWindow ? visible.filter(h=>data.pages.some(p=>p.url===h.url && p.state==="readable")) : visible;
+  const sourceRules=tab==="search" ? data?.domainRules : undefined;
+  const filtered=!!(dateWindow||sourceRules);
+  const exportable=filtered ? visible.filter(h=>
+    (h.readingState || data.pages?.find(p=>p.url===h.url)?.state)==="readable") : visible;
   function exportSources() {
     const blob = new Blob(
       [
@@ -926,7 +940,7 @@ function App() {
                             <CompassRose /> Navegar
                           </button>
                         )}
-                        <button disabled={!!dateWindow && state!=="readable"}
+                        <button disabled={filtered && (state!=="readable"||!!busy)}
                           onClick={async () => {
                             try {
                               await navigator.clipboard.writeText(cite(item));
@@ -939,12 +953,12 @@ function App() {
                           {copy === true ? <Check /> : <Copy />}
                           {copy === true ? "Copiada" : "Citar"}
                         </button>
-                        {!saved && dateWindow && state==="readable" && (
-                          <button disabled={!!busy || copy==="library"} onClick={()=>run("Guardando enlace",()=>act("save",{title:item.title,url:item.url}),()=>copied("library"))}>
+                        {!saved && filtered && state==="readable" && view?.snapshot && (
+                          <button disabled={!!busy || copy==="library"} onClick={()=>run("Guardando enlace",()=>act("save",{title:item.title,url:item.url,revision:view.snapshot}),()=>copied("library"))}>
                             <BookmarkSimple />{copy==="library"?"Enlace guardado":"Guardar enlace"}
                           </button>
                         )}
-                        {!saved && !dateWindow && (
+                        {!saved && !filtered && (
                           <button
                             className="primary"
                             disabled={!!busy}
@@ -1179,7 +1193,7 @@ function App() {
                                     () =>
                                       api("read", {
                                         url: view.url,
-                                        revision: view.snapshot,
+                                        revision: view.snapshot, ...sourceRules,
                                         query: q,
                                         exact: f.has("exact"),
                                       }),
@@ -1231,7 +1245,7 @@ function App() {
                                     () =>
                                       api("read", {
                                         url: view.url,
-                                        revision: view.snapshot,
+                                        revision: view.snapshot, ...sourceRules,
                                         text_offset: Math.max(
                                           0,
                                           (view.passages?.[0]?.start || 0) -
@@ -1260,7 +1274,7 @@ function App() {
                             </div>
                           )}
                         {view?.snapshot && view.text_length>0 && (
-                          <button disabled={!!busy} onClick={()=>run("Verificando la copia",()=>sourceFile(view),downloadSource)}>
+                          <button disabled={!!busy} onClick={()=>run("Verificando la copia",()=>sourceFile(view,sourceRules),downloadSource)}>
                             <FileArrowDown /> Descargar {view.format==="markdown"?"Markdown":"texto"}{view.source_truncated?" parcial":""}
                           </button>
                         )}
@@ -1341,7 +1355,7 @@ function App() {
                                 () =>
                                   api("read", {
                                     url: view.url,
-                                    revision: view.snapshot,
+                                    revision: view.snapshot, ...sourceRules,
                                     text_offset: view.next_text,
                                   }),
                                 (v) => {
@@ -1363,7 +1377,7 @@ function App() {
                             Seguir leyendo
                           </button>
                         )}
-                        {view?.excerpt && !view.snapshot && !dateWindow && (
+                        {view?.excerpt && !view.snapshot && !filtered && (
                           <button className="primary" onClick={() => refresh()}>
                             Ampliar lectura
                           </button>
@@ -1379,7 +1393,7 @@ function App() {
                             <button disabled={!!busy}>Explorar enlaces</button>
                           </form>
                         )}
-                        {item?.url && (
+                        {item?.url && (!filtered || state==="readable") && (
                           <SiteMap
                             key={item.url}
                             url={item.url}

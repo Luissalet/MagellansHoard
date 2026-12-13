@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -117,5 +119,31 @@ func TestExcludedResultsDoNotChangeSnapshots(t *testing.T) {
 	v, err = e.readWindow(t.Context(), r)
 	if err != nil || len(v.Links) != 1 || len(v.Tracks) != 1 {
 		t.Fatal(v, err)
+	}
+}
+
+func TestSaveFromScopedSnapshot(t *testing.T) {
+	e := newEngine(Config{})
+	e.dir = t.TempDir()
+	if err := os.Mkdir(filepath.Join(e.dir, "pages"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.load(); err != nil {
+		t.Fatal(err)
+	}
+	p := Page{State: "readable", URL: "https://site.example/one", Final: "https://site.example/one", Text: "version one", At: 123}
+	e.remember(&p)
+	args := Request{Action: "save", URL: "https://site.example/two", Revision: p.Snapshot}
+	if _, err := e.shelf(t.Context(), args); err == nil || len(e.library.cards) > 0 {
+		t.Fatal("mismatched capture saved")
+	}
+	args.URL = p.URL
+	out, err := e.shelf(t.Context(), args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := out.(Card)
+	if len(card.Versions) != 1 || card.Versions[0].Text != p.Text || card.Checked != p.At {
+		t.Fatal(card)
 	}
 }

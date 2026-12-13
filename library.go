@@ -156,6 +156,14 @@ func (e *Engine) shelf(ctx context.Context, r Request) (any, error) {
 		if key == "" {
 			return nil, fmt.Errorf("invalid link")
 		}
+		var capture Page
+		if r.Revision != "" {
+			p, err := e.snapshot(r.Revision, r.URL)
+			if err != nil || p.State != "readable" {
+				return nil, fmt.Errorf("readable snapshot required for this URL")
+			}
+			capture = p
+		}
 		ok = false
 		for _, row := range l.cards {
 			if row.Scope == scope && identity(row.URL) == key {
@@ -172,6 +180,12 @@ func (e *Engine) shelf(ctx context.Context, r Request) (any, error) {
 		}
 		if r.Note != "" {
 			c.Note = clip(r.Note, 3000)
+		}
+		if !ok && r.Revision != "" {
+			capture.Trimmed = capture.Trimmed || len([]rune(capture.Text)) > 48000
+			capture.Text = clip(capture.Text, 48000)
+			c = observe(c, capture)
+			return c, e.write(c)
 		}
 		if err := e.write(c); err != nil {
 			return nil, err

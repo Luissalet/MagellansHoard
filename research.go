@@ -260,11 +260,18 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 	if len(words) == 0 {
 		return nil, fmt.Errorf("query is required")
 	}
+	if err := r.domainRules(); err != nil {
+		return nil, err
+	}
+	if !r.allowsSource(r.URL) {
+		return nil, fmt.Errorf("address outside allowed domains")
+	}
 	r.exploring = true
 	p, err := e.read(ctx, r)
 	if err != nil {
 		return nil, err
 	}
+	r.checkSource(&p)
 	if p.State != "readable" {
 		return nil, fmt.Errorf("cannot follow links: %s", p.State)
 	}
@@ -296,6 +303,7 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		r.checkSource(&child)
 		child.Links = nil
 		e.preview(&child, []string{r.Query}, r.Exact)
 		pages = append(pages, child)

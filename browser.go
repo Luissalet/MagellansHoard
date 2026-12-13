@@ -315,6 +315,15 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 }
 
 func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
+	if r.Op == "guide_check" {
+		return nil, fmt.Errorf("internal browser operation")
+	}
+	if r.Op == "guide" {
+		if r.Annotate {
+			r.Image = true
+		}
+		return e.guide(ctx, r)
+	}
 	if r.Op == "recipe_run" || r.Op == "recipe_inspect" || r.Op == "recipe_resume" {
 		return nil, fmt.Errorf("use magellan_recipe")
 	}

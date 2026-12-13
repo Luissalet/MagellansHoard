@@ -41,7 +41,13 @@ class Source(BaseHTTPRequestHandler):
         body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path=="/api/link/chat":
             prompt=body["messages"][0]["content"]
-            if "plan de búsquedas" in prompt:
+            if "Elige el siguiente control" in prompt:
+                req=json.loads(body["messages"][1]["content"])
+                key=next(i["id"] for i in req["controls"] if i["name"]=="Activar modo")
+                if req["goal"]=="inexistente":key=999
+                if req["goal"]=="imagen":assert body["images"] and body["capability"]=="vision"
+                self.answer({"ok":True,"model":"test","json":{"id":key,"action":"click","reason":"Activa el modo indicado."}})
+            elif "plan de búsquedas" in prompt:
                 self.answer({"ok":True,"model":"test","json":{"title":"Medir profundidades","queries":["cartografía abisal","profundidades"],"schema":[{"name":"Medición","type":"text"}],"languages":["es-ES","en"],"channels":["web"]}})
             elif "Extrae datos" in prompt:
                 req=json.loads(body["messages"][1]["content"])
@@ -150,6 +156,14 @@ async def tools(binary,env):
                         return await invoke("workspace",op=op,session=sid,scope="test-workspace",title="Datos",**args)
                     def ref(view,name):
                         return next(i["ref"] for i in view["items"] if i["name"]==name)
+                    assert (await session.call_tool("magellan_browser",dict(op="guide",query="inexistente",session=sid))).isError
+                    guide=await action("guide",query="imagen",target="vision")
+                    pick=guide["suggestion"]
+                    assert "image" not in guide and pick["name"]=="Activar modo" and "Modo activo 1" not in guide["text"]
+                    args=dict(op="apply",session=sid,value=pick["action"],ref=pick["ref"],revision=pick["revision"],expect="Modo activo 1")
+                    result=await invoke("browser",**args)
+                    assert result["applied"]["status"]=="verified" and "Modo activo 1" in result["text"]
+                    assert (await session.call_tool("magellan_browser",args)).isError
                     found=await action("find",query="Cat[aá]logo",value="regex")
                     assert found["found"]["total"]>0 and "search_tree" not in found
                     loc=await action("locator",ref=ref(found,"Tema"))
@@ -513,6 +527,14 @@ def check():
                         p.get_by_label("Resultado esperado").fill("mapas")
                         p.get_by_role("button",name="Comprobar",exact=True).click()
                         expect(p.locator(".deck")).to_contain_text("Tema · Comprobado")
+                        p.locator("summary",has_text="Navegar por objetivo").click()
+                        p.get_by_label("Objetivo de navegación").fill("Activa el modo")
+                        p.get_by_role("button",name="Proponer acción").click()
+                        p.get_by_label("Resultado de la propuesta").fill("Modo activo 1")
+                        shot("guide")
+                        p.get_by_role("button",name="Aplicar propuesta").click()
+                        expect(p.locator(".deck")).to_contain_text("Resultado comprobado",timeout=9000)
+                        p.locator("summary",has_text="Navegar por objetivo").click()
                         p.locator("summary",has_text="Buscar en el árbol").click()
                         p.get_by_label("Texto accesible").fill("Catálogo")
                         p.get_by_role("button",name="Buscar líneas").click()

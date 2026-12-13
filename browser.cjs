@@ -993,8 +993,54 @@ async function resumeTabs(r) {
   if (!page) throw Error("No saved tab could be restored");
   return { ...(await observe(r)), restored: results.map((x) => x.report) };
 }
+let proposal;
+async function guideControl(r) {
+  checkDocument();
+  if (
+    previousView.key !== r.revision ||
+    !["click", "hover", "reveal"].includes(r.value)
+  )
+    throw Error("La propuesta ya no está vigente. Observa de nuevo.");
+  if (!previousView.intent) throw Error("La propuesta ya no está vigente.");
+  if (previousView.intent.vision) await checkImage(r);
+  const current = await observe({
+    op: "observe",
+    query: previousView.intent.query,
+    offset: previousView.intent.offset,
+    delta: true,
+    revision: r.revision,
+  });
+  if (!current.unchanged)
+    throw Error("Ha cambiado la página. Solicita otra propuesta.");
+  const { handle, item } = await control(r.ref);
+  const data = await handle.evaluate((n) => ({
+    blocked:
+      n.matches(
+        "input[type=password],input[type=file],button[type=submit],input[type=submit]",
+      ) ||
+      (!!n.form && n.type === "submit"),
+    dest: n.closest("a[href]")?.href || "",
+    role: n.getAttribute("role") || n.localName,
+    type: n.type || "",
+    label: n.getAttribute("aria-label") || n.innerText || "",
+    disabled: n.matches(":disabled,[aria-disabled=true]"),
+  }));
+  if (
+    data.disabled ||
+    data.blocked ||
+    (data.dest && !data.dest.startsWith("https://")) ||
+    data.dest.length > 4096
+  )
+    throw Error("Elige otro control de lectura.");
+  checkDocument();
+  return {
+    destination: data.dest,
+    signature: hash(JSON.stringify([data, item.name, item.role])),
+  };
+}
 async function act(r) {
   if (personal) return privateAction(r);
+  if (!["apply", "guide_check"].includes(r.op)) proposal = undefined;
   if (r.op === "handoff" || r.op === "release")
     for (const p of tabs.values()) {
       prompts.delete(p);
@@ -1020,6 +1066,73 @@ async function act(r) {
     throw Error("Test session. Open a new session to collect evidence.");
   denied = 0;
   switch (r.op) {
+    case "guide": {
+      const view = await observe({ ...r, delta: false });
+      previousView.intent = {
+        query: r.query,
+        offset: r.offset,
+        vision: r.target === "vision",
+      };
+      return view;
+    }
+    case "guide_check": {
+      const target = await guideControl(r);
+      proposal = {
+        ref: r.ref,
+        revision: r.revision,
+        action: value,
+        signature: target.signature,
+      };
+      return { destination: target.destination };
+    }
+    case "apply": {
+      const p = proposal;
+      if (
+        !p ||
+        p.ref !== r.ref ||
+        p.action !== value ||
+        p.revision !== r.revision
+      )
+        throw Error("La propuesta ya no está vigente. Pide otra sugerencia.");
+      proposal = undefined;
+      if (r.expect && (!r.expect.trim() || (await visibleNow(r.expect))))
+        throw Error(
+          "El resultado ya estaba visible o no se indicó un texto válido.",
+        );
+      if ((await guideControl(r)).signature !== p.signature)
+        throw Error("El control ha cambiado.");
+      let result;
+      try {
+        result = await act({ op: value, ref: r.ref, image: r.image, ui: r.ui });
+      } catch {
+        return {
+          applied: { action: value, status: "unconfirmed" },
+          observe_again: true,
+        };
+      }
+      if (r.expect) {
+        try {
+          await focused()
+            .getByText(r.expect, { exact: true })
+            .filter({ visible: true })
+            .first()
+            .waitFor({ state: "visible", timeout: 4000 });
+          result = await observe({ image: r.image });
+          result.verified = await visibleNow(r.expect);
+        } catch {
+          result.verified = false;
+        }
+      }
+      result.applied = {
+        action: value,
+        status: r.expect
+          ? result.verified
+            ? "verified"
+            : "unconfirmed"
+          : "executed",
+      };
+      return result;
+    }
     case "storage": {
       let storage;
       try {

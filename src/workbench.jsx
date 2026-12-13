@@ -72,6 +72,95 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
   return (
     <>
       <details className="advanced">
+        <summary>Navegar por objetivo</summary>
+        <p>
+          El modelo del Hub recibe un fragmento de la página pública y hasta 45
+          controles. Revisa la propuesta y el destino antes de actuar.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.target);
+            run("guide", {
+              query: f.get("goal"),
+              value: f.get("filter"),
+              target: f.has("vision") ? "vision" : "",
+            });
+          }}
+        >
+          <input
+            required
+            name="goal"
+            maxLength="600"
+            aria-label="Objetivo de navegación"
+            placeholder="Abrir el índice de documentación"
+          />
+          <input
+            name="filter"
+            maxLength="120"
+            aria-label="Filtrar controles del objetivo"
+            placeholder="Filtrar controles (opcional)"
+          />
+          <label>
+            <input name="vision" type="checkbox" /> Incluir captura
+          </label>
+          <button disabled={busy}>Proponer acción</button>
+        </form>
+        {state.suggestion && (
+          <section style={{ overflowWrap: "anywhere" }}>
+            <p>{state.suggestion.reason}</p>
+            {state.suggestion.action !== "none" && (
+              <form
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0,1fr)",
+                  gap: "10px",
+                }}
+                key={state.revision}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run("apply", {
+                    ref: state.suggestion.ref,
+                    revision: state.suggestion.revision,
+                    value: state.suggestion.action,
+                    expect: new FormData(e.target).get("expect"),
+                  });
+                }}
+              >
+                <strong>
+                  {
+                    {
+                      click: "Pulsar",
+                      hover: "Pasar el cursor",
+                      reveal: "Mostrar",
+                    }[state.suggestion.action]
+                  }{" "}
+                  · {state.suggestion.name}
+                </strong>
+                {state.suggestion.destination && (
+                  <small>Destino · {state.suggestion.destination}</small>
+                )}
+                <input
+                  name="expect"
+                  aria-label="Resultado de la propuesta"
+                  placeholder="Texto nuevo esperado (opcional)"
+                />
+                <button disabled={busy}>Aplicar propuesta</button>
+              </form>
+            )}
+          </section>
+        )}
+        {state.applied && (
+          <p role="status">
+            {state.applied.status === "verified"
+              ? "Resultado comprobado"
+              : state.applied.status === "executed"
+                ? "Acción ejecutada. Comprueba el resultado en la página."
+                : "Resultado sin confirmar. Revisa la página antes de repetir."}
+          </p>
+        )}
+      </details>
+      <details className="advanced">
         <summary>Buscar en el árbol de accesibilidad</summary>
         <form
           onSubmit={(e) => {

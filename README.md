@@ -24,6 +24,8 @@ Use the download arrow on same-origin links for supported documents, data and im
 
 **Comprobar controles y formularios** verifies individual controls and batches of up to twelve fields. **Pruebas de red** supports temporary disconnection and JSON fixtures for matching same-origin GET requests. These changes mark the entire session as a test. Start a new session to archive evidence.
 
+In a public tab, **Navegar por objetivo** asks the Hub model to suggest a control. Optionally filter the control names or include a screenshot. Review the proposed action and destination, then use **Aplicar propuesta** with an optional new text to check. Inspect uncertain results before retrying.
+
 Use **Buscar en el árbol de accesibilidad** to find literal or regular expression matches in the focused frame. In **Dirección, marcos y gestos**, check a control for a unique locator or download an image. The viewport accepts point gestures, drag and region captures. **Soltar archivo sobre un control** shares a file with the site. Check its effect before retrying. **Preferencias de prueba** keeps one in-memory checkpoint of host cookies and local and session storage for one public tab. Restoring or clearing switches to test mode. Reload to see the effects.
 
 **Mapa del sitio** follows same-host links from HTML or public XML sitemaps. Choose a query, optional path prefix, up to three additional levels and a budget of up to twelve pages. Browse a frozen index, compare a fresh sample or select up to thirty URLs for an investigation.

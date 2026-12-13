@@ -92,6 +92,27 @@ async function run() {
       "<button onclick=\"this.textContent='No confirmado'\">Comprobar</button><button onclick=\"this.textContent='Ejecutada'\">Continuar</button>",
     );
   });
+  const check = async () => {
+    v = await act({ op: "guide" });
+    return {
+      op: "guide_check",
+      revision: v.revision,
+      ref: item("Activar modo").ref,
+      value: "click",
+    };
+  };
+  let proposal = await check();
+  await tab.locator("h1").evaluate((n) => (n.textContent = "Oferta A"));
+  await assert.rejects(act(proposal), /cambiado/);
+  proposal = await check();
+  await act(proposal);
+  await tab.locator("h1").evaluate((n) => (n.textContent = "Oferta B"));
+  await assert.rejects(act({ ...proposal, op: "apply" }), /cambiado/);
+  assert.equal(
+    await tab.getByText("Modo activo 1", { exact: true }).count(),
+    0,
+  );
+  await tab.locator("h1").evaluate((n) => (n.textContent = "Catálogo público"));
   const plan = (expect) => ({
     op: "recipe_run",
     id: "demo",

@@ -311,7 +311,7 @@ function App() {
     const p = data?.pages?.find((p) => p.url === h.url);
     if (
       tab !== "search" ||
-      (existing && !data?.domainRules && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
+      (existing && !data?.resolveDOI && !data?.domainRules && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
     ) {
       run(
         "Abriendo fuente",
@@ -321,7 +321,7 @@ function App() {
       return;
     }
     if (p) read({ ...p, excerpt: true });
-    else run("Leyendo página", () => api("read", { url: h.url, ...sourceRules }), showReading);
+    else run("Leyendo página", () => api("read", { url: h.url, resolve_doi:resolveDOI,...sourceRules }), showReading);
   }
   async function search(e) {
     e.preventDefault();
@@ -339,13 +339,14 @@ function App() {
     const dates={published_from:f.get("published_from")||"",published_through:f.get("published_through")||""};
     const domains=domainOptions(f);
     const domainRules=Object.keys(domains).length?domains:undefined;
+    const resolveDOI=f.has("resolve_doi");
     if (urls.length && (lines.length>1||dates.published_from||dates.published_through)) {
       const queries=lines.filter(x=>!isURL(x));
       run("Leyendo fuentes",()=>api("research",{
         urls,queries,format,...dates,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi"),
         context_chars:queries.length?Number(f.get("context_chars")||0):0,
       }),v=>{
-        set({...v,domainRules});
+        set({...v,domainRules,resolveDOI});
         const first=Math.max(0,v.pages.findIndex(p=>p.state==="readable"));
         pick(v.hits[first]);
         read({...v.pages[first],excerpt:true});
@@ -355,7 +356,7 @@ function App() {
     if (isURL(q)) {
       const h = { title: q, url: q };
       run("Leyendo página", () => api("read", { url: q,format,...domains,fresh:f.has("fresh"),resolve_doi:f.has("resolve_doi") }), p=>{
-        set({hits:[{...h,readingState:p.state}],domainRules});
+        set({hits:[{...h,readingState:p.state}],domainRules,resolveDOI});
         pick(h);
         read(p);
       });
@@ -392,7 +393,7 @@ function App() {
       advanced ? "Contrastando fuentes" : "Buscando fuentes",
       () => api(advanced ? "research" : "search", options),
       (v) => {
-        set({...v,domainRules});
+        set({...v,domainRules,resolveDOI});
         if (v.pages?.length) {
           const first = v.publication_window ? Math.max(0,v.pages.findIndex(p=>p.state==="readable")) : 0;
           pick(v.hits[first]);
@@ -428,20 +429,20 @@ function App() {
   }
   function refresh(tier = "auto") {
     rev(0);
-    if (dateWindow) {
-      run("Comprobando publicación", () => api("research", {
-        urls: [item.url], queries:data.queries || [], fresh:true, tier,...data.domainRules,
+    if (dateWindow || (resolveDOI && data.pages?.length)) {
+      run(dateWindow?"Comprobando publicación":"Leyendo página", () => api("research", {
+        urls: [item.url], queries:data.queries || [], fresh:true, tier,resolve_doi:resolveDOI,...data.domainRules,
         format:page?.format==="markdown"?"markdown":"text",
-        published_from:dateWindow.from, published_through:dateWindow.through,
+        published_from:dateWindow?.from, published_through:dateWindow?.through,
       }), result=>{
         const next=result.pages?.[0];
-        if(!next || next.url!==item.url || !result.publication_window) throw Error("No se pudo confirmar el periodo.");
+        if(!next || next.url!==item.url || (dateWindow && !result.publication_window)) throw Error("No se pudo confirmar el periodo.");
         const pages=data.pages.map(p=>p.url===item.url?next:p);
         const states={};
         for(const p of pages) states[p.state]=(states[p.state]||0)+1;
         const hit={...item,snippet:"",title:next.title||item.title};
         set({...data,pages,hits:data.hits.map(h=>h.url===item.url?hit:h),context:undefined,
-          states:data.states?states:undefined,publication_window:{...dateWindow,states}});
+          states:data.states?states:undefined,publication_window:dateWindow?{...dateWindow,states}:undefined});
         pick(hit);
         read({...next,excerpt:true});
         copied(false);
@@ -453,7 +454,7 @@ function App() {
     else
       run(
         "Leyendo página",
-        () => api("read", { url: item.url, tier, fresh: true,...sourceRules }),
+        () => api("read", { url: item.url, tier, fresh: true,resolve_doi:resolveDOI,...sourceRules }),
         showReading,
       );
   }
@@ -461,6 +462,7 @@ function App() {
     return (h.title || h.url) + " — " + h.url;
   }
   const dateWindow=tab==="search" && data?.publication_window;
+  const resolveDOI=tab==="search" && !!data?.resolveDOI;
   const sourceRules=tab==="search" ? data?.domainRules : undefined;
   const filtered=!!(dateWindow||sourceRules);
   const exportable=filtered ? visible.filter(h=>

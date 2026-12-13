@@ -134,8 +134,9 @@ func TestVideoSearch(t *testing.T) {
 	search(2)
 	req.Domain = "youtube.com"
 	search(0)
-	req.Exclude = ""
 	req.Channels = []string{"web", "videos"}
+	search(0)
+	req.Exclude = ""
 	for _, h := range search(1).Hits {
 		if h.Video == nil || h.Video.Author != "Docente" || len(h.Routes) != 2 || h.URL != "https://www.youtube.com/watch?v=abcd1234_-X" {
 			t.Fatal(h)
@@ -153,5 +154,26 @@ func TestVideoRoutes(t *testing.T) {
 	mergeHit(&h, Hit{Published: "1999-01-01"})
 	if h.Video == nil || h.Published != "" {
 		t.Fatal(h)
+	}
+}
+
+func TestExcludedAcrossQueries(t *testing.T) {
+	e := newEngine(Config{Searx: "https://search.example.org"})
+	e.client.Transport = placeTransport(func(r *http.Request) (*http.Response, error) {
+		title, link := "Python news", "https://youtu.be/abcd1234_-X?t=70"
+		if r.URL.Query().Get("q") == "course" {
+			title = "Python news by hidden author"
+			link = "https://www.youtube.com/watch?v=abcd1234_-X"
+		}
+		b, _ := json.Marshal(M{"results": []M{{"title": title, "url": link}}})
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
+	})
+	out, err := e.multiSearch(context.Background(), Request{Queries: []string{"news", "course"}, Exclude: "hidden author"})
+	if err != nil || len(out.(M)["hits"].([]Hit)) != 0 {
+		t.Fatal(out, err)
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), "abcd1234") {
+		t.Fatal(string(raw))
 	}
 }

@@ -68,12 +68,19 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 	hits := []Hit{}
 	matches := map[string][]int{}
 	positions := map[string]int{}
+	credited := map[string]map[int]bool{}
+	excluded := combinedExclusions(sets)
+	canonical := videoAliases(sets)
 	for j := 0; j < 15; j++ {
 		for i, s := range sets {
 			if j >= len(s.Hits) {
 				continue
 			}
 			h := s.Hits[j]
+			if excluded.rejects(h) {
+				continue
+			}
+			h = canonical(h)
 			id := identity(h.URL)
 			key := strings.SplitN(h.URL, "#", 2)[0]
 			if pos, ok := positions[id]; ok {
@@ -89,7 +96,13 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 				positions[id] = len(hits)
 				hits = append(hits, h)
 			}
-			matches[key] = append(matches[key], i+1)
+			if credited[key] == nil {
+				credited[key] = map[int]bool{}
+			}
+			if !credited[key][i+1] {
+				credited[key][i+1] = true
+				matches[key] = append(matches[key], i+1)
+			}
 		}
 	}
 	return M{"hits": hits, "searches": report, "matched_queries": matches}, nil

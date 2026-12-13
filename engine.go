@@ -126,11 +126,12 @@ type Hit struct {
 	Host      string      `json:"host"`
 }
 type Results struct {
-	Hits    []Hit             `json:"hits"`
-	Errors  map[string]string `json:"errors"`
-	Engines []string          `json:"engines"`
-	At      int64             `json:"at"`
-	Cached  bool              `json:"cached"`
+	excluded exclusions
+	Hits     []Hit             `json:"hits"`
+	Errors   map[string]string `json:"errors"`
+	Engines  []string          `json:"engines"`
+	At       int64             `json:"at"`
+	Cached   bool              `json:"cached"`
 }
 type Engine struct {
 	placeCalls placeQuota
@@ -424,6 +425,10 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 			}
 		}
 		if skip {
+			if out.excluded == nil {
+				out.excluded = exclusions{}
+			}
+			out.excluded[exclusionKey(h.URL)] = true
 			continue
 		}
 		h.Engine = mergeEngines(h.Engine)
@@ -439,6 +444,15 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		}
 		seen[key] = len(out.Hits)
 		out.Hits = append(out.Hits, h)
+	}
+	if len(out.excluded) > 0 {
+		kept := out.Hits[:0]
+		for _, h := range out.Hits {
+			if !out.excluded.rejects(h) {
+				kept = append(kept, h)
+			}
+		}
+		out.Hits = kept
 	}
 	// Keep the provider's rank within a domain, with a small bonus for corroboration.
 	score := func(h Hit) int { return seen[identity(h.URL)] - min(2, strings.Count(h.Engine, "+")) }

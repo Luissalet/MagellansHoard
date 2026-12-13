@@ -170,6 +170,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	ids := map[string]int{}
 	weights := map[string]float64{}
 	canonical := videoAliases(rows)
+	out.excluded = combinedExclusions(rows)
 	for i, k := range list {
 		v := rows[i]
 		routeName := k.source
@@ -189,6 +190,9 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 		}
 		credited := map[string]bool{}
 		for _, h := range v.Hits {
+			if out.excluded.rejects(h) {
+				continue
+			}
 			h = canonical(h)
 			id := identity(h.URL)
 			pos, ok := ids[id]
@@ -266,4 +270,31 @@ func mergeHit(old *Hit, h Hit) {
 	old.Stars = max(old.Stars, h.Stars)
 	old.Archived = old.Archived || h.Archived
 	old.Engine = mergeEngines(old.Engine + "+" + h.Engine)
+}
+
+// A provider can expose an author or snippet that another route lacks.
+// Keep exclusions across aliases without exposing rejected URLs on the wire.
+func exclusionKey(raw string) string {
+	for _, provider := range []string{"YouTube", "Vimeo"} {
+		if canonical, _ := indexedVideo(raw, provider); canonical != "" {
+			return canonical
+		}
+	}
+	return identity(raw)
+}
+
+type exclusions map[string]bool
+
+func (x exclusions) rejects(h Hit) bool {
+	return len(x) > 0 && x[exclusionKey(h.URL)]
+}
+
+func combinedExclusions(rows []Results) exclusions {
+	all := exclusions{}
+	for _, v := range rows {
+		for key := range v.excluded {
+			all[key] = true
+		}
+	}
+	return all
 }

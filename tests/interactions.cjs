@@ -77,6 +77,35 @@ async function run() {
   v = await act({ op: "capture" });
   assert.equal(v.capture.url, "https://child.example.org/");
   v = await act({ op: "frame", value: "top" });
+  const tab = ctx.pages()[0];
+  await tab
+    .locator("iframe")
+    .evaluate(
+      (f) =>
+        (f.style.cssText =
+          "position:fixed;top:0;left:0;width:900px;height:1200px"),
+    );
+  await tab.frames()[1].evaluate(() => {
+    for (const [name, x, y] of [
+      ["Tall", 10, 950],
+      ["Middle", 10, 510],
+      ["Right", 610, 80],
+    ]) {
+      const b = document.createElement("button");
+      b.style.cssText = "position:absolute;left:" + x + "px;top:" + y + "px";
+      b.textContent = name;
+      document.body.appendChild(b);
+    }
+  });
+  v = await act({ op: "frame", value: v.frames[1].id });
+  v = await act({ op: "viewport", x: 820, y: 1180 });
+  assert(one("Tall").visible && one("Right").visible);
+  v = await act({ op: "viewport", x: 390, y: 400 });
+  assert(!one("Middle").visible && !one("Right").visible);
+  await tab.locator("iframe").evaluate((f) => (f.style.height = "200px"));
+  v = await act({ op: "viewport", x: 820, y: 1180 });
+  assert(!one("Middle").visible);
+  v = await act({ op: "frame", value: "top" });
   v = await act({ op: "pdf" });
   assert.equal(Buffer.from(v.pdf, "base64").subarray(0, 4).toString(), "%PDF");
   console.log(

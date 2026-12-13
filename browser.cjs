@@ -270,7 +270,11 @@ function scan({ query, offset, textOffset }) {
             ? clean(n.selectedOptions[0]?.text)
             : (n.getAttribute("aria-selected") ?? undefined),
         editable: editable || undefined,
-        visible: rect.bottom > 0 && rect.top < innerHeight,
+        visible:
+          rect.bottom > 0 &&
+          rect.top < innerHeight &&
+          rect.right > 0 &&
+          rect.left < innerWidth,
       });
       nodes.push(n);
     }
@@ -317,7 +321,31 @@ async function observe(r) {
     offset,
     textOffset: Math.max(0, r.text_offset || 0),
   });
-  const summary = await group.evaluate((g) => g.summary);
+  const summary = await group.evaluate(async (g) => {
+    if (!g.nodes.length) return g.summary;
+    // The browser intersects each control with the viewport, scroll containers
+    // and any enclosing frames. A bounding box alone ignores ancestor clips.
+    const visible = await new Promise((resolve) => {
+      const seen = new Set();
+      const obs = new IntersectionObserver((entries) => {
+        for (const entry of entries)
+          if (entry.isIntersecting && entry.intersectionRatio > 0)
+            seen.add(entry.target);
+        finish();
+      });
+      const timeout = setTimeout(finish, 450);
+      function finish() {
+        clearTimeout(timeout);
+        obs.disconnect();
+        resolve(seen);
+      }
+      for (const node of g.nodes) obs.observe(node);
+    });
+    g.summary.items.forEach((v, i) => {
+      v.visible = v.visible && visible.has(g.nodes[i]);
+    });
+    return g.summary;
+  });
   const nodes = await group.getProperty("nodes");
   const handles = await nodes.getProperties();
   await group.dispose();
@@ -331,7 +359,13 @@ async function observe(r) {
           .catch(() => null);
         if (b) {
           item.box = [b.x, b.y, b.width, b.height].map(Math.round);
-          item.visible = b.y + b.height > 0 && b.y < 840;
+          const { height, width } = page.viewportSize();
+          item.visible =
+            item.visible &&
+            b.y + b.height > 0 &&
+            b.y < height &&
+            b.x + b.width > 0 &&
+            b.x < width;
         } else item.visible = false;
       }),
     );
@@ -341,6 +375,7 @@ async function observe(r) {
       frameID(frame),
       frame.url(),
       generation.get(page),
+      page.viewportSize(),
       summary,
       query,
       offset,

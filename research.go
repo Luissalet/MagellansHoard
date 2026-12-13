@@ -12,19 +12,20 @@ import (
 )
 
 type Page struct {
-	Format   string     `json:"format,omitempty"`
-	Table    *TableData `json:"table,omitempty"`
-	Image    string     `json:"image,omitempty"`
-	ImageSHA string     `json:"image_sha256,omitempty"`
-	Trimmed  bool       `json:"source_truncated,omitempty"`
-	Offset   int        `json:"text_offset,omitempty"`
-	Next     int        `json:"next_text,omitempty"`
-	FileSHA  string     `json:"file_sha256,omitempty"`
-	Reader   string     `json:"reader,omitempty"`
-	Units    []Unit     `json:"units,omitempty"`
-	Coverage []Coverage `json:"coverage,omitempty"`
-	Snapshot string     `json:"snapshot,omitempty"`
-	Warning  string     `json:"warning,omitempty"`
+	Publication *publication `json:"publication,omitempty"`
+	Format      string       `json:"format,omitempty"`
+	Table       *TableData   `json:"table,omitempty"`
+	Image       string       `json:"image,omitempty"`
+	ImageSHA    string       `json:"image_sha256,omitempty"`
+	Trimmed     bool         `json:"source_truncated,omitempty"`
+	Offset      int          `json:"text_offset,omitempty"`
+	Next        int          `json:"next_text,omitempty"`
+	FileSHA     string       `json:"file_sha256,omitempty"`
+	Reader      string       `json:"reader,omitempty"`
+	Units       []Unit       `json:"units,omitempty"`
+	Coverage    []Coverage   `json:"coverage,omitempty"`
+	Snapshot    string       `json:"snapshot,omitempty"`
+	Warning     string       `json:"warning,omitempty"`
 
 	TextSHA    string    `json:"text_sha256,omitempty"`
 	TextLength int       `json:"text_length,omitempty"`
@@ -211,6 +212,11 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	}
 	if raw.Stale {
 		p.State = "stale"
+	} else if p.State == "readable" {
+		p.Publication = publicationOf(raw.Text, p.Final, p.Title)
+		if p.Publication != nil && raw.Truncated {
+			p.Publication.Partial = true
+		}
 	}
 	return p, nil
 }
@@ -288,6 +294,9 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 }
 
 func (e *Engine) research(ctx context.Context, r Request) (any, error) {
+	if err := r.dateLimits(); err != nil {
+		return nil, err
+	}
 	if err := validateContext(r.ContextChars); err != nil {
 		return nil, err
 	}
@@ -373,6 +382,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 				p.State = "suspect"
 				p.Warning = "Too little text to establish article content"
 			}
+			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil
 			pages[i] = p
@@ -384,5 +394,6 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.ContextChars > 0 {
 		result["context"] = compactResearch(pages, picks, len(queries), r.ContextChars)
 	}
+	r.dateSummary(result, pages, picks)
 	return result, nil
 }

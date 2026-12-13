@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En **Contrastar**, indica una o dos fechas de publicación para limitar la evidencia a ese periodo inclusivo. Se comprueba la fecha declarada en la página, también al pegar enlaces. El detalle muestra las señales de publicación y de modificación por separado. Sin fecha verificable, con metadatos parciales o en conflicto, o fuera del periodo, la fuente queda identificada sin aportar citas. El filtro de antigüedad del buscador se aplica por separado.
+
 En **Lugares**, busca una localidad pública y, si conviene, indica dos letras de país. Elige un resultado para ver la hora local y de 1 a 16 días de previsión. Se consultan [Open-Meteo](https://open-meteo.com/en/terms) y datos de [GeoNames](https://www.geonames.org/) bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). El servicio gratuito está destinado a uso no comercial. Envía al proveedor el nombre consultado y las coordenadas públicas del lugar elegido. No introduzcas direcciones privadas.
 
 En **Navegar → Esperar un cambio**, comprueba texto visible o ausente, una URL HTTPS exacta o un control por su rol y nombre accesible. Los controles visibles o habilitados deben ser únicos. La espera se realiza en el marco seleccionado. El resultado distingue condición cumplida, tiempo agotado o cambio durante la lectura. Una ausencia indica que el elemento no se ve, aunque ya estuviera ausente al iniciar la espera.

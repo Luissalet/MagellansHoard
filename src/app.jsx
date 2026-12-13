@@ -41,6 +41,8 @@ const scope = /^[\w][\w.-]{0,80}$/.test(params.get("scope") || "")
 const collection = scope.charAt(0).toUpperCase() + scope.slice(1);
 const tags = {
   readable: "Página leída",
+  outside_dates: "Fuera del periodo",
+  date_unconfirmed: "Publicación sin confirmar",
   missing: "Página retirada",
   suspect: "Posible retirada",
   redirect: "Redirección",
@@ -256,7 +258,7 @@ function App() {
     const p = data?.pages?.find((p) => p.url === h.url);
     if (
       tab !== "search" ||
-      (existing && !p?.passages?.length && !p?.snapshot)
+      (existing && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
     ) {
       run(
         "Abriendo fuente",
@@ -281,10 +283,11 @@ function App() {
     const isURL=x=>/^https?:\/\//i.test(x);
     const urls=lines.filter(isURL);
     const format=f.has("markdown")?"markdown":"text";
-    if (urls.length && lines.length>1) {
+    const dates={published_from:f.get("published_from")||"",published_through:f.get("published_through")||""};
+    if (urls.length && (lines.length>1||dates.published_from||dates.published_through)) {
       const queries=lines.filter(x=>!isURL(x));
       run("Leyendo fuentes",()=>api("research",{
-        urls,queries,format,fresh:f.has("fresh"),
+        urls,queries,format,...dates,fresh:f.has("fresh"),
         context_chars:queries.length?Number(f.get("context_chars")||0):0,
       }),v=>{
         set(v);
@@ -321,6 +324,7 @@ function App() {
       options.image_license = (f.get("image_license") || "").trim();
     }
     if (advanced) {
+      Object.assign(options,dates);
       options.queries = queries;
       options.format = format;
       options.context_chars = Number(f.get("context_chars") || 0);
@@ -331,8 +335,9 @@ function App() {
       (v) => {
         set(v);
         if (v.pages?.length) {
-          pick(v.hits[0]);
-          read({ ...v.pages[0], excerpt: true });
+          const first = v.publication_window ? Math.max(0,v.pages.findIndex(p=>p.state==="readable")) : 0;
+          pick(v.hits[first]);
+          read({ ...v.pages[first], excerpt: true });
         }
       },
     );
@@ -558,6 +563,11 @@ function App() {
                         solo esas fuentes (hasta doce) y se buscan las demás líneas
                         dentro de ellas. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      <div className="publicationDates">
+                        <label>Publicado desde<input type="date" name="published_from"/></label>
+                        <label>Publicado hasta<input type="date" name="published_through"/></label>
+                      </div>
+                      <p>Fechas opcionales e inclusivas. Si eliges alguna, solo se extraerán citas cuando la página declare una fecha de publicación compatible.</p>
                       <label className="runbar">
                         Contexto de lectura
                         <select name="context_chars" defaultValue="0">
@@ -754,6 +764,7 @@ function App() {
                       </p>
                     </details>
                   )}
+                  {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">
                       {data.pages.length} fuentes directas · {data.states.readable||0} leídas
@@ -885,6 +896,14 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {view?.publication && <details className="dateClaims">
+                          <summary>Publicación · {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
+                            {view.publication.modified && " · Actualizada "+view.publication.modified}
+                          </summary>
+                          {view.publication.partial && <p>Lectura parcial de metadatos.</p>}
+                          {view.publication.modified_conflict && <p>Las fechas de modificación difieren.</p>}
+                          {view.publication.signals?.map((s,i)=><div key={i}>{s.source} · {s.value}</div>)}
+                        </details>}
                         {item.news && <p className="caution">
                           {["unresolved","lookup_failed"].includes(item.news.match) ? "Sin enlace directo comprobado." : "Comprueba el artículo y su fecha en el medio."}{" "}
                           <a href={item.news.feed_url} target="_blank" rel="noopener noreferrer">Ver entrada del índice ↗</a>

@@ -28,55 +28,57 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
-	Country      string `json:"country,omitempty"`
-	PlaceID      int    `json:"place_id,omitempty"`
-	ForecastDays int    `json:"forecast_days,omitempty"`
-	Format       string `json:"format,omitempty"`
-	ImageLicense string `json:"image_license,omitempty"`
-	MinWidth     int    `json:"min_width,omitempty"`
-	MinHeight    int    `json:"min_height,omitempty"`
-	guest        bool
-	Postcode     string      `json:"postcode,omitempty"`
-	Province     string      `json:"province,omitempty"`
-	City         string      `json:"city,omitempty"`
-	Variant      string      `json:"variant,omitempty"`
-	Seconds      int         `json:"time_budget_s,omitempty"`
-	Indices      []int       `json:"indices,omitempty"`
-	ContextChars int         `json:"context_chars,omitempty"`
-	Saved        []savedTab  `json:"saved,omitempty"`
-	Input        M           `json:"input,omitempty"`
-	Schema       []fieldSpec `json:"schema,omitempty"`
-	Languages    []string    `json:"languages,omitempty"`
-	Prefer       []string    `json:"prefer,omitempty"`
-	Channels     []string    `json:"channels,omitempty"`
-	Page         int         `json:"page,omitempty"`
-	language     string
-	X            *int       `json:"x,omitempty"`
-	Y            *int       `json:"y,omitempty"`
-	Annotate     bool       `json:"annotate,omitempty"`
-	Version      int        `json:"version,omitempty"`
-	Region       []int      `json:"region,omitempty"`
-	Revisions    []string   `json:"revisions,omitempty"`
-	UI           bool       `json:"ui,omitempty"`
-	Revision     string     `json:"revision,omitempty"`
-	URLs         sourceURLs `json:"urls,omitempty"`
-	Fields       []string   `json:"fields,omitempty"`
-	Target       string     `json:"target,omitempty"`
-	Project      string     `json:"project,omitempty"`
-	Exact        bool       `json:"exact,omitempty"`
-	Delta        bool       `json:"delta,omitempty"`
-	Table        int        `json:"table,omitempty"`
-	Row          int        `json:"row,omitempty"`
-	Column       int        `json:"column,omitempty"`
-	Condition    string     `json:"condition,omitempty"`
-	Role         string     `json:"role,omitempty"`
-	TimeoutMS    *int       `json:"timeout_ms,omitempty"`
-	Expect       string     `json:"expect,omitempty"`
-	Steps        []Step     `json:"steps,omitempty"`
-	OCR          bool       `json:"ocr,omitempty"`
-	Budget       int        `json:"budget,omitempty"`
-	Index        int        `json:"index,omitempty"`
-	Depth        int        `json:"depth,omitempty"`
+	PublishedFrom    string `json:"published_from,omitempty"`
+	PublishedThrough string `json:"published_through,omitempty"`
+	Country          string `json:"country,omitempty"`
+	PlaceID          int    `json:"place_id,omitempty"`
+	ForecastDays     int    `json:"forecast_days,omitempty"`
+	Format           string `json:"format,omitempty"`
+	ImageLicense     string `json:"image_license,omitempty"`
+	MinWidth         int    `json:"min_width,omitempty"`
+	MinHeight        int    `json:"min_height,omitempty"`
+	guest            bool
+	Postcode         string      `json:"postcode,omitempty"`
+	Province         string      `json:"province,omitempty"`
+	City             string      `json:"city,omitempty"`
+	Variant          string      `json:"variant,omitempty"`
+	Seconds          int         `json:"time_budget_s,omitempty"`
+	Indices          []int       `json:"indices,omitempty"`
+	ContextChars     int         `json:"context_chars,omitempty"`
+	Saved            []savedTab  `json:"saved,omitempty"`
+	Input            M           `json:"input,omitempty"`
+	Schema           []fieldSpec `json:"schema,omitempty"`
+	Languages        []string    `json:"languages,omitempty"`
+	Prefer           []string    `json:"prefer,omitempty"`
+	Channels         []string    `json:"channels,omitempty"`
+	Page             int         `json:"page,omitempty"`
+	language         string
+	X                *int       `json:"x,omitempty"`
+	Y                *int       `json:"y,omitempty"`
+	Annotate         bool       `json:"annotate,omitempty"`
+	Version          int        `json:"version,omitempty"`
+	Region           []int      `json:"region,omitempty"`
+	Revisions        []string   `json:"revisions,omitempty"`
+	UI               bool       `json:"ui,omitempty"`
+	Revision         string     `json:"revision,omitempty"`
+	URLs             sourceURLs `json:"urls,omitempty"`
+	Fields           []string   `json:"fields,omitempty"`
+	Target           string     `json:"target,omitempty"`
+	Project          string     `json:"project,omitempty"`
+	Exact            bool       `json:"exact,omitempty"`
+	Delta            bool       `json:"delta,omitempty"`
+	Table            int        `json:"table,omitempty"`
+	Row              int        `json:"row,omitempty"`
+	Column           int        `json:"column,omitempty"`
+	Condition        string     `json:"condition,omitempty"`
+	Role             string     `json:"role,omitempty"`
+	TimeoutMS        *int       `json:"timeout_ms,omitempty"`
+	Expect           string     `json:"expect,omitempty"`
+	Steps            []Step     `json:"steps,omitempty"`
+	OCR              bool       `json:"ocr,omitempty"`
+	Budget           int        `json:"budget,omitempty"`
+	Index            int        `json:"index,omitempty"`
+	Depth            int        `json:"depth,omitempty"`
 
 	mapping    bool
 	exploring  bool

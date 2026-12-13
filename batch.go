@@ -77,6 +77,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 			if ctx.Err() != nil && p.State == "unavailable" {
 				p.Error = "batch deadline exceeded"
 			}
+			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil
 			p.Image = ""
@@ -96,5 +97,6 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 	if r.ContextChars > 0 {
 		result["context"] = compactResearch(pages, hits, len(queries), r.ContextChars)
 	}
+	r.dateSummary(result, pages, hits)
 	return result, nil
 }

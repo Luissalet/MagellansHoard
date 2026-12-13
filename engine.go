@@ -380,6 +380,9 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		}
 		skip := false
 		searchable := strings.ToLower(strings.Join([]string{h.Title, h.Snippet, h.Host, strings.Join(h.Authors, " "), h.DOI, h.Language}, " "))
+		if h.Media != nil {
+			searchable += " " + strings.ToLower(strings.Join([]string{h.Media.Creator, h.Media.License, h.Media.Provider}, " "))
+		}
 		for _, term := range strings.Split(r.Exclude, ",") {
 			if term = strings.TrimSpace(term); term != "" && strings.Contains(searchable, strings.ToLower(term)) {
 				skip = true

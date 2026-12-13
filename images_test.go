@@ -42,6 +42,11 @@ func TestImageProviders(t *testing.T) {
 	if a.Media.Creator != "A & B" || a.Media.Thumbnail != "" || a.Media.LicenseURL != "" || b.Media.License != "CC BY-SA 3.0" {
 		t.Fatal(a.Media, b.Media)
 	}
+	r.Exclude = "CC BY-SA, wikimedia"
+	if v, err = e.search(ctx, r); err != nil || len(v.Hits) != 0 {
+		t.Fatal(v, err)
+	}
+	r.Exclude = ""
 	r.MinWidth = 900
 	v, err = e.search(ctx, r)
 	if err != nil || v.Cached || len(v.Hits) != 1 || v.Hits[0].Media.Width != 1200 {

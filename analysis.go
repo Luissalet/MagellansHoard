@@ -36,6 +36,9 @@ type observation struct {
 	Basis string `json:"basis"`
 }
 type verdict struct {
+	Rows        []matrixRow    `json:"rows,omitempty"`
+	Pending     int            `json:"pending,omitempty"`
+	Missing     int            `json:"missing,omitempty"`
 	Groups      [][]int        `json:"source_groups,omitempty"`
 	Cells       []cell         `json:"cells,omitempty"`
 	Status      string         `json:"status"`
@@ -45,6 +48,7 @@ type verdict struct {
 	Values      []observation  `json:"values,omitempty"`
 }
 type assessment struct {
+	Indices    []int       `json:"indices,omitempty"`
 	Schema     []fieldSpec `json:"schema,omitempty"`
 	ID         string      `json:"id"`
 	Version    int         `json:"version"`
@@ -83,12 +87,12 @@ func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
 	if r.Op == "list" {
 		return e.analyses(c), nil
 	}
-	if r.Op != "contrast" && r.Op != "chart" && r.Op != "extract" {
-		return nil, fmt.Errorf("use contrast, extract, chart or list")
+	if r.Op != "contrast" && r.Op != "chart" && r.Op != "extract" && r.Op != "matrix" {
+		return nil, fmt.Errorf("use contrast, extract, matrix, chart or list")
 	}
 	q := strings.TrimSpace(r.Query)
-	if r.Op == "extract" {
-		if r.Index < 0 || r.Index >= len(c.Sources) {
+	if r.Op == "extract" || r.Op == "matrix" {
+		if r.Op == "extract" && (r.Index < 0 || r.Index >= len(c.Sources)) {
 			return nil, fmt.Errorf("elige una fuente")
 		}
 		if q == "" {
@@ -115,6 +119,12 @@ func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
 		return nil, fmt.Errorf("choose a captured source")
 	}
 	a := assessment{Schema: r.Schema, ID: c.ID, Version: c.Version, Mode: r.Op, Question: q, Region: r.Region}
+	if r.Op == "matrix" {
+		if r.Fresh {
+			return nil, fmt.Errorf("las comparaciones se reanudan con la misma consulta. Cambia las condiciones para iniciar otra")
+		}
+		return e.matrix(ctx, c, a, r.Indices)
+	}
 	keys := []string{}
 	for _, s := range c.Sources {
 		keys = append(keys, s.Snapshot)

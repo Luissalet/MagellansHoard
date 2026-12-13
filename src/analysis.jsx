@@ -9,6 +9,7 @@ import {
 
 const labels = {
   extract: "Campos extraídos",
+  matrix: "Comparación con citas",
   conflict: "Posible contradicción",
   agreement: "Coincidencia entre fuentes",
   different_context: "Condiciones diferentes",
@@ -98,6 +99,15 @@ export function Analysis({ api, scope, c, showSource, download }) {
       ? c.plan.schema
       : (c.plan.fields || []).map((name) => ({ name, type: "text" })),
   );
+  const [multi, compare] = useState(false),
+    [comparing, setComparing] = useState(false);
+  const pause = useRef(false);
+  useEffect(
+    () => () => {
+      pause.current = true;
+    },
+    [],
+  );
   const base = { scope, id: c.id, version: c.version };
   const images = c.sources
     .map((s, i) => ({ ...s, i }))
@@ -142,14 +152,20 @@ export function Analysis({ api, scope, c, showSource, download }) {
     wait(true);
     warn("");
     try {
-      const result = await api("analyze", { ...base, ...args });
-      list((old) => [
-        result,
-        ...old.filter((a) => a.revision !== result.revision),
-      ]);
+      pause.current = false;
+      setComparing(args.op === "matrix");
+      do {
+        const result = await api("analyze", { ...base, ...args });
+        list((old) => [
+          result,
+          ...old.filter((a) => a.revision !== result.revision),
+        ]);
+        if (!result.result.pending || args.op !== "matrix") break;
+      } while (!pause.current);
     } catch (e) {
       warn(e.message);
     } finally {
+      setComparing(false);
       wait(false);
     }
   }
@@ -240,9 +256,10 @@ export function Analysis({ api, scope, c, showSource, download }) {
               e.preventDefault();
               const f = new FormData(e.target);
               send({
-                op: "extract",
+                ...(multi
+                  ? { op: "matrix", indices: f.getAll("sources").map(Number) }
+                  : { op: "extract", index: Number(f.get("source")) }),
                 query: f.get("question"),
-                index: Number(f.get("source")),
                 schema,
               });
             }}
@@ -254,18 +271,54 @@ export function Analysis({ api, scope, c, showSource, download }) {
                 vacíos. Para decimales con coma o medidas con unidades usa
                 texto.
               </p>
-              <label>
-                Fuente de datos
-                <select name="source">
+              {c.sources.filter((s) => s.state === "readable" && s.snapshot)
+                .length >= 2 && (
+                <label className="multiChoice">
+                  <input
+                    type="checkbox"
+                    checked={multi}
+                    onChange={(e) => compare(e.target.checked)}
+                  />{" "}
+                  Comparar varias fuentes
+                </label>
+              )}
+              {multi ? (
+                <fieldset className="sourceChoices">
+                  <legend>Elige de 2 a 12 fuentes</legend>
                   {c.sources.map((s, i) =>
-                    s.snapshot && s.text_length > 0 ? (
-                      <option key={i} value={i}>
-                        {i + 1} · {s.title || s.url}
-                      </option>
+                    s.snapshot && s.state === "readable" ? (
+                      <label key={i}>
+                        <input
+                          type="checkbox"
+                          name="sources"
+                          value={i}
+                          defaultChecked={
+                            c.sources
+                              .slice(0, i)
+                              .filter(
+                                (x) => x.snapshot && x.state === "readable",
+                              ).length < 2
+                          }
+                        />
+                        {i + 1} · {s.title || s.url} · {s.final_url || s.url}
+                      </label>
                     ) : null,
                   )}
-                </select>
-              </label>
+                </fieldset>
+              ) : (
+                <label>
+                  Fuente de datos
+                  <select name="source">
+                    {c.sources.map((s, i) =>
+                      s.snapshot && s.text_length > 0 ? (
+                        <option key={i} value={i}>
+                          {i + 1} · {s.title || s.url}
+                        </option>
+                      ) : null,
+                    )}
+                  </select>
+                </label>
+              )}
               <label>
                 Objeto y condiciones
                 <input
@@ -277,11 +330,25 @@ export function Analysis({ api, scope, c, showSource, download }) {
               </label>
               <FieldEditor schema={schema} change={edit} />
               <button className="primary" disabled={!schema.length}>
-                {busy ? "Analizando…" : "Extraer campos"}
+                {busy
+                  ? "Analizando…"
+                  : multi
+                    ? "Comparar campos"
+                    : "Extraer campos"}
               </button>
             </fieldset>
           </form>
         </details>
+      )}
+      {comparing && (
+        <button
+          onClick={() => {
+            pause.current = true;
+            setComparing(false);
+          }}
+        >
+          Pausar después de esta fuente
+        </button>
       )}
       {error && <p role="alert">{error}</p>}
       {rows.map((a) => {
@@ -301,6 +368,74 @@ export function Analysis({ api, scope, c, showSource, download }) {
                   .join(" · ")}
                 .
               </p>
+            )}
+            {v.rows && (
+              <>
+                <div className="matrix comparison">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Fuente</th>
+                        {a.schema.map((f) => (
+                          <th key={f.name}>{f.name}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {v.rows.map((r) => (
+                        <tr key={r.index}>
+                          <th scope="row">
+                            {r.index + 1} · {r.url}
+                          </th>
+                          {r.cells.map((f) => (
+                            <td key={f.name} data-label={f.name}>
+                              {f.citation ? (
+                                <button
+                                  title={f.citation.text}
+                                  onClick={() =>
+                                    showSource(
+                                      f.citation,
+                                      Math.max(0, f.citation.start - 110),
+                                      a.version,
+                                      [f.citation.start, f.citation.end],
+                                    )
+                                  }
+                                >
+                                  {f.literal}
+                                </button>
+                              ) : (
+                                {
+                                  ambiguous: "Ambiguo",
+                                  unverified: "Sin verificar",
+                                  missing: "Sin confirmar",
+                                }[f.status]
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {v.pending > 0 && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      send({
+                        op: "matrix",
+                        indices: a.indices,
+                        query: a.question,
+                        schema: a.schema,
+                      })
+                    }
+                  >
+                    Continuar comparación ({v.pending})
+                  </button>
+                )}
+                <button onClick={() => exportRows(a)}>
+                  Descargar CSV con citas
+                </button>
+              </>
             )}
             {v.cells && (
               <div className="matrix">
@@ -403,34 +538,87 @@ export function Analysis({ api, scope, c, showSource, download }) {
             )}
             <div className="runbar">
               <small>
-                {a.model} · Edición {a.version}
+                {v.rows
+                  ? Array.from(new Set(v.rows.map((r) => r.model))).join(", ")
+                  : a.model}{" "}
+                · Edición {a.version}
               </small>
               <button onClick={() => download("analisis", a)}>
                 Descargar análisis
               </button>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  send({
-                    op: a.mode,
-                    query: a.question,
-                    schema: a.schema,
-                    region: a.region,
-                    index: Math.max(
-                      0,
-                      c.sources.findIndex((s) => s.snapshot === a.snapshot),
-                    ),
-                    fresh: true,
-                  })
-                }
-              >
-                <ArrowsClockwise />
-                Repetir
-              </button>
+              {!v.rows && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    send({
+                      op: a.mode,
+                      query: a.question,
+                      schema: a.schema,
+                      region: a.region,
+                      index: Math.max(
+                        0,
+                        c.sources.findIndex((s) => s.snapshot === a.snapshot),
+                      ),
+                      fresh: true,
+                    })
+                  }
+                >
+                  <ArrowsClockwise />
+                  Repetir
+                </button>
+              )}
             </div>
           </details>
         );
       })}
     </div>
   );
+}
+
+// Keep the literal and the reference together for every exported value.
+// Prefix potential spreadsheet formulas, including after leading whitespace.
+function exportRows(a) {
+  const quote = (s) => {
+    const v = String(s ?? "");
+    return (
+      '"' +
+      (/^[\s\u0000-\u001f]*[=+@-]/.test(v) ? "'" : "") +
+      v.replaceAll('"', '""') +
+      '"'
+    );
+  };
+  const lines = [
+    [
+      "Fuente",
+      "URL",
+      "Edición",
+      "Campo",
+      "Valor",
+      "Estado",
+      "Cita",
+      "Referencia",
+    ],
+  ];
+  for (const r of a.result.rows) {
+    for (const f of r.cells)
+      lines.push([
+        r.index + 1,
+        r.url,
+        a.version,
+        f.name,
+        f.literal,
+        f.status,
+        f.citation?.text,
+        f.ref,
+      ]);
+  }
+  const file = new Blob(
+    ["\ufeff" + lines.map((row) => row.map(quote).join(",")).join("\r\n")],
+    { type: "text/csv;charset=utf-8" },
+  );
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = "comparacion-" + a.version + ".csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }

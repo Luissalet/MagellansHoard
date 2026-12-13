@@ -345,3 +345,75 @@ nav button {
   border: 1px solid var(--sub);
   border-radius: 8px;
 }
+
+.analysis .matrix.comparison table {
+  table-layout: auto;
+}
+.analysis .matrix.comparison th,
+.analysis .matrix.comparison td {
+  min-width: 136px;
+  width: auto;
+}
+.analysis .matrix.comparison th:first-child {
+  min-width: 176px;
+  max-width: 230px;
+}
+.analysis .sourceChoices {
+  max-height: 230px;
+  overflow: auto;
+}
+.analysis .sourceChoices label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.analysis input[type="checkbox"] {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.analysis .multiChoice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.analysis .comparison td button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 550px) {
+  .analysis .comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .analysis .matrix.comparison :is(table, tbody, tr, th:first-child) {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .analysis .matrix.comparison th:first-child {
+    background: var(--tint);
+  }
+  .analysis .matrix.comparison td {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+  .analysis .comparison td::before {
+    content: attr(data-label);
+    font-weight: 600;
+  }
+  .analysis .comparison td button {
+    justify-self: start;
+    min-width: 0;
+    text-align: left;
+  }
+}

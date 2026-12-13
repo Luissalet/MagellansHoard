@@ -51,6 +51,10 @@ class Source(BaseHTTPRequestHandler):
                 self.answer({"ok":True,"model":"test","json":{"title":"Medir profundidades","queries":["cartografía abisal","profundidades"],"schema":[{"name":"Medición","type":"text"}],"languages":["es-ES","en"],"channels":["web"]}})
             elif "Extrae datos" in prompt:
                 req=json.loads(body["messages"][1]["content"])
+                if any("Precio 20 EUR" in q["text"] for q in req["excerpts"]):
+                    idx=next(q["id"] for q in req["excerpts"] if "Precio 20 EUR" in q["text"])
+                    self.answer({"ok":True,"model":"test","json":{"cells":[{"field":1,"id":idx,"literal":"20 EUR","quote":"Precio 20 EUR"}]}})
+                    return
                 idx=next(q["id"] for q in req["excerpts"] if "cartografía abisal mide profundidades" in q["text"])
                 self.answer({"ok":True,"model":"test","json":{"cells":[{"field":1,"id":idx,"literal":"profundidades","quote":"cartografía abisal mide profundidades"}]}})
             elif body["capability"]=="vision":
@@ -101,6 +105,16 @@ async def tools(binary,env):
                 edition=await invoke("case",op="get",id=survey["id"],scope="sources")
                 if edition["status"]!="running":break
                 await asyncio.sleep(.2)
+            compare=dict(op="matrix",id=survey["id"],scope="sources",version=1,query="Precio y envío",indices=[1,0],schema=[dict(name="Precio",type="text"),dict(name="Envío",type="text")])
+            first=await invoke("analyze",**compare)
+            assert first["result"]["pending"]==1
+            matrix=await invoke("analyze",**compare)
+            assert matrix["revision"]==first["revision"] and matrix["result"]["missing"]==2
+            assert not matrix["result"].get("pending")
+            for row,i in zip(matrix["result"]["rows"],[1,0],strict=True):
+                field,missing=row["cells"]
+                assert field["citation"]["source"]==row["index"]==i and missing["value"] is None
+                assert (await invoke("evidence",ref=field["ref"]))["quote"]=="Precio 20 EUR"
             report=await invoke("case",op="report",id=survey["id"],scope="sources",version=1)
             restricted=await invoke("case",op="report",id=survey["id"],scope="sources",context_chars=5)
             assert restricted["context"]["omitted"]==1 and not restricted["rows"][0]["citations"]
@@ -319,6 +333,28 @@ def check():
                     expect(p.locator(".invest textarea[name=queries]")).to_have_value("cartografía abisal\nprofundidades")
                     expect(p.get_by_label("Campo 1",exact=True)).to_have_value("Medición")
                     shot("planner")
+                    p.goto(url+f"/?scope=matrix{width}")
+                    p.get_by_role("button",name="Expedientes",exact=True).click()
+                    p.locator(".invest textarea[name=urls]").fill("https://diario1.org/release\nhttps://diario2.org/release")
+                    p.locator(".invest input[name=fields]").fill("Precio, Envío")
+                    p.get_by_role("button",name="Iniciar investigación").click()
+                    p.locator("summary",has_text="Extraer datos con citas").click()
+                    p.get_by_label("Comparar varias fuentes").check()
+                    p.get_by_label("Objeto y condiciones").fill("Precio entregado")
+                    p.get_by_role("button",name="Comparar campos").click()
+                    expect(p.locator(".comparison tbody tr")).to_have_count(2)
+                    expect(p.locator(".comparison")).to_contain_text("Sin confirmar")
+                    p.locator(".comparison").scroll_into_view_if_needed()
+                    assert p.locator(".comparison").evaluate("el=>el.scrollWidth<=el.clientWidth")
+                    expect(p.get_by_role("button",name="Repetir",exact=True)).to_have_count(0)
+                    shot("comparison")
+                    p.locator(".comparison button").last.click()
+                    expect(p.locator(".edition mark")).to_have_text("Precio 20 EUR")
+                    p.get_by_role("button",name="Cerrar lectura").click()
+                    with p.expect_download() as save:
+                        p.get_by_role("button",name="Descargar CSV con citas").click()
+                    data=save.value.path().read_text(encoding="utf-8-sig")
+                    assert data.count("hoard://magellan/evidence/")==2 and data.count("missing")==2
                     p.goto(url+"/?scope=demo")
                     p.get_by_role("button",name="Contrastar",exact=True).click()
                     p.get_by_label("Consulta",exact=True).fill("cartografia abisal")

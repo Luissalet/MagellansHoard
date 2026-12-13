@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Indices      []int       `json:"indices,omitempty"`
 	ContextChars int         `json:"context_chars,omitempty"`
 	Saved        []savedTab  `json:"saved,omitempty"`
 	Input        M           `json:"input,omitempty"`

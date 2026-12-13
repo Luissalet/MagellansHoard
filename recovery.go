@@ -26,7 +26,7 @@ type researchSelection struct {
 // unfilled slots so that no more pages are opened once the target is met.
 func (e *Engine) selectSources(ctx context.Context, r Request, queries []string, hits []Hit) ([]Hit, []Page, *researchSelection) {
 	report := &researchSelection{Target: r.Limit, Budget: max(r.Limit, r.ReadBudget), Available: len(hits), Attempts: []researchAttempt{}}
-	var tried []Page
+	tried := []Page{}
 	var groups [4][]int
 	for {
 		switch {

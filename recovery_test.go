@@ -100,3 +100,23 @@ func TestResearchBudgetBounds(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestNoResultsIsEmptyList(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		send(w, 200, M{"results": []M{}})
+	}))
+	defer srv.Close()
+	for _, budget := range []int{0, 6} {
+		e := newEngine(Config{Hub: srv.URL, Searx: srv.URL})
+		result, err := e.research(t.Context(), Request{Query: "nothing", ReadBudget: budget, PublishedFrom: "2025-01-01"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{"hits", "pages"} {
+			b, err := json.Marshal(result.(M)[field])
+			if err != nil || string(b) != "[]" {
+				t.Fatal(field, string(b), err)
+			}
+		}
+	}
+}

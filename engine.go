@@ -88,31 +88,32 @@ type Request struct {
 	Index            int        `json:"index,omitempty"`
 	Depth            int        `json:"depth,omitempty"`
 
-	mapping    bool
-	exploring  bool
-	TextOffset int      `json:"text_offset"`
-	Op         string   `json:"op"`
-	Session    string   `json:"session"`
-	Ref        string   `json:"ref"`
-	Value      string   `json:"value"`
-	Image      bool     `json:"image"`
-	Offset     int      `json:"offset"`
-	Query      string   `json:"query"`
-	Queries    []string `json:"queries"`
-	URL        string   `json:"url"`
-	Scope      string   `json:"scope"`
-	Source     string   `json:"source"`
-	Limit      int      `json:"limit"`
-	Days       int      `json:"freshness_days"`
-	Fresh      bool     `json:"fresh"`
-	Domain     string   `json:"domain"`
-	Exclude    string   `json:"exclude"`
-	Tier       string   `json:"tier"`
-	ID         string   `json:"id"`
-	Title      string   `json:"title"`
-	Note       string   `json:"note"`
-	Minutes    int      `json:"minutes"`
-	Action     string   `json:"action"`
+	mapping        bool
+	exploring      bool
+	collectAnchors bool
+	TextOffset     int      `json:"text_offset"`
+	Op             string   `json:"op"`
+	Session        string   `json:"session"`
+	Ref            string   `json:"ref"`
+	Value          string   `json:"value"`
+	Image          bool     `json:"image"`
+	Offset         int      `json:"offset"`
+	Query          string   `json:"query"`
+	Queries        []string `json:"queries"`
+	URL            string   `json:"url"`
+	Scope          string   `json:"scope"`
+	Source         string   `json:"source"`
+	Limit          int      `json:"limit"`
+	Days           int      `json:"freshness_days"`
+	Fresh          bool     `json:"fresh"`
+	Domain         string   `json:"domain"`
+	Exclude        string   `json:"exclude"`
+	Tier           string   `json:"tier"`
+	ID             string   `json:"id"`
+	Title          string   `json:"title"`
+	Note           string   `json:"note"`
+	Minutes        int      `json:"minutes"`
+	Action         string   `json:"action"`
 }
 type Hit struct {
 	Via       *linkOrigin `json:"via,omitempty"`

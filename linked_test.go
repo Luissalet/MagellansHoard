@@ -25,7 +25,7 @@ func TestFollowSources(t *testing.T) {
 			html = strings.Repeat("<a href='/noop'>ignore</a>", 4) +
 				"<a href='/home#depth'>depth</a><a href='https://other.example/depth'>depth</a>" +
 				"<a href='http://sea.example/depth'>depth</a><a href='https://sea.example:8000/depth'>depth</a>" +
-				"<a href='/depth?x=y'>depth</a><a href='/depth#ice'>depth</a><a href='/depth2'>depth</a><a href='/sea'>salinity</a>"
+				"<a href='/depth?x=y'>depth</a><a href='/depth#ice'>depth</a><a href='/depth2'>depth</a><a href='/sea#overview'>ocean chemistry</a><a href='/sea'>salinity</a>"
 			body = "Survey overview"
 		case "https://sea.example/depth":
 			body = "📚 Depth records for December."

@@ -53,6 +53,10 @@ func links(src, base string) []Hit {
 }
 
 func pageLinks(src, base string, limit int) []Hit {
+	return collectLinks(src, base, limit, false)
+}
+
+func collectLinks(src, base string, limit int, aliases bool) []Hit {
 	root, err := html.Parse(strings.NewReader(src))
 	if err != nil {
 		return nil
@@ -82,7 +86,7 @@ func pageLinks(src, base string, limit int) []Hit {
 			continue
 		}
 		key := identity(v.String())
-		if key == "" || seen[key] {
+		if key == "" || (!aliases && seen[key]) {
 			continue
 		}
 		label := ""
@@ -93,6 +97,17 @@ func pageLinks(src, base string, limit int) []Hit {
 		}
 		if label = clean(label); label == "" {
 			continue
+		}
+		if aliases {
+			// A table of contents can use several labels for the same destination.
+			// Keep distinct labels until ranking and skip links with parameters.
+			if v.RawQuery != "" || v.ForceQuery {
+				continue
+			}
+			key += "\x00" + clip(label, 130)
+			if seen[key] {
+				continue
+			}
 		}
 		seen[key] = true
 		result = append(result, Hit{URL: v.String(), Title: clip(label, 130), Host: v.Hostname(), Rank: len(result) + 1})
@@ -209,6 +224,8 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 			if len(p.Links) > 5000 {
 				p.Trimmed = true
 			}
+		} else if r.collectAnchors {
+			p.Links = collectLinks(raw.Text, p.Final, 1000, true)
 		} else if r.exploring {
 			// Search the whole bounded HTML response before selecting the top results.
 			p.Links = pageLinks(raw.Text, p.Final, 0)

@@ -74,7 +74,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 	var wg sync.WaitGroup
 	for i, h := range hits {
 		wg.Go(func() {
-			p, err := e.read(ctx, Request{exploring: r.FollowLinks > 0, URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format, ResolveDOI: r.ResolveDOI})
+			p, err := e.read(ctx, Request{collectAnchors: r.FollowLinks > 0, URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format, ResolveDOI: r.ResolveDOI})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: clip(err.Error(), 200)}
 			}
@@ -85,7 +85,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 			checkPaper(&p, r.PaperTitle)
 			r.checkDate(&p)
 			if r.FollowLinks > 0 {
-				outbound[i] = p.Links[:min(len(p.Links), 1000)]
+				outbound[i] = p.Links
 				p.Links = append([]Hit(nil), p.Links[:min(len(p.Links), 60)]...)
 			}
 			e.preview(&p, queries, r.Exact)

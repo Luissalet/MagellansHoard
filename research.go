@@ -339,9 +339,13 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	merged := rank(all, r, issues)
 	// Read distinct hosts first, then additional pages from the same host.
-	picks, extra := []Hit{}, []Hit{}
+	picks, extra, indirect := []Hit{}, []Hit{}, []Hit{}
 	hosts := map[string]bool{}
 	for _, h := range merged.Hits {
+		if newsHit(r, h) && fromNewsIndex(h.URL) {
+			indirect = append(indirect, h)
+			continue
+		}
 		if hosts[h.Host] {
 			extra = append(extra, h)
 		} else {
@@ -350,17 +354,22 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		}
 	}
 	picks = append(picks, extra...)
+	picks = append(picks, indirect...)
 	picks = picks[:min(len(picks), r.Limit)]
 	pages := make([]Page, len(picks))
 	for i := range picks {
 		picks[i].Rank = i + 1
 		h := picks[i]
+		if newsHit(r, h) && fromNewsIndex(h.URL) {
+			pages[i] = Page{URL: h.URL, State: "unavailable", Error: "Index entry only. No unambiguous publisher link."}
+			continue
+		}
 		wg.Go(func() {
 			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
 			}
-			if r.Source == "news" && p.State == "readable" && len(words(p.Text)) < 35 {
+			if newsHit(r, h) && p.State == "readable" && len(words(p.Text)) < 35 {
 				p.State = "suspect"
 				p.Warning = "Too little text to establish article content"
 			}

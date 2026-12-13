@@ -219,3 +219,18 @@ func (e *Engine) newsResults(ctx context.Context, r Request, items []Hit, errors
 	}
 	return result
 }
+
+func newsHit(r Request, h Hit) bool {
+	if len(r.Channels) == 0 {
+		return r.Source == "news"
+	}
+	if len(r.Channels) == 1 {
+		return r.Channels[0] == "news"
+	}
+	for _, path := range h.Routes {
+		if path.Route == "news" {
+			return true
+		}
+	}
+	return h.News != nil
+}

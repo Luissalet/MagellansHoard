@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -87,5 +88,35 @@ func TestNewsDiscovery(t *testing.T) {
 	v, err = e.search(context.Background(), r)
 	if err != nil || len(v.Hits) != 0 || n.Load() != 2 {
 		t.Fatal(v, n.Load())
+	}
+}
+
+func TestNewsResearchRoutes(t *testing.T) {
+	if newsHit(Request{Source: "news", Channels: []string{"web"}}, Hit{}) || !newsHit(Request{Channels: []string{"news", "code"}}, Hit{Routes: []pathRank{{"news", 1}}}) {
+		t.Fatal("route")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/web/search":
+			send(w, 200, M{"hits": []Hit{{URL: "https://news.google.com/rss/articles/unknown", Title: "Unresolved entry"}, {URL: "https://paper.example/reports/1", Title: "A report"}, {URL: "https://paper.example/reports/2", Title: "Another report"}}})
+		case "/api/web/fetch":
+			var arg Request
+			if err := json.NewDecoder(r.Body).Decode(&arg); err != nil || fromNewsIndex(arg.URL) {
+				t.Error("unexpected index read")
+			}
+			send(w, 200, M{"ok": true, "status": 200, "extract": M{"text": "subscribe"}})
+		default:
+			t.Error("unexpected request")
+		}
+	}))
+	defer srv.Close()
+	e := newEngine(Config{Hub: srv.URL})
+	raw, err := e.research(t.Context(), Request{Channels: []string{"news"}, Query: "reports", Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := raw.(M)["pages"].([]Page)
+	if len(pages) != 3 || pages[0].State != "suspect" || pages[1].State != "suspect" || pages[2].State != "unavailable" || !strings.Contains(pages[2].Error, "Index entry") {
+		t.Fatal(pages)
 	}
 }

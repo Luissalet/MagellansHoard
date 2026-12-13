@@ -20,7 +20,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
     <p>El modelo del Hub propone nuevas consultas con pasajes archivados. Revisa las citas y las consultas antes de buscar.</p>
     <form onSubmit={propose}>
       <label>Pregunta de seguimiento
-        <input required name="goal" maxLength={600} defaultValue={c.title} onChange={()=>setDraft(null)} />
+        <input required disabled={busy} name="goal" maxLength={600} defaultValue={c.title} onChange={()=>setDraft(null)} />
       </label>
       <button disabled={busy}>Proponer consultas</button>
     </form>

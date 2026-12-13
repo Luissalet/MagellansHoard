@@ -31,6 +31,7 @@ type Request struct {
 	IncludeDomains   allowedDomains `json:"include_domains,omitempty"`
 	ExcludeDomains   []string       `json:"exclude_domains,omitempty"`
 	PublishedFrom    string         `json:"published_from,omitempty"`
+	ReadBudget       int            `json:"read_budget,omitempty"`
 	PublishedThrough string         `json:"published_through,omitempty"`
 	Country          string         `json:"country,omitempty"`
 	PlaceID          int            `json:"place_id,omitempty"`

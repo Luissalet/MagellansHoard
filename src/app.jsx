@@ -382,6 +382,7 @@ function App() {
     if (advanced) {
       Object.assign(options,dates);
       options.queries = queries;
+      options.read_budget = Number(f.get("read_budget") || 0);
       options.format = format;
       options.context_chars = Number(f.get("context_chars") || 0);
     }
@@ -640,10 +641,18 @@ function App() {
                   {advanced && (
                     <>
                       <p>
-                        Se abrirán hasta seis resultados. Si pegas enlaces, se leen
+                        Se mostrarán hasta seis resultados. Si pegas enlaces, se leen
                         solo esas fuentes (hasta doce) y se buscan las demás líneas
                         dentro de ellas. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      <label className="runbar">
+                        Páginas que comprobar al buscar
+                        <select name="read_budget" defaultValue="6">
+                          <option value="6">Hasta 6</option>
+                          <option value="9">Hasta 9 si faltan coincidencias</option>
+                          <option value="12">Hasta 12 si faltan coincidencias</option>
+                        </select>
+                      </label>
                       <div className="publicationDates">
                         <label>Publicado desde<input type="date" name="published_from"/></label>
                         <label>Publicado hasta<input type="date" name="published_through"/></label>
@@ -846,6 +855,15 @@ function App() {
                       data.domainRules.exclude_domains?.length && "Excluidos · "+data.domainRules.exclude_domains.join(", ")]
                       .filter(Boolean).join(" · ")}
                   </p>}
+                  {tab === "search" && data?.selection && (
+                    <details className="providers" style={{overflowWrap:"anywhere"}}>
+                      <summary>Comprobación inicial · {data.selection.matched_pages} con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
+                      <p>{{target:"Objetivo alcanzado",budget:"Límite de páginas alcanzado",exhausted:"Sin más resultados",cancelled:"Lectura interrumpida"}[data.selection.stop_reason]} · antes de recortar citas</p>
+                      <ol>{data.selection.attempts.map((a,i)=><li key={i}>
+                        {a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
+                      </li>)}</ol>
+                    </details>
+                  )}
                   {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">

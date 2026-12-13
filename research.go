@@ -329,6 +329,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		return nil, fmt.Errorf("use text or markdown")
 	}
 	if r.URLs != nil {
+		if r.ReadBudget != 0 {
+			return nil, fmt.Errorf("read_budget applies only to discovery")
+		}
 		return e.readSources(ctx, r, queries)
 	}
 	if len(queries) == 0 || len(queries) > 5 {
@@ -338,6 +341,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		r.Limit = 5
 	}
 	r.Limit = min(12, r.Limit)
+	if r.ReadBudget != 0 && (r.ReadBudget < r.Limit || r.ReadBudget > 12) {
+		return nil, fmt.Errorf("read_budget must be between limit and 12")
+	}
 	rows := make([]Results, len(queries))
 	var wg sync.WaitGroup
 	for i, q := range queries {
@@ -387,36 +393,17 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	picks = append(picks, extra...)
 	picks = append(picks, indirect...)
-	picks = picks[:min(len(picks), r.Limit)]
-	pages := make([]Page, len(picks))
+	picks, pages, selection := e.selectSources(ctx, r, queries, picks)
 	for i := range picks {
 		picks[i].Rank = i + 1
-		h := picks[i]
-		if newsHit(r, h) && fromNewsIndex(h.URL) {
-			pages[i] = Page{URL: h.URL, State: "unavailable", Error: "Index entry only. No unambiguous publisher link."}
-			continue
-		}
-		wg.Go(func() {
-			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format})
-			if err != nil {
-				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
-			}
-			if newsHit(r, h) && p.State == "readable" && len(words(p.Text)) < 35 {
-				p.State = "suspect"
-				p.Warning = "Too little text to establish article content"
-			}
-			r.checkSource(&p)
-			r.checkDate(&p)
-			e.preview(&p, queries, r.Exact)
-			p.Links = nil
-			pages[i] = p
-		})
 	}
-	wg.Wait()
 	merged.Hits = picks
 	result := M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}
 	if r.ContextChars > 0 {
 		result["context"] = compactResearch(pages, picks, len(queries), r.ContextChars)
+	}
+	if r.ReadBudget > 0 {
+		result["selection"] = selection
 	}
 	r.dateSummary(result, pages, picks)
 	return result, nil

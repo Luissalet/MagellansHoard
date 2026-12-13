@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+In **Lugares**, search for a public locality with an optional two-letter country code. Select the destination for local time and a 1–16 day forecast. Name and public location coordinates go to [Open-Meteo](https://open-meteo.com/en/terms). This free endpoint is for non-commercial use. Data from Open-Meteo and [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use only public place names.
+
 In **Navigate → Wait for a change**, check visible or absent text, an exact HTTPS URL or a control by role and accessible name. Visible or enabled controls must be unique. The selected frame is used. A wait reports success, timeout or a change during observation. Absence can also mean the element was already missing at the start.
 
 In News, Magellan looks up opaque index entries by headline on the publisher’s domain. The original entry, index date and match type remain available. Check the publication date and content on the publisher page before citing it. News research marks extracts under 35 words as suspect. For very short extracts the public reader can recover paragraphs from a single article in the same HTML and flags this in `warning`.
@@ -80,6 +82,6 @@ Optional settings in data/settings.json include Port, Hub and Searx (JSON-enable
 
 ## Structure
 
-The executable embeds ui/. Keep browser.cjs, site.cjs and workbench.cjs next to it for live browsing. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
+The executable embeds ui/. Keep the root .cjs modules, including wait.cjs, next to it for live browsing. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
 
 MIT license. Bundled dependency notices in licenses/.

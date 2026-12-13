@@ -1,9 +1,11 @@
+import { Places } from "./places";
 import { Commerce } from "./commerce";
 import { SearchOptions, searchOptions } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CompassRose,
+  MapPin,
   Copy,
   Check,
   MagnifyingGlass,
@@ -444,6 +446,7 @@ function App() {
               ["cases", "Expedientes", FolderOpen],
               ["library", "Biblioteca", BookmarkSimple],
               ["watch", "Vigilancia", Binoculars],
+              ["places","Lugares",MapPin],
             ].map(([k, label, Icon]) => (
               <button
                 key={k}
@@ -465,7 +468,7 @@ function App() {
         </div>
       </header>
       <main className={item ? "selected" : ""}>
-        {tab === "cases" ? (
+        {tab === "places" ? <Places api={api}/> : tab === "cases" ? (
           <Cases
             api={api}
             scope={scope}

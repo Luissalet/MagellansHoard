@@ -1,5 +1,7 @@
 # Web research
 
+Use `magellan_places` with `query` and optional ISO country code `country` for a public destination. Resolve ambiguity using `id`, `feature_code`, country and region. Call again with `place_id`, optional `country` and `forecast_days` up to 16. Use `daily[].date` in the destination timezone. `current` is a recent model value. Missing values are null. Cite Open-Meteo and GeoNames with the supplied URLs. Never send private addresses, itineraries or identifiers. Non-commercial endpoint.
+
 `magellan_browser(op=wait,condition=...,value=...,timeout_ms=8500)` checks the selected frame. Use `text` or `gone` with optional `exact`, `url` for a complete HTTPS address, or `visible`, `enabled`, `hidden` with `role` and the exact accessible name. Positive control checks require one visible match. A negative check requires repeated absence for at least 150 ms on a loaded page with text. This does not prove a transition. Inspect the initial state first. Check `verified` and `wait_result.outcome` (`met`, `changed`, `timeout`) before continuing. Use 250–15000 ms. The original wait with only `value` still raises on timeout.
 
 With `source=news`, inspect `news.match` and `news.feed_url`. A publisher headline, path or page title match is a lead. Never attribute `news.feed_published` to the article without verification. Treat `unresolved` and `lookup_failed` as index-only. Check `pages[].state`, `warning`, coverage and passages before citing.

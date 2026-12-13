@@ -28,6 +28,9 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Country      string `json:"country,omitempty"`
+	PlaceID      int    `json:"place_id,omitempty"`
+	ForecastDays int    `json:"forecast_days,omitempty"`
 	Format       string `json:"format,omitempty"`
 	ImageLicense string `json:"image_license,omitempty"`
 	MinWidth     int    `json:"min_width,omitempty"`
@@ -127,10 +130,11 @@ type Results struct {
 	Cached  bool              `json:"cached"`
 }
 type Engine struct {
-	sealed  sealedCache
-	maps    mapHistory
-	archive archive
-	desk    desk
+	placeCalls placeQuota
+	sealed     sealedCache
+	maps       mapHistory
+	archive    archive
+	desk       desk
 
 	newsSlots            chan struct{}
 	browsers             fleet

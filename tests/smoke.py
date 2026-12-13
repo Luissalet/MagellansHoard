@@ -117,9 +117,13 @@ async def tools(binary,env):
                     def ref(view,name):
                         return next(i["ref"] for i in view["items"] if i["name"]==name)
                     view=await action("observe")
-                    result=await action("fill_form",steps=[dict(op="fill",ref=ref(view,"Tema"),value="archivos"),dict(op="check",ref=ref(view,"Abierto"),value="true")])
+                    result=await action("fill_form",steps=[dict(op="fill",ref=ref(view,"Editor"),value="Ocean"),dict(op="fill",ref=ref(view,"Tema"),value="archivos"),dict(op="check",ref=ref(view,"Abierto"),value="true")])
                     assert result["verified"]
                     check=await action("assert",ref=ref(result,"Tema"),value="value",expect="archivos")
+                    assert check["verified"]
+                    check=await action("assert",ref=ref(check,"Tema"),value="checked",expect="false")
+                    assert not check["verified"]
+                    check=await action("assert",ref=ref(check,"Continentes"),value="list",expect="Asia")
                     assert check["verified"]
                     await action("tab",url="https://catalog.example.org/results")
                     preview=await group("preview")

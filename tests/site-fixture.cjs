@@ -4,6 +4,8 @@ const { chromium } = require("playwright-core");
 const launch = chromium.launch.bind(chromium);
 const html = `<!doctype html><meta charset="utf-8"><title>Catálogo</title>
 <h1>Catálogo público</h1>
+<div aria-label="Editor" contenteditable="true">Sal</div>
+<ul aria-label="Continentes"><li>Asia</li><li hidden>Europa</li></ul>
 <form action="/results" method="get" toolname="buscar" tooldescription="Buscar en el catálogo">
 <label>Tema<input name="topic" type="search" required toolparamdescription="Tema a buscar"></label>
 <button>Consultar</button></form>

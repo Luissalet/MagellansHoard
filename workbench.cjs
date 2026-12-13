@@ -93,9 +93,14 @@ async function verify(handle, rule, expected) {
           case "checked":
             return (
               ["true", "false"].includes(expected) &&
-              String(el.checked ?? el.getAttribute("aria-checked")) === expected
+              (el instanceof HTMLInputElement &&
+              ["radio", "checkbox"].includes(el.type)
+                ? !el.indeterminate && String(el.checked) === expected
+                : el.getAttribute("aria-checked") === expected)
             );
           case "value":
+            if (el.isContentEditable && !("value" in el))
+              return el.innerText === expected;
             return (
               [
                 "text",
@@ -112,10 +117,18 @@ async function verify(handle, rule, expected) {
           case "list":
             return (
               JSON.stringify(
-                Array.from(
-                  el.querySelectorAll("li,[role=option],option"),
-                  (i) => i.innerText.trim(),
-                ),
+                Array.from(el.querySelectorAll("li,[role=option],option"))
+                  .filter((i) =>
+                    i.localName === "option"
+                      ? !i.hidden &&
+                        !i.closest("optgroup[hidden]") &&
+                        getComputedStyle(i).display !== "none"
+                      : i.checkVisibility({
+                          opacityProperty: true,
+                          visibilityProperty: true,
+                        }),
+                  )
+                  .map((i) => i.innerText.trim()),
               ) === JSON.stringify(expected.split("\n"))
             );
           default:

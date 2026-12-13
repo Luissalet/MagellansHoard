@@ -335,6 +335,7 @@ function App() {
             go("cases");
           }}
           session={live.session}
+          workspace={live.workspace}
           recipe={live.recipe}
           scope={scope}
           api={api}

@@ -261,3 +261,37 @@
   max-height: 300px;
   overflow: auto;
 }
+.advanced form.publicFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  align-items: end;
+  gap: 8px;
+}
+.publicFields p {
+  grid-column: 1/-1;
+}
+.advanced textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  width: 100%;
+  padding: 8px;
+  min-height: 60px;
+  font: inherit;
+}
+.voyage .testNotice {
+  padding: 9px 12px;
+  color: #764312;
+  background: #fff2dc;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+
+.voyage .testNotice {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}

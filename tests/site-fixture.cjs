@@ -8,6 +8,8 @@ const html = `<!doctype html><meta charset="utf-8"><title>Catálogo</title>
 <label>Tema<input name="topic" type="search" required toolparamdescription="Tema a buscar"></label>
 <button>Consultar</button></form>
 <input aria-label="Adjunto" type="file">
+<label>Abierto<input type="checkbox" name="active"></label>
+<button onclick="fetch('/probe').then(r=>document.querySelector('output').textContent='HTTP '+r.status)">Probar red</button>
 <a href="/data.csv" download>Datos</a>
 <output></output><button onclick="this.textContent=confirm('Confirm test')?'Confirmed':'Dismissed'">Prompt</button>
 <script>
@@ -30,6 +32,7 @@ chromium.launch = async (options) => {
       const p = await newPage();
       await p.route("https://catalog.example.org/**", (route) => {
         const u = new URL(route.request().url());
+        if (u.pathname === "/probe") return route.fallback();
         if (u.pathname === "/data.csv")
           return route.fulfill({ contentType: "text/csv", body: "x,y\n1,2\n" });
         return route.fulfill({

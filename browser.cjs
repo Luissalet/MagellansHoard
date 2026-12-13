@@ -1,3 +1,4 @@
+const bench = require("./workbench.cjs");
 // Playwright worker. One disposable browser per session, no profile sharing.
 const site = require("./site.cjs");
 const { chromium } = require("playwright-core");
@@ -66,7 +67,7 @@ async function start({ proxy, key, personal: privateWindow }) {
       denied++;
       return route.abort();
     }
-    return route.continue();
+    return personal ? route.continue() : bench.intercept(route);
   });
   context.on("page", (p) => {
     if (tabs.size >= 6) return void p.close().catch(() => {});
@@ -203,7 +204,7 @@ function scan({ query, offset, textOffset }) {
   const items = [],
     nodes = [];
   const selector =
-    "a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[contenteditable=true]";
+    "ul,ol,[role=list],a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[contenteditable=true]";
   let total = 0;
   function collect(root) {
     for (const n of root.querySelectorAll("*")) {
@@ -404,6 +405,7 @@ async function observe(r) {
         url: page.url(),
         revision: previousView.key,
         unchanged: true,
+        ...(bench.state().testing ? { network: bench.state() } : {}),
         total: summary.total,
         denied,
       };
@@ -426,6 +428,7 @@ async function observe(r) {
   const result = {
     revision: previousView.key,
     viewport: page.viewportSize(),
+    ...(bench.state().testing ? { network: bench.state() } : {}),
     tracing: traces.has(page),
     url: page.url(),
     title: await page.title(),
@@ -898,6 +901,67 @@ async function control(id) {
     throw Error("Control no longer visible. Observe again.");
   return ref;
 }
+async function readTab(p) {
+  const meta = await p.evaluate(async () => {
+    const bytes = new TextEncoder().encode(document.body?.innerText || "");
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return {
+      x: Math.round(scrollX),
+      y: Math.round(scrollY),
+      title: document.title.slice(0, 200),
+      url: location.href,
+      text_sha256: Array.from(new Uint8Array(digest), (n) =>
+        n.toString(16).padStart(2, "0"),
+      ).join(""),
+    };
+  });
+  return { ...meta, ...p.viewportSize(), active: page === p };
+}
+async function resumeTabs(r) {
+  const results = await Promise.all(
+    r.saved.map(async (item) => {
+      const p = await context.newPage();
+      try {
+        await p.setViewportSize({ width: item.width, height: item.height });
+        const response = await p.goto(item.url, {
+          waitUntil: "domcontentloaded",
+        });
+        if (!response || !response.ok()) throw Error("Page unavailable");
+        if (p.url() === item.url)
+          await p.evaluate(
+            ({ x, y }) =>
+              window.scrollTo({ left: x, top: y, behavior: "instant" }),
+            item,
+          );
+        const actual = await readTab(p);
+        if (!actual.url.startsWith("https://")) throw Error();
+        return {
+          p,
+          item,
+          report: {
+            url: item.url,
+            final_url: actual.url,
+            tab: [...tabs].find(([, v]) => v === p)?.[0],
+            state:
+              actual.url !== item.url
+                ? "redirected"
+                : actual.text_sha256 === item.text_sha256
+                  ? "matched"
+                  : "changed",
+            position_restored: actual.x === item.x && actual.y === item.y,
+          },
+        };
+      } catch {
+        await p.close().catch(() => {});
+        return { item, report: { url: item.url, state: "unavailable" } };
+      }
+    }),
+  );
+  page = (results.find((x) => x.p && x.item.active) || results.find((x) => x.p))
+    ?.p;
+  if (!page) throw Error("No saved tab could be restored");
+  return { ...(await observe(r)), restored: results.map((x) => x.report) };
+}
 async function act(r) {
   if (personal) return privateAction(r);
   if (r.op === "handoff" || r.op === "release")
@@ -910,8 +974,57 @@ async function act(r) {
   if (manual && !r.ui && !["handoff", "observe", "diagnose"].includes(r.op))
     throw Error("Waiting for the person to release this session");
   const value = r.value || "";
+  if (
+    bench.state().testing &&
+    [
+      "collect_tabs",
+      "capture",
+      "bundle",
+      "dataset",
+      "download",
+      "pdf",
+    ].includes(r.op)
+  )
+    throw Error("Test session. Open a new session to collect evidence.");
   denied = 0;
   switch (r.op) {
+    case "network": {
+      const network = await bench.configure(context, page, r);
+      try {
+        return { ...(await observe({ ...r, delta: false })), network };
+      } catch {
+        return { network, observe_again: true };
+      }
+    }
+    case "assert": {
+      const { handle, item } = await control(r.ref);
+      const verified = await bench.verify(handle, value, r.expect || "");
+      return {
+        ...(await observe(r)),
+        verification: { verified, rule: value, name: item.name },
+        verified,
+      };
+    }
+    case "fill_form": {
+      const outcome = await bench.fillMany(r.steps, control);
+      try {
+        return {
+          ...(await observe(r)),
+          form_result: outcome,
+          verified: outcome.verified,
+        };
+      } catch {
+        return {
+          form_result: outcome,
+          verified: outcome.verified,
+          observe_again: true,
+        };
+      }
+    }
+    case "collect_tabs":
+      return { saved: await Promise.all([...tabs.values()].map(readTab)) };
+    case "resume_tabs":
+      return resumeTabs(r);
     case "viewport": {
       if (
         !Number.isInteger(r.x) ||

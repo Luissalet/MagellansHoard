@@ -1,3 +1,4 @@
+import { Workbench } from "./workbench";
 import { SiteTools, FileControl } from "./site";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -19,6 +20,7 @@ export function Voyage({
   done,
   keep,
   session,
+  workspace,
   recipe,
   scope,
   bundle,
@@ -64,7 +66,8 @@ export function Voyage({
   }
   useEffect(() => {
     dialog.current.showModal();
-    if (recipe) run("recipe");
+    if (workspace) run("workspace");
+    else if (recipe) run("recipe");
     else if (session) run("handoff");
     else run("open", { url });
     return () => {
@@ -78,15 +81,22 @@ export function Voyage({
     warn("");
     try {
       const next =
-        op === "recipe"
-          ? await api("recipe", { op: "run", id: recipe, scope, image: true })
-          : await api("browser", {
-              session: sid.current,
-              op,
+        op === "workspace"
+          ? await api("workspace", {
+              op: "restore",
+              id: workspace,
+              scope,
               image: true,
-              annotate: marks,
-              ...args,
-            });
+            })
+          : op === "recipe"
+            ? await api("recipe", { op: "run", id: recipe, scope, image: true })
+            : await api("browser", {
+                session: sid.current,
+                op,
+                image: true,
+                annotate: marks,
+                ...args,
+              });
       if (ended.current) {
         close(next.session);
         return;
@@ -211,7 +221,7 @@ export function Voyage({
         {state && (
           <button
             className="primary"
-            disabled={busy}
+            disabled={busy || state.network?.testing}
             onClick={() => run("capture", { query: controls })}
           >
             <Article /> Leer fuente
@@ -252,8 +262,25 @@ export function Voyage({
               </React.Fragment>
             ))}
           </div>
+          {state.network?.testing && (
+            <div className="testNotice">
+              Sesión de prueba ·{" "}
+              {state.network.offline ? "Sin conexión" : "En línea"} · Evidencia
+              desactivada
+            </div>
+          )}
           <div className="voyageBody">
             <div className="deck">
+              {!session && !rec && (
+                <Workbench
+                  state={state}
+                  api={api}
+                  warn={warn}
+                  busy={busy}
+                  scope={scope}
+                  run={run}
+                />
+              )}
               {!session && (
                 <History state={state} api={api} run={run} busy={busy} />
               )}

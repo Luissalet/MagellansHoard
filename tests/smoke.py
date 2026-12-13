@@ -110,6 +110,38 @@ async def tools(binary,env):
                     got=await session.call_tool("magellan_browser",dict(op="download",ref=link["ref"],session=sid,revision=attached["revision"]))
                     assert not got.isError and got.content[1].type=="resource" and got.content[1].resource.mimeType=="text/csv"
                     assert "base64" not in got.structuredContent["file"]
+                    async def action(op,**args):
+                        return await invoke("browser",op=op,session=sid,**args)
+                    async def group(op,**args):
+                        return await invoke("workspace",op=op,session=sid,scope="test-workspace",title="Datos",**args)
+                    def ref(view,name):
+                        return next(i["ref"] for i in view["items"] if i["name"]==name)
+                    view=await action("observe")
+                    result=await action("fill_form",steps=[dict(op="fill",ref=ref(view,"Tema"),value="archivos"),dict(op="check",ref=ref(view,"Abierto"),value="true")])
+                    assert result["verified"]
+                    check=await action("assert",ref=ref(result,"Tema"),value="value",expect="archivos")
+                    assert check["verified"]
+                    await action("tab",url="https://catalog.example.org/results")
+                    preview=await group("preview")
+                    assert len(preview["tabs"])==2 and preview["tabs"][0]["width"]==390
+                    saved=await group("save",revision=preview["revision"])
+                    restored=await group("restore",id=saved["id"])
+                    try:
+                        assert [tab["state"] for tab in restored["restored"]]==["changed","matched"],restored["restored"]
+                        assert restored["url"].endswith("/results")
+                        assert len(restored["tabs"])==2
+                    finally:await invoke("browser",op="close",session=restored["session"])
+                    await group("delete",id=saved["id"])
+                    await action("switch",value="1")
+                    v=await action("network",value="mock",url="https://catalog.example.org/probe",index=503,input={"message":"fixture"})
+                    result=await action("click",ref=ref(v,"Probar red"),expect="HTTP 503")
+                    assert result["verified"] and result["network"]["rules"][0]["hits"]==1
+                    await action("network",value="clear")
+                    assert (await action("network",value="offline"))["network"]["offline"]
+                    assert (await action("network",value="online"))["testing"]
+                    for name,args in [("browser",{"op":"capture"}),("workspace",{"op":"preview","title":"test"})]:
+                        result=await session.call_tool("magellan_"+name,dict(session=sid,**args))
+                        assert result.isError
                 finally:await invoke("browser",op="close",session=sid)
                 res=await invoke("recipe",op="run",id=rec["id"])
                 assert res["steps"] and res["steps"][0]["state"]=="verified",res.get("reason")
@@ -358,6 +390,37 @@ def check():
                             p.get_by_role("button",name="Descargar enlace Datos").click()
                         assert downloaded.value.path().read_bytes()==b"x,y\n1,2\n"
                         assert p.locator(".voyage").evaluate("el=>el.scrollWidth<=el.clientWidth")
+                        p.locator("summary",has_text="Guardar grupo de pestañas").click()
+                        p.get_by_label("Nombre del grupo").fill("Catálogo guardado")
+                        p.get_by_role("button",name="Revisar pestañas").click()
+                        p.get_by_role("button",name="Confirmar grupo").click()
+                        expect(p.locator(".deck")).to_contain_text("Grupo guardado")
+                        p.get_by_role("button",name="Cerrar navegación").click()
+                        p.get_by_role("button",name="Expedientes",exact=True).click()
+                        p.locator("summary",has_text="Grupos de pestañas").click()
+                        p.locator("summary",has_text="Catálogo guardado").click()
+                        p.get_by_role("button",name="Reabrir pestañas").click()
+                        expect(p.locator(".deck")).to_contain_text("Texto modificado",timeout=20000)
+                        p.locator("summary",has_text="Comprobar controles").click()
+                        p.locator(".publicFields").get_by_label("Tema").fill("mapas")
+                        p.get_by_role("button",name="Rellenar y verificar").click()
+                        expect(p.locator(".deck")).to_contain_text("Campos verificados")
+                        p.get_by_label("Control que se comprobará").select_option(label="Tema")
+                        p.get_by_label("Comprobación",exact=True).select_option("value")
+                        p.get_by_label("Resultado esperado").fill("mapas")
+                        p.get_by_role("button",name="Comprobar",exact=True).click()
+                        expect(p.locator(".deck")).to_contain_text("Tema · Comprobado")
+                        p.locator("summary",has_text="Pruebas de red").click()
+                        p.get_by_label("Dirección de prueba").fill("https://catalog.example.org/probe")
+                        p.get_by_label("Estado HTTP").select_option("503")
+                        p.get_by_role("button",name="Simular respuesta").click()
+                        p.get_by_role("button",name="Probar red",exact=True).click()
+                        expect(p.locator(".deck")).to_contain_text("HTTP 503 · 1 solicitud")
+                        p.get_by_role("button",name="Simular desconexión").click()
+                        p.get_by_role("button",name="Reconectar").click()
+                        expect(p.locator(".testNotice")).to_contain_text("En línea")
+                        expect(p.get_by_role("button",name="Leer fuente")).to_be_disabled()
+                        shot("network")
                         p.get_by_role("button",name="Cerrar navegación").click()
                     assert not errors,errors
                     p.close()

@@ -20,6 +20,10 @@ Choose **Extraer datos → Guardar tabla → Guardar en expediente** to archive 
 
 Use the download arrow on same-origin links for supported documents, data and images up to 4 MiB. File controls accept public files explicitly selected in the UI. The web page can read an attachment immediately.
 
+**Guardar grupo de pestañas** previews full addresses before saving. Restore the group from **Expedientes** to reopen public tabs in a fresh profile with their original viewport sizes and scroll positions. Check main document text comparisons and redirects before relying on the result.
+
+**Comprobar controles y formularios** verifies individual controls and batches of up to twelve fields. **Pruebas de red** supports temporary disconnection and JSON fixtures for matching same-origin GET requests. These changes mark the entire session as a test. Start a new session to archive evidence.
+
 ## Investigations
 
 In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.
@@ -38,6 +42,6 @@ Optional settings in data/settings.json include Port, Hub and Searx (JSON-enable
 
 ## Structure
 
-The executable embeds ui/. Keep browser.cjs and site.cjs next to it for live browsing. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
+The executable embeds ui/. Keep browser.cjs, site.cjs and workbench.cjs next to it for live browsing. The search and cache code is in engine.go, page exploration in research.go, snapshots in library.go and HTTP and MCP in main.go. See [FAUSTUS.md](FAUSTUS.md) for the agent tools. Run `go test ./...` for engine tests. The optional tests/smoke.py exercise requires the compiled app, Python with httpx, mcp, Playwright and Chrome. It uses a temporary data folder.
 
 MIT license. Bundled dependency notices in licenses/.

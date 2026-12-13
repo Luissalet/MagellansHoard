@@ -77,6 +77,7 @@ func tunnel(key string) http.HandlerFunc {
 }
 
 type voyage struct {
+	testing  bool
 	log      timeline
 	personal bool
 	grant    string // protected by fleet mutex
@@ -169,7 +170,7 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 			return nil, fmt.Errorf("interactive navigation requires a public HTTPS address")
 		}
 	}
-	initial := r.Op == "open" || r.Op == "personal"
+	initial := r.Op == "open" || r.Op == "personal" || r.Op == "resume_tabs"
 	if initial {
 		var err error
 		id, v, err = f.launch(r.Op == "personal")
@@ -224,7 +225,11 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	if !v.personal {
 		switch op {
 		case "timeline", "replay", "diff":
-			return v.log.read(r)
+			m, err := v.log.read(r)
+			if err == nil && v.testing {
+				m["testing"] = true
+			}
+			return m, err
 		case "handoff", "release", "pause_recording", "erase":
 			v.log.on = false
 			if op == "erase" || op == "pause_recording" {
@@ -232,7 +237,11 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 					v.log.frames = nil
 				}
 				r.Op = "timeline"
-				return v.log.read(r)
+				m, err := v.log.read(r)
+				if err == nil && v.testing {
+					m["testing"] = true
+				}
+				return m, err
 			}
 		case "record":
 			if v.manual.Load() {
@@ -263,6 +272,12 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		v.manual.Store(m)
 	}
 	if !v.personal {
+		if network, ok := result["network"].(map[string]any); ok && network["testing"] == true {
+			v.testing = true
+		}
+		if v.testing {
+			result["testing"] = true
+		}
 		if op == "record" {
 			v.log.on = true
 		}
@@ -300,6 +315,9 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 }
 
 func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
+	if r.Op == "resume_tabs" || r.Op == "collect_tabs" {
+		return nil, fmt.Errorf("use magellan_workspace")
+	}
 	if r.Op == "release" && !r.UI {
 		return nil, fmt.Errorf("release from Magellan UI")
 	}

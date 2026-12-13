@@ -65,6 +65,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
     [historic, edition] = useState(null),
     [recipes, procedures] = useState([]);
   const [schema, editSchema] = useState([]);
+  const [spaces, setSpaces] = useState([]);
   const seq = useRef(0);
   const call = (op, args = {}) => api("case", { op, scope, ...args });
   function clear() {
@@ -77,15 +78,17 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
   }
   async function refresh(id) {
     const n = ++seq.current;
-    const [all, c, rec] = await Promise.all([
+    const [all, c, rec, work] = await Promise.all([
       call("list"),
       id ? call("get", { id }) : null,
       api("recipe", { op: "list", scope }),
+      api("workspace", { op: "list", scope }),
     ]);
     if (n !== seq.current) return;
     list(all.items);
     set(c);
     procedures(rec.items);
+    setSpaces(work.items);
   }
   async function run(task) {
     if (busy) return;
@@ -238,6 +241,50 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             </small>
           </button>
         ))}
+        <details
+          onToggle={(e) => {
+            if (e.target === e.currentTarget && e.target.open)
+              api("workspace", { op: "list", scope })
+                .then((v) => setSpaces(v.items))
+                .catch((e) => warn(e.message));
+          }}
+        >
+          <summary>Grupos de pestañas ({spaces.length})</summary>
+          {!spaces.length && (
+            <p>
+              Abre Navegar y elige Guardar grupo para conservar las direcciones
+              y posiciones de lectura.
+            </p>
+          )}
+          {spaces.map((w) => (
+            <details key={w.id}>
+              <summary>{w.title}</summary>
+              {w.tabs.map((t, i) => (
+                <p key={i}>
+                  {t.active ? "● " : ""}
+                  {t.url}
+                </p>
+              ))}
+              <button
+                disabled={busy}
+                onClick={() => openLive({ workspace: w.id })}
+              >
+                Reabrir pestañas
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api("workspace", { op: "delete", scope, id: w.id });
+                    await refresh(current?.id);
+                  })
+                }
+              >
+                Eliminar grupo
+              </button>
+            </details>
+          ))}
+        </details>
         <details>
           <summary>Recorridos guardados ({recipes.length})</summary>
           {!recipes.length && (

@@ -32,6 +32,10 @@ En **Herramientas web** puedes revisar los parámetros de las herramientas WebMC
 
 La flecha de descarga de un enlace del mismo origen guarda texto, CSV, JSON, PDF o una imagen compatible de hasta 4 MiB. En un control de archivo, elige un archivo público y pulsa **Adjuntar a la página**. La web puede leerlo en cuanto lo adjuntas.
 
+En **Guardar grupo de pestañas**, revisa las direcciones completas y confirma el grupo. Abre **Expedientes → Grupos de pestañas** para recuperar las direcciones, el tamaño, la posición y la pestaña activa en un perfil nuevo. La comparación usa el texto del documento principal en el momento de la carga. Los cambios dinámicos, formularios y sesiones de cuenta no se restauran.
+
+**Comprobar controles y formularios** permite verificar la visibilidad, el texto, una lista o el estado de un control. Puedes rellenar hasta doce campos públicos sin pulsar el botón de envío. **Pruebas de red** permite desconectar la sesión y simular respuestas JSON a solicitudes GET del mismo origen. Las sesiones alteradas se marcan como prueba hasta su cierre. Abre otra sesión para guardar evidencia.
+
 Con **Grabar recorrido**, realiza una secuencia de hasta doce acciones en la pestaña actual. Revisa los valores públicos, indica qué texto debe verse tras cada paso y guarda el recorrido. Reprodúcelo desde **Expedientes**. La ejecución se detiene si un control resulta ambiguo o no aparece el texto esperado. Para intervenir durante una sesión del agente, abre **Tomar el control**, pega la sesión cedida y pulsa **Devolver al agente** al terminar.
 
 Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. La navegación automática usa HTTPS público con IPv4 y solicitudes GET o HEAD. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.

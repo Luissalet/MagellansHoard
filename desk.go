@@ -17,6 +17,7 @@ import (
 )
 
 type Step struct {
+	Ref    string `json:"ref,omitempty"`
 	Op     string `json:"op"`
 	Name   string `json:"name"`
 	Role   string `json:"role"`

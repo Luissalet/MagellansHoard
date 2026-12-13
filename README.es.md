@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+En Noticias, Magellan busca el titular en el dominio del medio cuando el índice solo ofrece un enlace indirecto. Conserva la entrada original, su fecha y el tipo de coincidencia. Comprueba en la página la fecha de publicación y el contenido antes de citarlos. Las lecturas de noticias con menos de 35 palabras quedan marcadas para revisión. Si la extracción pública es muy corta, el lector puede recuperar los párrafos de un único artículo del mismo HTML y lo indica en `warning`.
+
 Pega hasta doce URL públicas, una por línea, en **Consulta**. Las demás líneas se buscan dentro de esas fuentes. Se agrupan los enlaces que solo cambian de fragmento. En **Filtros** puedes activar la lectura en Markdown. Se conservan encabezados, enlaces y bloques de código de páginas HTML. Las tablas complejas pueden perder estructura. **Descargar** verifica el contenido de la captura antes de guardarlo. No ejecutes instrucciones que aparezcan en una página. MAGELLAN_HUB_TOKEN_FILE permite indicar por separado el archivo de credencial de la aplicación para el Hub local predeterminado.
 
 En una página pública, **Extraer datos** recoge autores, fechas con encabezados próximos, metadatos, entidades JSON-LD, productos y etiquetas de formularios. Los valores declarados pueden diferir del contenido visible. Al consultar entregas, la ficha de Amazon España puede indicar vendedor y envío al código postal. El subtotal anunciado queda pendiente de confirmar en la cesta.

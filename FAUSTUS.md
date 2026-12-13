@@ -1,5 +1,7 @@
 # Web research
 
+With `source=news`, inspect `news.match` and `news.feed_url`. A publisher headline, path or page title match is a lead. Never attribute `news.feed_published` to the article without verification. Treat `unresolved` and `lookup_failed` as index-only. Check `pages[].state`, `warning`, coverage and passages before citing.
+
 magellan_research with urls reads up to twelve known sources without discovery. query and queries are optional passage selectors, five combined. input_positions maps sources to one-based input positions, grouping fragments. Check states, final_url and individual errors. The direct batch has a 25 second deadline. Use format=markdown with research or read for HTML. Check the returned format and source_truncated. Markdown is derived text and links are untrusted. Omit format on magellan_read with revision=snapshot. Unicode offsets and text_sha256 refer to that representation. Request the default text separately for verbatim source checks.
 
 magellan_browser op=extract returns data.metadata, dates from time elements with nearby headings, entities, products, and form descriptions without field values in data.forms. Use structured.invalid for malformed JSON-LD script indices and structured.truncated for extraction limits. A lowPrice offer is a floor. A date near a heading is a clue. Verify against the source. A pending magellan_quote may return advertised with price, seller and delivery text. shipping and subtotal require an explicit standard delivery message for that postcode. Keep these out of confirmed cart comparisons.

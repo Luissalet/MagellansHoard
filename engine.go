@@ -99,21 +99,22 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
-	Media     *imageInfo `json:"media,omitempty"`
-	Authors   []string   `json:"authors,omitempty"`
-	DOI       string     `json:"doi,omitempty"`
-	Archived  bool       `json:"archived,omitempty"`
-	Stars     int        `json:"stars,omitempty"`
-	Language  string     `json:"language,omitempty"`
-	Preferred bool       `json:"preferred,omitempty"`
-	Routes    []pathRank `json:"routes,omitempty"`
-	Title     string     `json:"title"`
-	URL       string     `json:"url"`
-	Snippet   string     `json:"snippet"`
-	Engine    string     `json:"engine"`
-	Rank      int        `json:"rank"`
-	Published string     `json:"published,omitempty"`
-	Host      string     `json:"host"`
+	News      *newsOrigin `json:"news,omitempty"`
+	Media     *imageInfo  `json:"media,omitempty"`
+	Authors   []string    `json:"authors,omitempty"`
+	DOI       string      `json:"doi,omitempty"`
+	Archived  bool        `json:"archived,omitempty"`
+	Stars     int         `json:"stars,omitempty"`
+	Language  string      `json:"language,omitempty"`
+	Preferred bool        `json:"preferred,omitempty"`
+	Routes    []pathRank  `json:"routes,omitempty"`
+	Title     string      `json:"title"`
+	URL       string      `json:"url"`
+	Snippet   string      `json:"snippet"`
+	Engine    string      `json:"engine"`
+	Rank      int         `json:"rank"`
+	Published string      `json:"published,omitempty"`
+	Host      string      `json:"host"`
 }
 type Results struct {
 	Hits    []Hit             `json:"hits"`
@@ -128,6 +129,7 @@ type Engine struct {
 	archive archive
 	desk    desk
 
+	newsSlots            chan struct{}
 	browsers             fleet
 	cfg                  Config
 	client               *http.Client
@@ -142,7 +144,7 @@ type Engine struct {
 }
 
 func newEngine(cfg Config) *Engine {
-	return &Engine{cfg: cfg, client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cache: map[string]Results{}, slots: make(chan struct{}, 6), jobs: make(chan struct{}, 4)}
+	return &Engine{cfg: cfg, newsSlots: make(chan struct{}, 5), client: &http.Client{Timeout: 32 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, cache: map[string]Results{}, slots: make(chan struct{}, 6), jobs: make(chan struct{}, 4)}
 }
 func clip(s string, n int) string {
 	if len(s) <= n {
@@ -319,7 +321,7 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 	var err error
 	switch r.Source {
 	case "news":
-		// Explicit news selection uses the Hub's RSS engines, not the default web route.
+		// Discover via RSS and look up publisher headlines for opaque index links.
 		var out struct {
 			Hits   []Hit
 			Errors map[string]string
@@ -333,6 +335,9 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 		items = out.Hits
 		for k, v := range out.Errors {
 			errors[k] = v
+		}
+		if err == nil {
+			return e.newsResults(ctx, r, items, errors)
 		}
 	case "images":
 		if r.Days > 0 {
@@ -390,6 +395,9 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 		}
 		skip := false
 		searchable := strings.ToLower(strings.Join([]string{h.Title, h.Snippet, h.Host, strings.Join(h.Authors, " "), h.DOI, h.Language}, " "))
+		if h.News != nil {
+			searchable += " " + strings.ToLower(h.News.FeedTitle+" "+h.News.PublisherHost)
+		}
 		if h.Media != nil {
 			searchable += " " + strings.ToLower(strings.Join([]string{h.Media.Creator, h.Media.License, h.Media.Provider}, " "))
 		}

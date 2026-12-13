@@ -170,6 +170,12 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	if raw.OK {
 		p.Title = clip(clean(raw.Extract.Title), 300)
 		text := strings.TrimSpace(raw.Extract.Text)
+		if r.Format != "markdown" && len(text) < 240 && !raw.Stale && !raw.Blocked && raw.Status == 200 && identity(p.URL) == identity(p.Final) {
+			if body := articleParagraphs(raw.Text); len(body) > 320 {
+				text = body
+				p.Warning = "Short extract replaced with paragraphs from the public article markup"
+			}
+		}
 		if r.Format == "markdown" {
 			if md, cut := markdownPage(raw.Text, p.Final); md != "" {
 				text = md
@@ -353,6 +359,10 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
+			}
+			if r.Source == "news" && p.State == "readable" && len(words(p.Text)) < 35 {
+				p.State = "suspect"
+				p.Warning = "Too little text to establish article content"
 			}
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil

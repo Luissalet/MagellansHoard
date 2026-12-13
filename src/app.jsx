@@ -117,6 +117,10 @@ function Source({ h, active, onPick, children }) {
           alt="" loading="lazy" onError={e => {e.currentTarget.hidden = true}} />
       )}
       <strong>{h.title || h.url}</strong>
+      {h.news && <small>
+        {["unresolved","lookup_failed"].includes(h.news.match) ? "Solo índice" : "Titular localizado"} · {h.news.publisher_host}
+        {h.news.feed_published && " · Índice del "+h.news.feed_published.slice(0,10)}
+      </small>}
       {h.media && <small>{[
         h.media.width && h.media.height && h.media.width+" × "+h.media.height,
         h.media.license || "Sin licencia indicada", h.media.creator,
@@ -878,6 +882,10 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {item.news && <p className="caution">
+                          {["unresolved","lookup_failed"].includes(item.news.match) ? "Sin enlace directo comprobado." : "Comprueba el artículo y su fecha en el medio."}{" "}
+                          <a href={item.news.feed_url} target="_blank" rel="noopener noreferrer">Ver entrada del índice ↗</a>
+                        </p>}
                         {item.media && (
                           <figure className="mediaDetails">
                             {item.media.thumbnail && (

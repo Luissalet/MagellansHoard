@@ -228,6 +228,9 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 }
 
 func mergeHit(old *Hit, h Hit) {
+	if old.News == nil && h.News != nil {
+		old.News = h.News
+	}
 	if old.Media == nil && h.Media != nil {
 		old.Media = h.Media
 	}

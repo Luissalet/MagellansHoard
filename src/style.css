@@ -653,3 +653,23 @@ del {
 .commerce input, .commerce textarea, .commerce button { border:1px solid currentColor; border-radius:.45rem; padding:.6rem; background:transparent; color:inherit; font:inherit; min-width:0 }
 .commerce button:hover { text-decoration:underline }
 .commerce [aria-live] { margin-top:.75rem; max-height:18rem; overflow:auto }
+.row:has(.mediaThumb) { display: flow-root; }
+.mediaThumb {
+  float: right;
+  width: min(34%, 128px);
+  height: 94px;
+  margin: 8px 0 6px 12px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--tint);
+}
+.mediaDetails {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--tint);
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.mediaDetails img { max-width: 100%; max-height: 300px; margin-bottom: 10px; }

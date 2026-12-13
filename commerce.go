@@ -39,6 +39,9 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 	if len(qs) == 0 || len(qs) > 5 {
 		return nil, fmt.Errorf("use one to five queries")
 	}
+	if _, err := routes(r); err != nil {
+		return nil, err
+	}
 	var wg sync.WaitGroup
 	sets := make([]Results, len(qs))
 	report := make([]M, len(qs))
@@ -46,9 +49,12 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			v, err := e.search(ctx, Request{Query: q, Source: "web", Limit: 15, Fresh: r.Fresh, Domain: r.Domain, Exclude: r.Exclude})
+			sub := r
+			sub.Query = q
+			sub.Limit = 15
+			v, err := e.search(ctx, sub)
 			sets[i] = v
-			report[i] = M{"query": q, "count": len(v.Hits), "errors": v.Errors, "cached": v.Cached}
+			report[i] = M{"query": q, "count": len(v.Hits), "engines": v.Engines, "errors": v.Errors, "cached": v.Cached}
 			if err != nil {
 				report[i]["error"] = err.Error()
 			}
@@ -61,19 +67,26 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 	}
 	hits := []Hit{}
 	matches := map[string][]int{}
+	positions := map[string]int{}
 	for j := 0; j < 15; j++ {
 		for i, s := range sets {
 			if j >= len(s.Hits) {
 				continue
 			}
 			h := s.Hits[j]
+			id := identity(h.URL)
 			key := strings.SplitN(h.URL, "#", 2)[0]
+			if pos, ok := positions[id]; ok {
+				key = hits[pos].URL
+				mergeHit(&hits[pos], h)
+			}
 			if len(matches[key]) == 0 {
 				if len(hits) >= limit {
 					continue
 				}
 				h.Rank = len(hits) + 1
 				h.URL = key
+				positions[id] = len(hits)
 				hits = append(hits, h)
 			}
 			matches[key] = append(matches[key], i+1)

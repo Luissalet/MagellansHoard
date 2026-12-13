@@ -20,13 +20,16 @@ type pathRank struct {
 type route struct{ source, language string }
 
 func routes(r Request) ([]route, error) {
-	if r.Page < 0 || r.Page > 10 || len(r.Languages) > 3 || len(r.Prefer) > 8 || len(r.Channels) > 4 {
-		return nil, fmt.Errorf("up to 3 languages, 4 channels, 8 preferred domains and page 1–10")
+	if r.Page < 0 || r.Page > 10 || len(r.Languages) > 3 || len(r.Prefer) > 8 || len(r.Channels) > 5 {
+		return nil, fmt.Errorf("up to 3 languages, 5 channels, 8 preferred domains and page 1–10")
 	}
 	for _, d := range r.Prefer {
 		if len(d) > 200 || !sitePattern.MatchString(normalizedDomain(d)) {
 			return nil, fmt.Errorf("use a preferred domain without paths")
 		}
+	}
+	if r.MinWidth < 0 || r.MinHeight < 0 || r.MinWidth > 100000 || r.MinHeight > 100000 || len(r.ImageLicense) > 80 {
+		return nil, fmt.Errorf("invalid image dimensions or license filter")
 	}
 	languages := r.Languages
 	if len(languages) == 0 {
@@ -48,7 +51,7 @@ func routes(r Request) ([]route, error) {
 	seen := map[route]bool{}
 	for _, c := range channels {
 		switch c {
-		case "web", "code", "news", "papers":
+		case "web", "code", "news", "papers", "images":
 		default:
 			return nil, fmt.Errorf("unknown search channel")
 		}
@@ -225,6 +228,9 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 }
 
 func mergeHit(old *Hit, h Hit) {
+	if old.Media == nil && h.Media != nil {
+		old.Media = h.Media
+	}
 	if len(h.Snippet) > len(old.Snippet) {
 		old.Snippet = h.Snippet
 	}

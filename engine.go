@@ -28,6 +28,9 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	ImageLicense string `json:"image_license,omitempty"`
+	MinWidth     int    `json:"min_width,omitempty"`
+	MinHeight    int    `json:"min_height,omitempty"`
 	guest        bool
 	Postcode     string      `json:"postcode,omitempty"`
 	Province     string      `json:"province,omitempty"`
@@ -95,6 +98,7 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
+	Media     *imageInfo `json:"media,omitempty"`
 	Authors   []string   `json:"authors,omitempty"`
 	DOI       string     `json:"doi,omitempty"`
 	Archived  bool       `json:"archived,omitempty"`
@@ -193,7 +197,7 @@ func (e *Engine) json(ctx context.Context, endpoint string, body string, token s
 		return err
 	}
 	r.Header.Set("Accept", "application/json")
-	r.Header.Set("User-Agent", "Magellan/1.1 (local research tool)")
+	r.Header.Set("User-Agent", "MagellansHoard/"+version+" (https://github.com/Luissalet/MagellansHoard)")
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
@@ -320,6 +324,11 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 		for k, v := range out.Errors {
 			errors[k] = v
 		}
+	case "images":
+		if r.Days > 0 {
+			return rank(nil, r, map[string]string{"images": "Publication dates are unavailable. Omit freshness_days for images."})
+		}
+		return e.specialist(ctx, r, lookup{"commons", e.commons}, lookup{"openverse", e.openverse})
 	case "papers":
 		return e.specialist(ctx, r, lookup{"arxiv", e.arxiv}, lookup{"crossref", e.crossref}, lookup{"openalex", e.openAlex})
 	case "code":
@@ -415,13 +424,13 @@ func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	if r.Source == "" {
 		r.Source = "web"
 	}
-	if r.Source != "web" && r.Source != "papers" && r.Source != "code" && r.Source != "news" {
+	if r.Source != "web" && r.Source != "papers" && r.Source != "code" && r.Source != "news" && r.Source != "images" {
 		return Results{}, fmt.Errorf("invalid source")
 	}
 	if r.Limit < 1 {
 		r.Limit = 10
 	}
-	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days, r.language, r.Page})
+	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days, r.language, r.Page, r.MinWidth, r.MinHeight, r.ImageLicense})
 	key := string(b)
 	e.calls.Add(1)
 	e.mu.Lock()

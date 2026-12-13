@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Imágenes** combina Wikimedia Commons y Openverse. Selecciona una miniatura para consultar la ficha de origen, el original, las dimensiones y la atribución indicada. Verifica las condiciones de uso en la ficha. Los filtros se aplican a la página actual y buscan la etiqueta exacta de licencia sin distinguir mayúsculas. La fecha de subida no acredita la publicación. El navegador solicita miniaturas a ambos servicios al mostrar los resultados.
+
 **Estudios** combina Crossref, OpenAlex y arXiv y ordena por título, autor y año. **Código** también busca por nombre de repositorio y muestra lenguaje, estrellas y estado de archivo. Si falla un índice, se conservan los resultados de los demás.
 
 En **Consultar mercado** escribe el nombre de la expansión de Pokémon en inglés o español seguido de ETB, booster bundle o booster box. TCGdex identifica nombres equivalentes. El índice público de productos sellados de Slabr (tramo de 20 o más) ofrece referencias de Cardmarket por idioma con fecha y enlaces. Los precios de más de dos días aparecen como antiguos. Confirma existencias, estado y envío por separado.

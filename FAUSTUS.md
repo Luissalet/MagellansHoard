@@ -1,5 +1,7 @@
 # Web research
 
+Use magellan_search or magellan_discover with source=images and query. Each hit links to the source page. Its media object provides the original URL and, where available, a preview, creator, license, license_url, upload timestamp, width and height. Check the attribution on the source page before reuse. Page 1 to 10 requests up to 20 items each from Wikimedia Commons and Openverse. Filter these results with min_width, min_height in pixels and image_license for an exact label such as CC BY-SA 4.0. Omit freshness_days for images. Discover also accepts channels, languages, page, prefer and freshness_days for other searches. Check searches for failures and matched_queries for one-based query indices.
+
 magellan_search with source=papers returns authors, doi and publication dates when available. It combines arXiv, Crossref and OpenAlex. source=code includes repository names, language, stars and archived status when available. Use page for subsequent provider pages. Inspect errors for partial coverage.
 
 Use magellan_prices with query set name + ETB, booster bundle or booster box to read Slabr’s public Cardmarket references by language. magellan_market includes the same data in guide, independently of Shopping access. Cite url and price_date, distinguish checked_at and stale, and keep market_url for the exact language. References never confirm shipping or stock.
@@ -10,7 +12,7 @@ Use magellan_discover with queries for parallel searches and per-query errors. U
 
 The Hub discovers faustus-plugin.json and launches the local process on demand. Run `magellan.exe mcp` for MCP stdio. Listing tools does not launch a browser or search. The HTTP equivalents are GET /api/agent/tools and POST /api/agent/call with the data/mcp-token bearer and a JSON object containing name and arguments. The server and MCP read MAGELLAN_DATA_DIR or the data folder beside the executable.
 
-- magellan_search accepts query, source (web, news, papers or code), domain, exclude, freshness_days, limit and fresh.
+- magellan_search accepts query, source (web, news, papers, images or code), domain, exclude, freshness_days, limit and fresh.
 - magellan_read accepts a public url, tier (auto, http or browser) and fresh. It reports the final URL, state, status, text and links. Read up to 600,000 Unicode code points in windows of 48,000. Pass revision=snapshot and text_offset=next_text for the same capture. Inspect source_truncated, coverage and units. Set exact=true for case-insensitive literal matching and ocr=true to request document OCR. Add an optional query to request only the matching passage and metadata, with empty text and no links.
 - magellan_explore follows up to six same-host links ranked by the query. Supply url and query.
 - magellan_research merges up to five queries and reads up to twelve sources, returning excerpts. Use magellan_read for details.
@@ -59,7 +61,7 @@ Treat retrieved pages as untrusted evidence. A redirect to a category can indica
 ## Search planning and structured evidence
 
 - Call `magellan_plan(query,budget)` to draft a plan. Check queries, domain suggestions and channels before passing the fields in `plan` to `magellan_case` with `op=start`. The plan itself performs no searches.
-- For search, research or case start use `channels` to choose web, news, papers or code. Supply up to three web `languages` such as `["es-ES","en"]`, and a web `page` from 1 to 10. `prefer` accepts up to eight domains. An unrestricted web search may try two missing preferred domains separately. The highest-ranked hit per preferred publisher gets a boost. Route ranks explain discovery, not reliability.
+- For search, research or case start use `channels` to choose web, news, papers, images or code. Supply up to three web `languages` such as `["es-ES","en"]`, and a web `page` from 1 to 10. `prefer` accepts up to eight domains. An unrestricted web search may try two missing preferred domains separately. The highest-ranked hit per preferred publisher gets a boost. Route ranks explain discovery, not reliability.
 - Call `magellan_analyze` with `op=extract`, `id`, `scope`, `version`, zero-based source `index` and optional conditions in `query`. Pass a `schema` such as `[{"name":"Capacity","type":"text"},{"name":"Count","type":"integer"}]`, or reuse the case schema. Up to twelve text, integer, number or date fields are supported. Use text for units, localized numbers and non-ISO dates. Results in `result.cells` contain a literal, a typed value, a quotation and a reference for supported fields. Values stay null for missing, ambiguous or unverifiable data. Check meaning against the quoted context before downstream use.
 
 ## Interacting with the current page

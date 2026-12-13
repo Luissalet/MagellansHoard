@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Imágenes** combines Wikimedia Commons and Openverse. Select a thumbnail for the original file, source page, dimensions and reported attribution. Check the original page before reuse. Filters apply to the current page and match the exact license label, ignoring case. Upload dates do not establish publication dates. The browser requests previews from the two services as results become visible.
+
 **Estudios** combines Crossref, OpenAlex and arXiv, using title, authors and year to rank results. **Código** also searches repository names and shows language, stars and archived status. Results keep available sources when another index fails.
 
 In **Consultar mercado**, enter the English or Spanish Pokémon set name followed by ETB, booster bundle or booster box. TCGdex identifies equivalent names. Slabr’s public sealed product index (20+ tier) supplies dated Cardmarket references by language. Prices older than two days are marked stale. Links identify the product and language. Confirm stock, condition and delivery separately.
@@ -10,7 +12,7 @@ Use **Consultar mercado** with search terms for Google Shopping in Spain or a cl
 
 Local web research, source comparison and versioned reading lists. [Manual en español](README.es.md)
 
-Search the web, news, scholarly works or code. Inspect the final address and readable body, follow matching links on the same host, save notes, monitor pages and export citations. Collections are grouped by the originating application. A collection is an organization aid within one local installation. Search responses share a ten-minute memory cache. Reading uses the family's public web and browser service. A successful read does not establish that a listing is available.
+Search the web, news, images, scholarly works or code. Inspect the final address and readable body, follow matching links on the same host, save notes, monitor pages and export citations. Collections are grouped by the originating application. A collection is an organization aid within one local installation. Search responses share a ten-minute memory cache. Reading uses the family's public web and browser service. A successful read does not establish that a listing is available.
 
 Choose **Navegar** on a public HTTPS source to work with a live screenshot, controls, tab groups, text changes and structured page data. Install Node 22, Chrome and run `npm ci` beside the executable for interactive navigation. Public browsing uses temporary profiles, public IPv4 HTTPS and GET or HEAD requests. Each session expires after eight idle minutes. Set `MAGELLAN_LIVE_BROWSER=1` for the optional external browser smoke test.
 

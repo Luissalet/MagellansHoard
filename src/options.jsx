@@ -2,6 +2,7 @@ import React, { useState } from "react";
 const channels = [
   ["web", "Web"],
   ["news", "Noticias"],
+  ["images", "Imágenes"],
   ["papers", "Estudios"],
   ["code", "Código"],
 ];
@@ -35,7 +36,7 @@ export function SearchOptions() {
         <input name="prefer" placeholder="ejemplo.org, ejemplo.net" />
       </label>
       <label>
-        Página web
+        Página web o de imágenes
         <input type="number" name="page" min="1" max="10" defaultValue="1" />
       </label>
       <details className="combined">

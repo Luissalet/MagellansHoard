@@ -26,6 +26,7 @@ import {
   CaretDown,
   CaretRight,
   Newspaper,
+  Images,
   Trash,
   FolderOpen,
 } from "@phosphor-icons/react";
@@ -52,6 +53,7 @@ const kinds = [
   ["papers", "Estudios", Books],
   ["code", "Código", GithubLogo],
   ["news", "Noticias", Newspaper],
+  ["images", "Imágenes", Images],
 ];
 const stamp = (t) =>
   t
@@ -110,7 +112,15 @@ function Source({ h, active, onPick, children }) {
         {h.engine && <span>{h.engine}</span>}
         {h.minutes > 0 && <ClockCounterClockwise />}
       </small>
+      {h.media?.thumbnail && (
+        <img className="mediaThumb" src={h.media.thumbnail} referrerPolicy="no-referrer"
+          alt="" loading="lazy" onError={e => {e.currentTarget.hidden = true}} />
+      )}
       <strong>{h.title || h.url}</strong>
+      {h.media && <small>{[
+        h.media.width && h.media.height && h.media.width+" × "+h.media.height,
+        h.media.license || "Sin licencia indicada", h.media.creator,
+      ].filter(Boolean).join(" · ")}</small>}
       {h.snippet && <span className="summary">{h.snippet}</span>}
       {h.routes?.length > 0 && (
         <small>
@@ -258,6 +268,11 @@ function App() {
       freshness_days: Number(f.get("days") || 0),
       fresh: f.has("fresh"),
     };
+    if (!advanced && source === "images") {
+      options.min_width = Number(f.get("min_width") || 0);
+      options.min_height = Number(f.get("min_height") || 0);
+      options.image_license = (f.get("image_license") || "").trim();
+    }
     if (advanced) {
       options.queries = queries;
       options.context_chars = Number(f.get("context_chars") || 0);
@@ -537,6 +552,11 @@ function App() {
                         <input type="checkbox" name="fresh" />
                         Omitir caché
                       </label>
+                      {!advanced && source === "images" && <>
+                        <label>Ancho mínimo (px)<input type="number" min="0" max="100000" name="min_width" /></label>
+                        <label>Alto mínimo (px)<input type="number" min="0" max="100000" name="min_height" /></label>
+                        <label>Licencia exacta<input name="image_license" placeholder="CC BY-SA 4.0" maxLength="80" /></label>
+                      </>}
                       <SearchOptions />
                     </div>
                   )}
@@ -805,6 +825,25 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {item.media && (
+                          <figure className="mediaDetails">
+                            {item.media.thumbnail && (
+                              <img key={item.media.thumbnail} src={item.media.thumbnail} alt={item.title}
+                                referrerPolicy="no-referrer" onError={e => {e.currentTarget.hidden = true}} />
+                            )}
+                            <figcaption>
+                              {item.media.creator || "Autor sin identificar"} · {item.media.provider}
+                              <br />
+                              <a href={item.media.url} target="_blank" rel="noopener noreferrer">
+                                Original {item.media.width && item.media.height ? item.media.width+" × "+item.media.height : ""} ↗
+                              </a>{" · "}
+                              {item.media.license_url ?
+                                <a href={item.media.license_url} target="_blank" rel="noopener noreferrer">{item.media.license || "Licencia"} ↗</a>
+                                : item.media.license || "Sin licencia indicada"}
+                              <br />Comprueba la atribución y las condiciones en la página de origen antes de reutilizar la imagen.
+                            </figcaption>
+                          </figure>
+                        )}
                         {saved && (
                           <div className="watch">
                             <label>

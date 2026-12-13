@@ -87,6 +87,37 @@ async function run() {
   await assert.rejects(invoke("lookup"), /changed/);
   const tab = ctx.pages()[0];
   await tab.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      "<button onclick=\"this.textContent='No confirmado'\">Comprobar</button><button onclick=\"this.textContent='Ejecutada'\">Continuar</button>",
+    );
+  });
+  const plan = (expect) => ({
+    op: "recipe_run",
+    id: "demo",
+    steps: [
+      { op: "click", name: "Comprobar", expect },
+      { op: "click", name: "Continuar" },
+    ],
+  });
+  v = await act(plan("Catálogo público"));
+  assert.equal(v.stopped_at, 0);
+  assert(!v.recovery.attempted && item("Comprobar"));
+  v = await act(plan("Confirmado"));
+  assert.equal(v.stopped_at, 0);
+  assert(v.recovery.attempted && item("No confirmado") && item("Continuar"));
+  await assert.rejects(
+    act({
+      ...plan("Confirmado"),
+      op: "recipe_resume",
+      revision: v.revision,
+      value: "verify",
+    }),
+    /missing/,
+  );
+  assert.equal(await tab.getByText("Ejecutada", { exact: true }).count(), 0);
+
+  await tab.evaluate(() => {
     document.cookie = "theme=forest; path=/; Secure";
     localStorage.setItem("palette", "forest");
     sessionStorage.setItem("cursor", "leaf");

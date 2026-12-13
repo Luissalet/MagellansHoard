@@ -1562,7 +1562,6 @@ async function perform(r, job) {
         ].includes(s.op)
       )
         throw Error("Unsupported step");
-      const replacing = !!job.replacement;
       let ref = job.replacement;
       job.replacement = undefined;
       if (!ref && !["wait", "scroll"].includes(s.op)) {
@@ -1586,13 +1585,26 @@ async function perform(r, job) {
         ref = found[0].ref;
       }
       if (s.op === "wait" && !expected) expected = s.value;
-      if (saved && expected && !(await visibleNow(expected))) mode = "verify";
+      if (saved && expected) {
+        if (!expected.trim()) throw Error("Empty expected text");
+        if (s.op !== "wait" && (await visibleNow(expected)))
+          throw Error("Outcome was already visible before the action");
+        mode = "verify";
+      }
       attempted = true;
-      const result = await act({ ...s, ui: r.ui, ref });
-      if (
-        result.verified === false ||
-        (replacing && !(await visibleNow(expected)))
-      )
+      const result = await act({
+        ...s,
+        ui: r.ui,
+        ref,
+        expect: saved ? undefined : s.expect,
+      });
+      if (saved && s.expect) {
+        await focused()
+          .getByText(s.expect, { exact: true })
+          .filter({ visible: true })
+          .first()
+          .waitFor({ state: "visible", timeout: 4000 });
+      } else if (result.verified === false)
         throw Error("Expected text was not visible. Inspect before retrying.");
       steps.push({
         index,

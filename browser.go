@@ -270,6 +270,7 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 			v.log.add(op, r, result)
 			if !wantImage {
 				delete(result, "image")
+				delete(result, "image_sha256")
 			}
 		}
 		if v.log.on || len(v.log.frames) > 0 {

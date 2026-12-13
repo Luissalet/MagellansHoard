@@ -53,7 +53,13 @@ async def run(binary,env):
                 assert rows["data"]["tables"][0]==v["data"]["tables"][0][15:]
                 old=await s.call_tool("magellan_browser",dict(op="table",session=sid,revision="old"))
                 assert old.isError
+                await act("record",session=sid)
+                text=await act("capture",session=sid,image=False)
+                assert "image_sha256" not in text and "image_sha256" not in text["capture"]
+                assert text["timeline"][-1]["image_sha256"]
                 frozen=(await act("dataset",table=0,revision=t["revision"],session=sid))["capture"]
+                assert "image_sha256" not in frozen
+                await act("erase",session=sid)
                 async def case_op(op,**args):
                     value=await s.call_tool("magellan_case",dict(op=op,**args))
                     assert not value.isError,value.content[0].text[:200]
@@ -62,6 +68,7 @@ async def run(binary,env):
                 src=(await case_op("get",id=job["id"]))["sources"][0]
                 assert src["table"]["count"]==t["rows"] and "rows" not in src["table"]
                 archive=await case_op("source",id=job["id"],revision=src["snapshot"])
+                assert "image" not in archive and "image_sha256" not in archive
                 assert archive["table"]["revision"]==t["revision"] and len(archive["table"]["rows"])==t["rows"]
                 preview=(await case_op("preview",id=job["id"],target="nightingale_table",index=0))["preview"]
                 export=json.loads(preview["arguments"]["text"])

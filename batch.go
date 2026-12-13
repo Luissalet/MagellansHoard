@@ -81,6 +81,7 @@ func (e *Engine) readSources(ctx context.Context, r Request, queries []string) (
 				p.Error = "batch deadline exceeded"
 			}
 			r.checkSource(&p)
+			checkPaper(&p, r.PaperTitle)
 			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil

@@ -127,6 +127,9 @@ func (e *Engine) readRound(ctx context.Context, r Request, queries []string, pic
 				p.Warning = "Too little text to establish article content"
 			}
 			r.checkSource(&p)
+			if h.Copy != nil {
+				checkPaper(&p, h.Title)
+			}
 			r.checkDate(&p)
 			e.preview(&p, queries, r.Exact)
 			p.Links = nil

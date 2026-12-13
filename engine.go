@@ -28,6 +28,8 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	PreferPDF        bool           `json:"prefer_open_pdf,omitempty"`
+	PaperTitle       string         `json:"paper_title,omitempty"`
 	IncludeDomains   allowedDomains `json:"include_domains,omitempty"`
 	ExcludeDomains   []string       `json:"exclude_domains,omitempty"`
 	PublishedFrom    string         `json:"published_from,omitempty"`
@@ -112,6 +114,7 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
+	Copy      *paperCopy  `json:"open_pdf,omitempty"`
 	Video     *videoInfo  `json:"video,omitempty"`
 	News      *newsOrigin `json:"news,omitempty"`
 	Media     *imageInfo  `json:"media,omitempty"`
@@ -486,7 +489,7 @@ func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	if r.Limit < 1 {
 		r.Limit = 10
 	}
-	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days, r.language, r.Page, r.MinWidth, r.MinHeight, r.ImageLicense})
+	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days, r.language, r.Page, r.MinWidth, r.MinHeight, r.ImageLicense, r.PreferPDF})
 	key := string(b)
 	e.calls.Add(1)
 	e.mu.Lock()

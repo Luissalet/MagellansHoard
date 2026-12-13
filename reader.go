@@ -205,6 +205,9 @@ func (e *Engine) preview(p *Page, queries []string, exact bool) {
 func validFormat(s string) bool { return s == "" || s == "text" || s == "markdown" }
 func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	var p Page
+	if err := r.paperOptions(); err != nil {
+		return p, err
+	}
 	if err := r.domainRules(); err != nil {
 		return p, err
 	}
@@ -220,12 +223,16 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	}
 	if r.Revision != "" {
 		p, err = e.snapshot(r.Revision, r.URL)
+		if err == nil {
+			checkPaper(&p, r.PaperTitle)
+		}
 		if err == nil && r.Format != "" && (r.Format == "markdown") != (p.Format == "markdown") {
 			return Page{}, fmt.Errorf("format differs from snapshot")
 		}
 	} else {
 		p, err = e.read(ctx, r)
 		if err == nil {
+			checkPaper(&p, r.PaperTitle)
 			e.remember(&p)
 		}
 	}

@@ -270,6 +270,11 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 }
 
 func mergeHit(old *Hit, h Hit) {
+	if old.Copy == nil && h.Copy != nil {
+		old.Copy = h.Copy
+		old.Title = h.Title
+		old.DOI = h.DOI
+	}
 	if h.Video != nil && (old.Video == nil || old.Video.Status == "indexed" && h.Video.Status != "indexed") {
 		old.Video = h.Video
 		old.Published = h.Published

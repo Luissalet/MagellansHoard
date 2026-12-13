@@ -12,6 +12,8 @@ import (
 )
 
 type Page struct {
+	TitlePage   int          `json:"title_page,omitempty"`
+	PaperTitle  string       `json:"matched_paper_title,omitempty"`
 	ResolvedDOI string       `json:"resolved_doi,omitempty"`
 	Tracks      []mediaTrack `json:"tracks,omitempty"`
 	Cues        []cue        `json:"cues,omitempty"`
@@ -338,6 +340,15 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	if !validFormat(r.Format) {
 		return nil, fmt.Errorf("use text or markdown")
+	}
+	if err := r.paperOptions(); err != nil {
+		return nil, err
+	}
+	if r.PaperTitle != "" && len(r.URLs) != 1 {
+		return nil, fmt.Errorf("paper_title requires one direct URL")
+	}
+	if r.PreferPDF && r.URLs != nil {
+		return nil, fmt.Errorf("prefer_open_pdf applies only to discovery")
 	}
 	if r.CoverQueries && r.ReadBudget == 0 {
 		return nil, fmt.Errorf("cover_queries requires read_budget for discovery")

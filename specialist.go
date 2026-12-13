@@ -56,6 +56,9 @@ func (e *Engine) specialist(ctx context.Context, r Request, providers ...lookup)
 			break
 		}
 	}
+	if r.Source == "papers" && r.PreferPDF {
+		preferPapers(items)
+	}
 	result := rank(items, r, errors)
 	if r.Source == "papers" || r.Source == "videos" {
 		query := words(r.Query)
@@ -130,7 +133,8 @@ func (e *Engine) openAlex(ctx context.Context, r Request) ([]Hit, error) {
 	var data struct {
 		Results []struct {
 			Title, DOI  string
-			Date        string `json:"publication_date"`
+			Best        openLocation `json:"best_oa_location"`
+			Date        string       `json:"publication_date"`
 			Authorships []struct {
 				Author struct {
 					Name string `json:"display_name"`
@@ -144,7 +148,7 @@ func (e *Engine) openAlex(ctx context.Context, r Request) ([]Hit, error) {
 			} `json:"primary_location"`
 		}
 	}
-	params := url.Values{"search": {r.Query}, "select": {"title,doi,publication_date,primary_location,authorships"}, "per_page": {"20"}, "page": {fmt.Sprint(max(1, r.Page))}}
+	params := url.Values{"search": {r.Query}, "select": {"title,doi,publication_date,primary_location,authorships,best_oa_location"}, "per_page": {"20"}, "page": {fmt.Sprint(max(1, r.Page))}}
 	if r.Days > 0 {
 		params.Set("filter", "from_publication_date:"+time.Now().UTC().AddDate(0, 0, -r.Days).Format(time.DateOnly))
 	}
@@ -159,7 +163,11 @@ func (e *Engine) openAlex(ctx context.Context, r Request) ([]Hit, error) {
 				authors = append(authors, a.Author.Name)
 			}
 		}
-		hits = append(hits, paperHit(x.Title, x.DOI, x.Location.URL, x.Date, "openalex", x.Location.Source.Name, authors))
+		hit := paperHit(x.Title, x.DOI, x.Location.URL, x.Date, "openalex", x.Location.Source.Name, authors)
+		if r.PreferPDF {
+			hit.preferCopy(x.Best)
+		}
+		hits = append(hits, hit)
 	}
 	return hits, nil
 }

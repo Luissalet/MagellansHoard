@@ -311,7 +311,7 @@ function App() {
     const p = data?.pages?.find((p) => p.url === h.url);
     if (
       tab !== "search" ||
-      (existing && !data?.resolveDOI && !data?.domainRules && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
+      (existing && !h.open_pdf && !data?.resolveDOI && !data?.domainRules && !data?.publication_window && !p?.passages?.length && !p?.snapshot)
     ) {
       run(
         "Abriendo fuente",
@@ -321,7 +321,7 @@ function App() {
       return;
     }
     if (p) read({ ...p, excerpt: true });
-    else run("Leyendo página", () => api("read", { url: h.url, resolve_doi:resolveDOI,...sourceRules }), showReading);
+    else run("Leyendo página", () => api("read", { url: h.url, paper_title:h.open_pdf?h.title:undefined, resolve_doi:resolveDOI,...sourceRules }), showReading);
   }
   async function search(e) {
     e.preventDefault();
@@ -385,6 +385,7 @@ function App() {
       options.queries = queries;
       options.read_budget = Number(f.get("read_budget") || 0);
       options.cover_queries = f.has("cover_queries");
+      options.prefer_open_pdf = f.has("prefer_open_pdf");
       options.resolve_doi = f.has("resolve_doi");
       options.format = format;
       options.context_chars = Number(f.get("context_chars") || 0);
@@ -395,7 +396,7 @@ function App() {
       (v) => {
         set({...v,domainRules,resolveDOI});
         if (v.pages?.length) {
-          const first = v.publication_window ? Math.max(0,v.pages.findIndex(p=>p.state==="readable")) : 0;
+          const first = v.publication_window || options.prefer_open_pdf ? Math.max(0,v.pages.findIndex(p=>p.state==="readable")) : 0;
           pick(v.hits[first]);
           read({ ...v.pages[first], excerpt: true });
         }
@@ -429,9 +430,9 @@ function App() {
   }
   function refresh(tier = "auto") {
     rev(0);
-    if (dateWindow || (resolveDOI && data.pages?.length)) {
+    if (dateWindow || ((item.open_pdf || resolveDOI) && data?.pages?.length)) {
       run(dateWindow?"Comprobando publicación":"Leyendo página", () => api("research", {
-        urls: [item.url], queries:data.queries || [], fresh:true, tier,resolve_doi:resolveDOI,...data.domainRules,
+        urls: [item.url], queries:data.queries || [], paper_title:item.open_pdf?item.title:undefined, fresh:true, tier,resolve_doi:resolveDOI,...data.domainRules,
         format:page?.format==="markdown"?"markdown":"text",
         published_from:dateWindow?.from, published_through:dateWindow?.through,
       }), result=>{
@@ -440,7 +441,7 @@ function App() {
         const pages=data.pages.map(p=>p.url===item.url?next:p);
         const states={};
         for(const p of pages) states[p.state]=(states[p.state]||0)+1;
-        const hit={...item,snippet:"",title:next.title||item.title};
+        const hit={...item,snippet:"",title:item.open_pdf?item.title:next.title||item.title};
         set({...data,pages,hits:data.hits.map(h=>h.url===item.url?hit:h),context:undefined,
           states:data.states?states:undefined,publication_window:dateWindow?{...dateWindow,states}:undefined});
         pick(hit);
@@ -658,6 +659,7 @@ function App() {
                         </select>
                       </label>
                       <label className="runbar"><input type="checkbox" name="cover_queries"/>Priorizar consultas sin coincidencias al buscar</label>
+                      <label className="runbar"><input type="checkbox" name="prefer_open_pdf"/>En Estudios, priorizar documentos abiertos y cotejar el título</label>
                       <label className="runbar"><input type="checkbox" name="resolve_doi"/>Leer destinos DOI si la página declara el mismo identificador</label>
                       <div className="publicationDates">
                         <label>Publicado desde<input type="date" name="published_from"/></label>
@@ -1010,6 +1012,10 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
+                        {item.open_pdf && <p className="providers">
+                          Documento abierto según {item.open_pdf.index} · {[item.open_pdf.version,item.open_pdf.license,item.doi].filter(Boolean).join(" · ")}
+                          <br/>{view?.matched_paper_title?"Título cotejado en la página "+view.title_page:"Título sin confirmar"}
+                        </p>}
                         {dateWindow && <p className="caution">
                           {state==="readable"?"Publicación dentro del periodo.":"Fuente excluida de las citas."} {dateWindow.from||"…"} – {dateWindow.through||"…"}
                         </p>}

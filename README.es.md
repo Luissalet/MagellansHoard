@@ -52,6 +52,8 @@ Pulsa **Guardar en expediente** en el lector o abre **Expedientes** y escribe ha
 
 Cada celda abre el contexto de la primera línea que contiene el campo. Una frase distinta se marca para revisión. Compara los fragmentos antes de interpretar una discrepancia. El recuento de dominios y textos distintos permite detectar copias literales. Una coincidencia de palabras puede ser solo un indicio.
 
+En **Cobertura**, un grupo reúne fuentes del mismo dominio o con texto coincidente. Una posible republicación indica solapamiento alto de secuencias de cinco palabras. Revisa la procedencia antes de contar confirmaciones independientes. **Informe Markdown** e **Informe JSON** incluyen el estado de cada pregunta, variantes y citas de la edición elegida. En los cambios de un campo, abre el fragmento anterior y el actual para ver qué entregas conviene revisar.
+
 En **Analizar la edición**, escribe la afirmación que quieres comprobar y pulsa **Contrastar citas**. Se envían fragmentos al modelo del Hub. Magellan coteja cada cita con la edición original y permite volver a su contexto. Revisa si las condiciones son comparables y si la interpretación se sostiene.
 
 Para leer un gráfico, usa **Navegar**, sitúa el gráfico en pantalla y elige **Leer fuente → Guardar en expediente**. Selecciona la captura en **Material**. Arrastra para delimitar la zona y pulsa **Interpretar gráfico**. Compara los valores detectados y las estimaciones con la imagen guardada. Puedes descargar el análisis o repetirlo.

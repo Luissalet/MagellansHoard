@@ -130,6 +130,17 @@ func TestCaseLifecycle(t *testing.T) {
 	if len(c.Deltas) != 1 || len(c.Deltas[0].Deliveries) != 1 || c.Findings[0].Status != "review" || c.Status != "partial" {
 		t.Fatalf("missing conflict %+v", c)
 	}
+	if c.Deltas[0].OldRef != ref {
+		t.Fatal("old quote not preserved")
+	}
+	delta, err := e.resolveEvidence(Request{Ref: c.Deltas[0].NewRef})
+	if err != nil || delta.(M)["version"] != 2 || delta.(M)["quote"] != "Precio 30 EUR" {
+		t.Fatal("new quote", err)
+	}
+	report := invoke(Request{Op: "report", ID: id, Version: 1}).(M)
+	if report["version"] != 1 || report["rows"].([]M)[0]["status"] != "matched" {
+		t.Fatal("historic report")
+	}
 	page := invoke(Request{Op: "source", ID: id, Index: 1, Revision: old}).(Page)
 	if !strings.Contains(page.Text, "20 EUR") {
 		t.Fatal("historic source changed")

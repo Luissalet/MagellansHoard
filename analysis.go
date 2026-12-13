@@ -36,6 +36,7 @@ type observation struct {
 	Basis string `json:"basis"`
 }
 type verdict struct {
+	Groups      [][]int        `json:"source_groups,omitempty"`
 	Cells       []cell         `json:"cells,omitempty"`
 	Status      string         `json:"status"`
 	Explanation string         `json:"explanation"`
@@ -304,6 +305,15 @@ func (e *Engine) judge(ctx context.Context, a *assessment, c dossier) error {
 		v.Status = "insufficient"
 		v.Explanation = "Faltan citas literales verificables para sostener una conclusión."
 	}
+	indices := []int{}
+	quoted := map[int]string{}
+	for _, q := range v.Citations {
+		if _, seen := quoted[q.Source]; !seen {
+			indices = append(indices, q.Source)
+		}
+		quoted[q.Source] += q.Text + " "
+	}
+	v.Groups = c.groups(indices, quoted)
 	a.Result = v
 	return nil
 }

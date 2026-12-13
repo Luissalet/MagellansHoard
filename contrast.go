@@ -6,15 +6,18 @@ import (
 )
 
 type Finding struct {
-	Kind     string `json:"kind"`
-	Question string `json:"question"`
-	Status   string `json:"status"`
-	Matches  []int  `json:"sources"`
-	Leads    []int  `json:"leads,omitempty"`
-	Domains  int    `json:"distinct_domains"`
-	Excerpts int    `json:"distinct_excerpts"`
+	Groups   [][]int `json:"source_groups"`
+	Kind     string  `json:"kind"`
+	Question string  `json:"question"`
+	Status   string  `json:"status"`
+	Matches  []int   `json:"sources"`
+	Leads    []int   `json:"leads,omitempty"`
+	Domains  int     `json:"distinct_domains"`
+	Excerpts int     `json:"distinct_excerpts"`
 }
 type Delta struct {
+	OldRef     string   `json:"old_ref,omitempty"`
+	NewRef     string   `json:"new_ref,omitempty"`
 	Field      string   `json:"field"`
 	Before     string   `json:"before"`
 	After      string   `json:"after"`
@@ -35,6 +38,7 @@ func (c *dossier) contrast() []Finding {
 		}
 		for i, q := range names {
 			r := Finding{Kind: kind, Question: q, Status: "missing", Matches: []int{}}
+			bySource := map[int]string{}
 			domains, quotes := map[string]bool{}, map[string]bool{}
 			for j, s := range c.Sources {
 				if s.State != "readable" {
@@ -59,12 +63,13 @@ func (c *dossier) contrast() []Finding {
 					continue
 				}
 				r.Matches = append(r.Matches, j)
-				if s.Duplicate != "" {
-					continue
+				bySource[j] = quote
+				if s.Duplicate == "" {
+					domains[s.Publisher] = true
 				}
-				domains[s.Publisher] = true
 				quotes[strings.ToLower(clean(quote))] = true
 			}
+			r.Groups = c.groups(r.Matches, bySource)
 			r.Domains = len(domains)
 			r.Excerpts = len(quotes)
 			if len(r.Leads) > 0 {
@@ -87,6 +92,13 @@ func (c *dossier) changed(old, s source, label, before, after string) {
 		return
 	}
 	d := Delta{Field: label, Before: before, After: after, Old: old.Snapshot, New: s.Snapshot, URL: s.URL}
+	if start, end, ok := old.rangeOf(label, before); ok {
+		prior := dossier{ID: c.ID, Version: c.Version - 1}
+		d.OldRef = prior.reference(old.Snapshot, start, end)
+	}
+	if start, end, ok := s.rangeOf(label, after); ok {
+		d.NewRef = c.reference(s.Snapshot, start, end)
+	}
 	for _, dest := range c.Deliveries {
 		if dest.URL == s.URL && (dest.Field == label || label == "texto" || label == "estado") {
 			d.Deliveries = append(d.Deliveries, fmt.Sprintf("%s · %s · v%d", dest.Target, dest.Project, dest.Version))

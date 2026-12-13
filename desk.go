@@ -35,6 +35,7 @@ type candidate struct {
 	Depth  int    `json:"depth"`
 }
 type source struct {
+	Related []overlap `json:"similar_to,omitempty"`
 	Page
 	Engine    string `json:"engine"`
 	Publisher string `json:"publisher"`
@@ -213,6 +214,18 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			c.Status = "paused"
 		}
 		switch r.Op {
+		case "report":
+			if r.Version != 0 && r.Version != c.Version {
+				var prior dossier
+				if r.Version < 1 || r.Version > c.Version || e.loadRecord("history", versionKey(c.ID, r.Version), &prior) != nil || prior.Scope != c.Scope || prior.ID != c.ID || prior.Version != r.Version {
+					return nil, fmt.Errorf("edition unavailable")
+				}
+				c = prior
+			}
+			if c.Status == "running" {
+				return nil, fmt.Errorf("wait for a checkpoint")
+			}
+			return c.report(), nil
 		case "brief":
 			return M{"id": c.ID, "version": c.Version, "status": c.Status, "stop_reason": c.Stop, "read": len(c.Sources), "pending": len(c.Queue), "findings": c.Findings, "changes": c.Changes, "issues": c.Issues}, nil
 		case "get":
@@ -544,6 +557,7 @@ func (e *Engine) runCase(ctx context.Context, c dossier) {
 	if ctx.Err() != nil {
 		return
 	}
+	e.compareSources(&c)
 	c.Status = "complete"
 	c.Stop = "exhausted"
 	if len(c.Queue) > 0 {

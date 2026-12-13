@@ -30,6 +30,8 @@ In a new investigation, select **Planificar con el modelo del Hub** to prepare e
 
 In **Expedientes**, start a bounded investigation with up to five queries or supply fixed addresses. Compare literal fields, inspect each quote in its original edition, pause and continue, or watch for later changes. Distinct excerpts and domains help identify repetition. Differences need review. Document reading uses Kafka through the Hub, with optional OCR. Public files are limited to 25 MB and 100 pages.
 
+In **Cobertura**, groups flag common domains, likely republication and long shared quotes. Verify independent authorship before relying on a group count. **Informe Markdown** and **Informe JSON** export the selected edition with question status, variants and evidence links. Open both sides of a field change to check affected deliveries.
+
 Use **Grabar recorrido** to record public actions with optional visible text checks. Replay from a fresh session in **Expedientes**. Use **Guardar pestañas** for a text snapshot of distinct tab addresses. Single live captures can include a screenshot. Later editions reread public URLs. Each investigation stores its editions locally. Preview a selected passage before confirming a delivery through the Hub.
 
 Select **Contrastar citas** to compare evidence through the Hub model. Quotes are checked against the exact text of the selected edition. To examine a chart, save a live capture to an investigation, select the image and drag across the chart. Review estimated values against the original before using them.

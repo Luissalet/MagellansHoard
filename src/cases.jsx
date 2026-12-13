@@ -44,15 +44,76 @@ const split = (s, separator = "\n") =>
     .split(separator)
     .map((x) => x.trim())
     .filter(Boolean);
-const saveJSON = (name, data) => {
+const saveJSON = (name, data) =>
+  saveText(name + ".json", JSON.stringify(data, null, 2), "application/json");
+const saveText = (name, data, type) => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-  );
-  link.download = name + ".json";
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+function markdown(report) {
+  const plain = (s) =>
+    String(s)
+      .replace(/\s+/gu, " ")
+      .replace(/[\\`*_{}[\]()#+.!|<>~&$-]/gu, "\\$&");
+  const lines = [
+    "# " + plain(report.title),
+    "Edición " +
+      report.version +
+      " · " +
+      (names[report.status] || report.status),
+    report.notice,
+  ];
+  for (const row of report.rows) {
+    lines.push(
+      "## " + plain(row.question),
+      (statuses[row.status] || row.status) +
+        (row.group_count != null
+          ? " · Grupos de fuentes " + row.group_count
+          : ""),
+    );
+    for (const item of row.citations) {
+      const ids = [item.source, ...(item.also || [])]
+        .map((i) => i + 1)
+        .join(", ");
+      lines.push(
+        "> " + plain(item.quote),
+        "[Ver cita](" +
+          item.ref +
+          ") · Grupo " +
+          item.group +
+          " · Fuentes " +
+          ids,
+      );
+    }
+    if (row.leads?.length)
+      lines.push("Solo indicios en " + row.leads.map((i) => i + 1).join(", "));
+  }
+  if (report.deltas?.length) lines.push("## Cambios");
+  for (const d of report.deltas || []) {
+    lines.push("### " + plain(d.field) + " · " + plain(d.url));
+    for (const [label, text, ref] of [
+      ["Antes", d.before, d.old_ref],
+      ["Ahora", d.after, d.new_ref],
+    ])
+      lines.push(
+        (ref ? "[" + label + "](" + ref + ")" : label) +
+          " · " +
+          plain(text || "Sin dato"),
+      );
+    for (const target of d.deliveries || [])
+      lines.push("Revisar entrega a " + plain(target));
+  }
+  lines.push(
+    "## Fuentes",
+    ...report.urls.map((url, i) => i + 1 + ". " + plain(url)),
+  );
+  if (report.issues?.length)
+    lines.push("## Avisos", ...report.issues.map(plain));
+  return lines.join("\n\n") + "\n";
+}
 export function Cases({ api, scope, openLive, initial, clearInitial }) {
   const [rows, list] = useState([]),
     [current, set] = useState(null),
@@ -181,6 +242,30 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
       clearInitial();
       await refresh(job.id);
       window.scrollTo(0, 0);
+    });
+  }
+  function report(format) {
+    run(async () => {
+      const result = await call("report", { id: c.id, version: c.version });
+      const filename = "magellan-" + c.id + "-v" + c.version;
+      if (format === "md")
+        saveText(
+          filename + ".md",
+          markdown(result),
+          "text/markdown;charset=utf-8",
+        );
+      else saveJSON(filename, result);
+    });
+  }
+  function showChange(ref, snapshot, index) {
+    if (!ref) return showSource({ snapshot }, 0, index);
+    run(async () => {
+      const record = await api("evidence", { ref, scope });
+      view({
+        ...record.source,
+        edition: record.version,
+        highlight: [record.start, record.end],
+      });
     });
   }
   function showSource(s, start = 0, index = c.version, highlight = null) {
@@ -546,6 +631,16 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   )}
                 </>
               )}
+              {c.status !== "running" && (
+                <>
+                  <button disabled={busy} onClick={() => report("md")}>
+                    Informe Markdown
+                  </button>
+                  <button disabled={busy} onClick={() => report("json")}>
+                    Informe JSON
+                  </button>
+                </>
+              )}
               <button onClick={() => saveJSON("magellan-" + c.id, c)}>
                 <FileText />
                 Exportar
@@ -580,11 +675,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                       {d.old_snapshot && (
                         <button
                           onClick={() =>
-                            showSource(
-                              { snapshot: d.old_snapshot },
-                              0,
-                              c.version - 1,
-                            )
+                            showChange(d.old_ref, d.old_snapshot, c.version - 1)
                           }
                         >
                           Abrir anterior
@@ -596,7 +687,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                       {d.new_snapshot && (
                         <button
                           onClick={() =>
-                            showSource({ snapshot: d.new_snapshot })
+                            showChange(d.new_ref, d.new_snapshot, c.version)
                           }
                         >
                           Abrir actual
@@ -617,31 +708,47 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   <div key={i}>
                     <strong>{f.question}</strong>
                     <span>
-                      {statuses[f.status]} · {f.distinct_domains}{" "}
+                      {statuses[f.status]} ·{" "}
+                      {f.source_groups && (
+                        <>
+                          {f.source_groups.length}{" "}
+                          {f.source_groups.length === 1 ? "grupo" : "grupos"}{" "}
+                          ·{" "}
+                        </>
+                      )}
+                      {f.distinct_domains}{" "}
                       {f.distinct_domains === 1 ? "dominio" : "dominios"} ·{" "}
                       {f.distinct_excerpts}{" "}
                       {f.distinct_excerpts === 1 ? "texto" : "textos"}
                     </span>
                     <span>
-                      {[...f.sources, ...(f.leads || [])].map((j) => (
-                        <button
-                          key={j}
-                          onClick={() =>
-                            document
-                              .getElementById("source" + j)
-                              ?.scrollIntoView()
-                          }
-                        >
-                          {j + 1}
-                        </button>
+                      {[
+                        ...(f.source_groups || [f.sources]),
+                        ...(f.leads || []).map((j) => [j]),
+                      ].map((group, n) => (
+                        <span className="sourceGroup" key={n}>
+                          {group.map((j) => (
+                            <button
+                              key={j}
+                              onClick={() =>
+                                document
+                                  .getElementById("source" + j)
+                                  ?.scrollIntoView()
+                              }
+                            >
+                              {j + 1}
+                            </button>
+                          ))}
+                        </span>
                       ))}
                     </span>
                   </div>
                 ))}
                 <p>
-                  Los recuentos agrupan las copias literales. Comprueba en
-                  contexto si dos fuentes son independientes y si respaldan la
-                  afirmación.
+                  Un grupo reúne coincidencias por dominio, texto similar o cita
+                  extensa compartida. Los indicios se muestran aparte. Comprueba
+                  en contexto si dos fuentes son independientes y si respaldan
+                  la afirmación.
                 </p>
               </div>
             )}
@@ -719,6 +826,12 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     <ArrowSquareOut />
                   </a>
                 </h2>
+                {s.similar_to?.map((rel) => (
+                  <p key={rel.source}>
+                    Posible republicación · {rel.percent}% de coincidencia en
+                    secuencias de palabras con la fuente {rel.source + 1}
+                  </p>
+                ))}
                 {s.duplicate_of && (
                   <p>Contenido repetido de {s.duplicate_of}</p>
                 )}

@@ -292,6 +292,16 @@ export function Analysis({ api, scope, c, showSource, download }) {
               {labels[v.status]} · {a.question}
             </summary>
             <p>{v.explanation}</p>
+            {v.source_groups?.some((g) => g.length > 1) && (
+              <p>
+                Posible dependencia entre fuentes. Revisa el origen común de{" "}
+                {v.source_groups
+                  .filter((g) => g.length > 1)
+                  .map((g) => g.map((i) => i + 1).join(", "))
+                  .join(" · ")}
+                .
+              </p>
+            )}
             {v.cells && (
               <div className="matrix">
                 <table>

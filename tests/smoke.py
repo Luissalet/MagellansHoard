@@ -48,6 +48,11 @@ class Source(BaseHTTPRequestHandler):
                 self.answer({"ok":True,"model":"test","json":{"status":"single","explanation":"Medición documentada.","citations":[{"id":1,"quote":"cartografía abisal mide profundidades"}]}})
             return
         assert self.path=="/api/web/fetch" and body["profile"]=="public"
+        if body["url"].endswith("/release"):
+            extra="Distribución "+body["url"].split("/")[2]
+            text=extra+"\n"+" ".join(f"palabra{n}" for n in range(160))+"\nPrecio 20 EUR\n"+extra
+            self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],"extract":{"title":extra,"text":text}})
+            return
         self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],
                      "extract":{"title":"Cartografía de los océanos","text":BODY}})
 
@@ -78,6 +83,17 @@ async def tools(binary,env):
             assert cell["value"]=="profundidades"
             evidence=await invoke("evidence",ref=cell["ref"])
             assert evidence["quote"]==cell["citation"]["text"]
+            survey=await invoke("case",op="start",scope="sources",urls=[f"https://diario{i}.org/release" for i in range(5)],fields=["Precio","Entrega"])
+            for _ in range(60):
+                edition=await invoke("case",op="get",id=survey["id"],scope="sources")
+                if edition["status"]!="running":break
+                await asyncio.sleep(.2)
+            report=await invoke("case",op="report",id=survey["id"],scope="sources",version=1)
+            price,missing=report["rows"]
+            assert price["group_count"]==1 and price["citations"][0]["also"]==[1,2,3,4],report
+            assert missing["status"]=="missing" and not missing["citations"]
+            assert (await invoke("evidence",ref=price["citations"][0]["ref"]))["quote"]=="Precio 20 EUR"
+            print("Case vs grouped report (UTF-8)",*[len(json.dumps(v,ensure_ascii=False,separators=(",",":")).encode()) for v in (edition,report)])
             merged=await invoke("search",query="océanos",languages=["es-ES","en"],prefer=["example.org"])
             assert merged["hits"][0]["preferred"] and len(merged["hits"][0]["routes"])==2
             await invoke("map",url="https://example.org/map")
@@ -262,6 +278,12 @@ def check():
                     shot("typed")
                     p.evaluate("window.scrollTo(0,0)")
                     shot("case")
+                    for label in ("Markdown","JSON"):
+                        with p.expect_download() as save:
+                            p.get_by_role("button",name="Informe "+label,exact=True).click()
+                        data=save.value.path().read_text(encoding="utf-8")
+                        assert "hoard://magellan/evidence/" in data and "Inexistente" in data
+                        if label=="JSON":assert json.loads(data)["version"]==1
                     p.get_by_role("button",name="Preparar entrega").first.click()
                     p.get_by_role("button",name="Ver entrega").click()
                     expect(p.locator(".invest pre")).to_contain_text("SHA-256")

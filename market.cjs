@@ -69,7 +69,7 @@ async function collect(p,provider) {
       cards.slice(0,150).flatMap(card=>{
         if(!card.getClientRects().length) return [];
         const title=card.querySelector('h3,[role=heading],[data-attrid=title]')?.innerText?.trim();
-        const lines=card.innerText.split("\n").map(x=>x.trim()).filter(x=>/€|EUR/i.test(x));
+        const lines=card.innerText.split("\n").map(x=>x.trim()).filter(Boolean);
         if(!title || !lines.length) return [];
         const urls=[...card.querySelectorAll("a[href]")].map(a=>new URL(a.href))
           .filter(u=>u.protocol==="https:" && !u.username && !u.password && !/(^|\.)google\.(es|com)$/.test(u.hostname));
@@ -77,8 +77,13 @@ async function collect(p,provider) {
       }));
     const unique=new Map();
     for(const {title,lines,url} of rows){
-      const amounts=[...new Set(lines.map(euro).filter(Boolean))];
-      if(amounts.length===1)unique.set([title,url,amounts[0]].join("|"),{title,url,price:amounts[0]});
+      // Any unexplained second amount can be the item itself. Never promote a fee.
+      const shipping=/\b(envio|entrega|portes?|shipping|delivery|transport(e)?|gastos)\b/i;
+      const amounts=lines.filter(x=>/€|\bEUR\b/i.test(x));
+      const price=euro(amounts[0]);
+      if(!price || lines.slice(0,lines.indexOf(amounts[0])).some(x=>shipping.test(fold(x)))) continue;
+      if(amounts.slice(1).some(x=>!shipping.test(fold(x)) || (x.match(/€|\bEUR\b/gi)||[]).length!==1)) continue;
+      unique.set([title,url,price].join("|"),{title,url,price});
     }
     return {items:[...unique.values()].slice(0,20)};
   }

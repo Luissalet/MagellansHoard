@@ -1,3 +1,4 @@
+import { SearchOptions, searchOptions, Planner, FieldEditor } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -63,9 +64,11 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
   const [archive, view] = useState(null),
     [historic, edition] = useState(null),
     [recipes, procedures] = useState([]);
+  const [schema, editSchema] = useState([]);
   const seq = useRef(0);
   const call = (op, args = {}) => api("case", { op, scope, ...args });
   function clear() {
+    editSchema([]);
     select(null);
     show(null);
     view(null);
@@ -163,6 +166,8 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             : "",
         revisions: initial?.captures?.map((p) => p.snapshot),
         fields: split(f.get("fields"), ","),
+        schema,
+        ...searchOptions(f, f.get("source")),
         budget: Number(f.get("budget")),
         depth: Number(f.get("depth")),
         source: f.get("source"),
@@ -306,6 +311,9 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               investigación empezará en esas páginas y omitirá la búsqueda
               general.
             </p>
+            {!initial && (
+              <Planner api={api} busy={busy} run={run} apply={editSchema} />
+            )}
             {initial && (
               <p>
                 El expediente conservará el texto capturado y, si está
@@ -385,6 +393,19 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 </select>
               </label>
             </div>
+            <details className="planner">
+              <summary>Idiomas, dominios y fuentes</summary>
+              <div className="parameters">
+                <SearchOptions />
+              </div>
+            </details>
+            <details className="planner" open={schema.length > 0}>
+              <summary>Campos con tipo para la extracción</summary>
+              <p>
+                Guarda la estructura que podrás aplicar a las fuentes leídas.
+              </p>
+              <FieldEditor schema={schema} change={editSchema} />
+            </details>
             <label className="check">
               <input type="checkbox" name="exact" />
               Buscar frases exactas

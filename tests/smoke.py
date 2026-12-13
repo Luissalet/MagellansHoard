@@ -34,7 +34,14 @@ class Source(BaseHTTPRequestHandler):
     def do_POST(self):
         body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path=="/api/link/chat":
-            if body["capability"]=="vision":
+            prompt=body["messages"][0]["content"]
+            if "plan de búsquedas" in prompt:
+                self.answer({"ok":True,"model":"test","json":{"title":"Medir profundidades","queries":["cartografía abisal","profundidades"],"schema":[{"name":"Medición","type":"text"}],"languages":["es-ES","en"],"channels":["web"]}})
+            elif "Extrae datos" in prompt:
+                req=json.loads(body["messages"][1]["content"])
+                idx=next(q["id"] for q in req["excerpts"] if "cartografía abisal mide profundidades" in q["text"])
+                self.answer({"ok":True,"model":"test","json":{"cells":[{"field":1,"id":idx,"literal":"profundidades","quote":"cartografía abisal mide profundidades"}]}})
+            elif body["capability"]=="vision":
                 assert body["images"]
                 self.answer({"ok":True,"model":"test","json":{"status":"insufficient","explanation":"No hay gráfico."}})
             else:
@@ -64,6 +71,15 @@ async def tools(binary,env):
             check=await invoke("analyze",op="contrast",scope="demo",id=job["id"],query="cartografía abisal")
             assert check["result"]["status"]=="single"
             assert (await invoke("analyze",op="list",scope="demo",id=job["id"]))["items"][0]["revision"]==check["revision"]
+            plan=(await invoke("plan",query="¿Qué mide la cartografía?"))["plan"]
+            assert plan["queries"] and plan["schema"]
+            typed=await invoke("analyze",op="extract",scope="demo",id=job["id"],index=0,schema=plan["schema"])
+            cell=typed["result"]["cells"][0]
+            assert cell["value"]=="profundidades"
+            evidence=await invoke("evidence",ref=cell["ref"])
+            assert evidence["quote"]==cell["citation"]["text"]
+            merged=await invoke("search",query="océanos",languages=["es-ES","en"],prefer=["example.org"])
+            assert merged["hits"][0]["preferred"] and len(merged["hits"][0]["routes"])==2
             await invoke("map",url="https://example.org/map")
             rec=await invoke("recipe",op="save",title="Map",url="https://example.org",steps=[dict(op="wait",value="Learn more")])
             assert (await invoke("recipe",op="list"))["items"][0]["id"]==rec["id"]
@@ -141,6 +157,15 @@ def check():
                     p.get_by_role("heading",name="¿Qué quieres investigar?").wait_for()
                     p.evaluate("document.fonts.ready")
                     shot("home")
+                    p.get_by_role("button",name="Expedientes",exact=True).click()
+                    p.locator("summary",has_text="Planificar con el modelo").click()
+                    p.get_by_label("Pregunta de investigación").fill("¿Qué mide la cartografía abisal?")
+                    p.get_by_role("button",name="Proponer plan").click()
+                    p.get_by_role("button",name="Usar plan en el formulario").click()
+                    expect(p.locator(".invest textarea[name=queries]")).to_have_value("cartografía abisal\nprofundidades")
+                    expect(p.get_by_label("Campo 1",exact=True)).to_have_value("Medición")
+                    shot("planner")
+                    p.goto(url+"/?scope=demo")
                     p.get_by_role("button",name="Contrastar",exact=True).click()
                     p.get_by_label("Consulta",exact=True).fill("cartografia abisal")
                     p.get_by_role("button",name="Investigar",exact=True).click()
@@ -163,6 +188,13 @@ def check():
                     p.locator(".analysis button",has_text="Ver contexto").click()
                     expect(p.locator(".edition")).to_contain_text("mide profundidades")
                     p.get_by_role("button",name="Cerrar lectura").click()
+                    p.locator("summary",has_text="Extraer datos con citas").click()
+                    p.get_by_role("button",name="Extraer campos",exact=True).click()
+                    expect(p.locator(".analysis .matrix")).to_contain_text("Sin confirmar")
+                    p.locator(".analysis .matrix button").first.click()
+                    expect(p.locator(".edition mark")).to_contain_text("mide profundidades")
+                    p.get_by_role("button",name="Cerrar lectura").click()
+                    shot("typed")
                     p.evaluate("window.scrollTo(0,0)")
                     shot("case")
                     p.get_by_role("button",name="Preparar entrega").first.click()
@@ -236,7 +268,7 @@ def check():
                         p.get_by_role("button",name="Leer fuente").click(timeout=30000)
                         p.get_by_role("button",name="Guardar en expediente").click()
                         p.get_by_role("button",name="Iniciar investigación").click()
-                        p.locator(".analysis select").select_option("0")
+                        p.locator(".analysis > form select").select_option("0")
                         img=p.locator(".crop img")
                         expect(img).to_be_visible()
                         img.scroll_into_view_if_needed()

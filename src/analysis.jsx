@@ -1,3 +1,4 @@
+import { FieldEditor } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowsClockwise,
@@ -7,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 
 const labels = {
+  extract: "Campos extraídos",
   conflict: "Posible contradicción",
   agreement: "Coincidencia entre fuentes",
   different_context: "Condiciones diferentes",
@@ -91,6 +93,11 @@ export function Analysis({ api, scope, c, showSource, download }) {
     ),
     [image, preview] = useState(""),
     [box, crop] = useState(null);
+  const [schema, edit] = useState(
+    c.plan.schema?.length
+      ? c.plan.schema
+      : (c.plan.fields || []).map((name) => ({ name, type: "text" })),
+  );
   const base = { scope, id: c.id, version: c.version };
   const images = c.sources
     .map((s, i) => ({ ...s, i }))
@@ -225,6 +232,57 @@ export function Analysis({ api, scope, c, showSource, download }) {
           </div>
         </fieldset>
       </form>
+      {haveText && (
+        <details className="extractor">
+          <summary>Extraer datos con citas</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.target);
+              send({
+                op: "extract",
+                query: f.get("question"),
+                index: Number(f.get("source")),
+                schema,
+              });
+            }}
+          >
+            <fieldset disabled={busy}>
+              <p>
+                Indica los campos que quieres comprobar. El modelo del Hub
+                recibe fragmentos de la fuente. Los valores sin respaldo quedan
+                vacíos. Para decimales con coma o medidas con unidades usa
+                texto.
+              </p>
+              <label>
+                Fuente de datos
+                <select name="source">
+                  {c.sources.map((s, i) =>
+                    s.snapshot && s.text_length > 0 ? (
+                      <option key={i} value={i}>
+                        {i + 1} · {s.title || s.url}
+                      </option>
+                    ) : null,
+                  )}
+                </select>
+              </label>
+              <label>
+                Objeto y condiciones
+                <input
+                  name="question"
+                  maxLength={600}
+                  required
+                  defaultValue={c.title}
+                />
+              </label>
+              <FieldEditor schema={schema} change={edit} />
+              <button className="primary" disabled={!schema.length}>
+                {busy ? "Analizando…" : "Extraer campos"}
+              </button>
+            </fieldset>
+          </form>
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {rows.map((a) => {
         const v = a.result;
@@ -234,6 +292,52 @@ export function Analysis({ api, scope, c, showSource, download }) {
               {labels[v.status]} · {a.question}
             </summary>
             <p>{v.explanation}</p>
+            {v.cells && (
+              <div className="matrix">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Campo</th>
+                      <th>Valor</th>
+                      <th>Cita literal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {v.cells.map((f, i) => (
+                      <tr key={i}>
+                        <th>{f.name}</th>
+                        <td>
+                          {f.literal ||
+                            {
+                              ambiguous: "Ambiguo",
+                              unverified: "Sin verificar",
+                              missing: "Sin confirmar",
+                            }[f.status]}
+                        </td>
+                        <td>
+                          {f.citation ? (
+                            <button
+                              onClick={() =>
+                                showSource(
+                                  f.citation,
+                                  Math.max(0, f.citation.start - 110),
+                                  a.version,
+                                  [f.citation.start, f.citation.end],
+                                )
+                              }
+                            >
+                              {f.citation.source + 1} · {f.citation.text}
+                            </button>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {a.partial_input && (
               <small>
                 Algunas fuentes o tramos quedaron fuera del análisis.
@@ -300,6 +404,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                   send({
                     op: a.mode,
                     query: a.question,
+                    schema: a.schema,
                     region: a.region,
                     index: Math.max(
                       0,

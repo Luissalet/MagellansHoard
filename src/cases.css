@@ -265,3 +265,73 @@ nav button {
   border: 2px solid #009579;
   box-shadow: 0 0 0 1200px #102d2980;
 }
+.invest .planner {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.planner summary,
+.combined summary {
+  font-weight: 680;
+  cursor: pointer;
+  color: var(--brand);
+  font-size: 14px;
+}
+.combined {
+  min-width: 0;
+  align-self: center;
+}
+.combined summary {
+  padding: 10px 0;
+}
+.combined .check {
+  margin: 5px 0;
+}
+.invest .specRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.invest .specRow input,
+.invest .specRow select {
+  min-width: 0;
+  margin: 0;
+}
+.invest .specs {
+  margin: 10px 0;
+}
+.providers {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.analysis .matrix table {
+  table-layout: fixed;
+  width: 100%;
+}
+.analysis .matrix th,
+.analysis .matrix td {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysis .matrix td button {
+  max-width: 100%;
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .analysis .matrix th,
+  .analysis .matrix td {
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+  .analysis .matrix th:first-child {
+    width: 27%;
+  }
+  .analysis .matrix th:nth-child(2) {
+    width: 30%;
+  }
+}

@@ -28,6 +28,12 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Schema    []fieldSpec `json:"schema,omitempty"`
+	Languages []string    `json:"languages,omitempty"`
+	Prefer    []string    `json:"prefer,omitempty"`
+	Channels  []string    `json:"channels,omitempty"`
+	Page      int         `json:"page,omitempty"`
+	language  string
 	X         *int     `json:"x,omitempty"`
 	Y         *int     `json:"y,omitempty"`
 	Annotate  bool     `json:"annotate,omitempty"`
@@ -78,13 +84,15 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
-	Title     string `json:"title"`
-	URL       string `json:"url"`
-	Snippet   string `json:"snippet"`
-	Engine    string `json:"engine"`
-	Rank      int    `json:"rank"`
-	Published string `json:"published,omitempty"`
-	Host      string `json:"host"`
+	Preferred bool       `json:"preferred,omitempty"`
+	Routes    []pathRank `json:"routes,omitempty"`
+	Title     string     `json:"title"`
+	URL       string     `json:"url"`
+	Snippet   string     `json:"snippet"`
+	Engine    string     `json:"engine"`
+	Rank      int        `json:"rank"`
+	Published string     `json:"published,omitempty"`
+	Host      string     `json:"host"`
 }
 type Results struct {
 	Hits    []Hit             `json:"hits"`
@@ -202,7 +210,10 @@ type metaResult struct {
 var alias = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 
 func (e *Engine) meta(ctx context.Context, r Request, q string) ([]Hit, map[string]string) {
-	params := url.Values{"q": {q}, "format": {"json"}, "language": {"es-ES"}}
+	params := url.Values{"q": {q}, "format": {"json"}, "language": {r.language}}
+	if r.Page > 1 {
+		params.Set("pageno", fmt.Sprint(r.Page))
+	}
 	if d := r.Days; d > 0 {
 		tr := "year"
 		switch {
@@ -422,7 +433,7 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 	sort.Strings(out.Engines)
 	return out
 }
-func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
+func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	r.Query = clean(r.Query)
 	r.Domain = normalizedDomain(r.Domain)
 	if r.Query == "" || len(r.Query) > 3000 || r.Days < 0 || r.Days > 3650 || r.Domain != "" && !alias.MatchString(r.Domain) {
@@ -437,7 +448,7 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 	if r.Limit < 1 {
 		r.Limit = 10
 	}
-	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days})
+	b, _ := json.Marshal([]any{r.Query, r.Source, r.Domain, r.Exclude, r.Days, r.language, r.Page})
 	key := string(b)
 	e.calls.Add(1)
 	e.mu.Lock()

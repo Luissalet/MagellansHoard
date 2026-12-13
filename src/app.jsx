@@ -1,3 +1,4 @@
+import { SearchOptions, searchOptions } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -110,6 +111,12 @@ function Source({ h, active, onPick, children }) {
       </small>
       <strong>{h.title || h.url}</strong>
       {h.snippet && <span className="summary">{h.snippet}</span>}
+      {h.routes?.length > 0 && (
+        <small>
+          {h.preferred ? "Preferido · " : ""}
+          {h.routes.map((r) => r.route + " #" + r.rank).join(" · ")}
+        </small>
+      )}
       {h.published && <small>{h.published.slice(0, 10)}</small>}
       {children}
     </button>
@@ -239,6 +246,7 @@ function App() {
     const options = {
       query,
       source,
+      ...searchOptions(f, source),
       limit: advanced ? 6 : 20,
       domain: f.get("domain") || "",
       exclude: f.get("exclude") || "",
@@ -509,6 +517,7 @@ function App() {
                         <input type="checkbox" name="fresh" />
                         Omitir caché
                       </label>
+                      <SearchOptions />
                     </div>
                   )}
                 </form>
@@ -627,6 +636,11 @@ function App() {
                     placeholder="Filtrar por título o dominio"
                     aria-label="Filtrar resultados"
                   />
+                  {tab === "search" && data?.engines?.length > 0 && (
+                    <p className="providers">
+                      Motores · {data.engines.join(" · ")}
+                    </p>
+                  )}
                   {tab === "search" &&
                     Object.keys(data?.errors || {}).length > 0 && (
                       <details>

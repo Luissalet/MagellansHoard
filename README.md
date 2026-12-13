@@ -14,7 +14,11 @@ In **Dirección, marcos y gestos** select a frame, hover, double-click, press a 
 
 Choose **Extraer datos → Guardar tabla → Guardar en expediente** to archive rows present in the DOM. JSON exports retain merged-cell metadata. Preview the rows for Nightingale with their original cell order, row indices and source revision. Virtualized tables may have unloaded rows. **Copiar enlace** opens a quotation at the saved edition and text range.
 
+**Filtros** supports multiple search channels, web languages, result pages and preferred publishers. Merged hits retain their individual ranks. A preferred publisher can appear through an additional domain query. Multiple rankings do not constitute independent evidence.
+
 ## Investigations
+
+In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.
 
 In **Expedientes**, start a bounded investigation with up to five queries or supply fixed addresses. Compare literal fields, inspect each quote in its original edition, pause and continue, or watch for later changes. Distinct excerpts and domains help identify repetition. Differences need review. Document reading uses Kafka through the Hub, with optional OCR. Public files are limited to 25 MB and 100 pages.
 

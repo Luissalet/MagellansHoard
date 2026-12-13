@@ -36,6 +36,7 @@ type observation struct {
 	Basis string `json:"basis"`
 }
 type verdict struct {
+	Cells       []cell         `json:"cells,omitempty"`
 	Status      string         `json:"status"`
 	Explanation string         `json:"explanation"`
 	Citations   []evidenceSpan `json:"citations,omitempty"`
@@ -43,19 +44,20 @@ type verdict struct {
 	Values      []observation  `json:"values,omitempty"`
 }
 type assessment struct {
-	ID         string  `json:"id"`
-	Version    int     `json:"version"`
-	Mode       string  `json:"mode"`
-	Question   string  `json:"question"`
-	Result     verdict `json:"result"`
-	Truncated  bool    `json:"partial_input,omitempty"`
-	Considered int     `json:"considered"`
-	Model      string  `json:"model,omitempty"`
-	At         int64   `json:"at"`
-	Region     []int   `json:"region,omitempty"`
-	ImageSHA   string  `json:"image_sha256,omitempty"`
-	Snapshot   string  `json:"snapshot,omitempty"`
-	Key        string  `json:"revision"`
+	Schema     []fieldSpec `json:"schema,omitempty"`
+	ID         string      `json:"id"`
+	Version    int         `json:"version"`
+	Mode       string      `json:"mode"`
+	Question   string      `json:"question"`
+	Result     verdict     `json:"result"`
+	Truncated  bool        `json:"partial_input,omitempty"`
+	Considered int         `json:"considered"`
+	Model      string      `json:"model,omitempty"`
+	At         int64       `json:"at"`
+	Region     []int       `json:"region,omitempty"`
+	ImageSHA   string      `json:"image_sha256,omitempty"`
+	Snapshot   string      `json:"snapshot,omitempty"`
+	Key        string      `json:"revision"`
 }
 
 func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
@@ -80,10 +82,27 @@ func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
 	if r.Op == "list" {
 		return e.analyses(c), nil
 	}
-	if r.Op != "contrast" && r.Op != "chart" {
-		return nil, fmt.Errorf("use contrast, chart or list")
+	if r.Op != "contrast" && r.Op != "chart" && r.Op != "extract" {
+		return nil, fmt.Errorf("use contrast, extract, chart or list")
 	}
 	q := strings.TrimSpace(r.Query)
+	if r.Op == "extract" {
+		if r.Index < 0 || r.Index >= len(c.Sources) {
+			return nil, fmt.Errorf("elige una fuente")
+		}
+		if q == "" {
+			q = c.Title
+		}
+		if len(r.Schema) == 0 {
+			r.Schema = c.Plan.Schema
+		}
+		if err := validateFields(r.Schema); err != nil {
+			return nil, err
+		}
+		r.Region = nil
+	} else {
+		r.Schema = nil
+	}
 	if q == "" || utf8.RuneCountInString(q) > 600 {
 		return nil, fmt.Errorf("provide a question of 1–600 characters")
 	}
@@ -94,7 +113,7 @@ func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
 	if r.Op == "chart" && (r.Index < 0 || r.Index >= len(c.Sources)) {
 		return nil, fmt.Errorf("choose a captured source")
 	}
-	a := assessment{ID: c.ID, Version: c.Version, Mode: r.Op, Question: q, Region: r.Region}
+	a := assessment{Schema: r.Schema, ID: c.ID, Version: c.Version, Mode: r.Op, Question: q, Region: r.Region}
 	keys := []string{}
 	for _, s := range c.Sources {
 		keys = append(keys, s.Snapshot)
@@ -109,6 +128,8 @@ func (e *Engine) analyze(ctx context.Context, r Request) (any, error) {
 		var err error
 		if r.Op == "contrast" {
 			err = e.judge(ctx, &a, c)
+		} else if r.Op == "extract" {
+			err = e.extract(ctx, &a, c, r.Index)
 		} else {
 			err = e.readChart(ctx, &a, c.Sources[r.Index])
 		}

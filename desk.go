@@ -144,6 +144,14 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 	}
 	var c dossier
 	if r.Op == "start" {
+		if len(r.Schema) > 0 {
+			if err := validateFields(r.Schema); err != nil {
+				return nil, err
+			}
+		}
+		if _, err := routes(r); err != nil {
+			return nil, err
+		}
 		if r.Query != "" {
 			r.Queries = append([]string{r.Query}, r.Queries...)
 		}
@@ -172,7 +180,7 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 		if title == "" {
 			title = r.URLs[0]
 		}
-		plan := Request{Queries: r.Queries, URLs: r.URLs, Fields: r.Fields, Source: r.Source, Domain: r.Domain, Exclude: r.Exclude, Days: r.Days, Tier: r.Tier, OCR: r.OCR, Depth: r.Depth, Budget: r.Budget, Exact: r.Exact}
+		plan := Request{Schema: r.Schema, Languages: r.Languages, Prefer: r.Prefer, Channels: r.Channels, Page: r.Page, Queries: r.Queries, URLs: r.URLs, Fields: r.Fields, Source: r.Source, Domain: r.Domain, Exclude: r.Exclude, Days: r.Days, Tier: r.Tier, OCR: r.OCR, Depth: r.Depth, Budget: r.Budget, Exact: r.Exact}
 		c = dossier{ID: randomID(), Title: clip(title, 180), Scope: r.Scope, Plan: plan, Sources: []source{}, Version: 1}
 		for _, u := range r.URLs {
 			c.enqueue(candidate{u, "direct", 0})

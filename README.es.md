@@ -10,6 +10,8 @@ Buscador local y biblioteca de fuentes. La mesa de investigación permite consul
 - **Guardar** conserva una página y admite notas locales. Selecciona una frecuencia para vigilarla mientras el servicio está activo. El primer registro es silencioso. **Biblioteca** conserva hasta ocho versiones por página, con fragmentos añadidos y retirados. Una retirada, un cambio de destino y un bloqueo de acceso tienen estados distintos. Los errores y las copias obsoletas no sustituyen una versión válida.
 - Usa **Citar** para copiar un título y su dirección. Exporta la selección visible como Markdown desde el listado.
 
+En **Filtros** puedes indicar hasta tres idiomas web, por ejemplo `es-ES, en`, y combinar canales. La página del buscador web se elige con un número del 1 al 10. En **Dominios preferidos** puedes sugerir hasta ocho dominios. Si faltan resultados de alguno, se hacen hasta dos consultas específicas por búsqueda web sin ampliar una restricción de dominio. El primer resultado de cada editor preferido recibe prioridad. Una misma página encontrada por varios motores sigue siendo una sola fuente.
+
 ## Pasajes de una fuente
 
 En **Contrastar** y **Explorar enlaces**, Magellan busca palabras de cada consulta en hasta 600.000 caracteres de texto, en tramos de lectura de hasta 48.000. Prioriza el tramo que reúne más términos distintos y, en caso de empate, el más corto. **Copiar pasaje** conserva el texto literal, la dirección final, las posiciones y la huella SHA-256 del texto completo del lector. **Seguir leyendo** usa la misma captura. **Localizar** busca en todo el texto recuperado. Marca **Exacta** para buscar una secuencia literal sin distinguir mayúsculas.
@@ -31,6 +33,10 @@ Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutabl
 En **Expedientes → Ventana con cuenta**, introduce la dirección HTTPS y pulsa **Abrir ventana temporal**. Completa el acceso en Chrome, vuelve a Magellan, actualiza las pestañas y elige cuál compartir. Pasa el código al agente para que pueda leer el texto y las tablas de esa página y desplazarse por ella. Las acciones de cuenta se realizan directamente en Chrome. Para retirar el acceso, pulsa **Dejar de compartir**. Cambiar de documento invalida la lectura. Al salir de Expedientes se cierra esa ventana.
 
 ## Expedientes
+
+Para partir de una pregunta abre **Planificar con el modelo del Hub** en un expediente nuevo. **Proponer plan** prepara consultas, dominios sugeridos, canales y campos editables. Comprueba los dominios y los términos antes de iniciar la investigación. Podrás ajustar la búsqueda en **Idiomas, dominios y fuentes**.
+
+En la edición terminada abre **Extraer datos con citas**. Selecciona la fuente, especifica las condiciones y añade hasta doce campos de texto, número, entero o fecha ISO. La respuesta se conserva con la edición. Pulsa una cita para verla en contexto o descarga el análisis como JSON. Se comprueba que cada cita y valor estén en la fuente. Revisa también que describan la variante, unidad y fecha correctas. Un campo ausente, ambiguo o sin verificar devuelve un valor nulo.
 
 Pulsa **Guardar en expediente** en el lector o abre **Expedientes** y escribe hasta cinco consultas. Puedes limitar el trabajo a una lista de direcciones. Elige un presupuesto de hasta treinta páginas, la profundidad de enlaces del mismo sitio y los campos que quieres comparar. En documentos públicos, Kafka extrae hasta cien páginas de un archivo de hasta 25 MB. Marca OCR para solicitar reconocimiento cuando haga falta. Las lecturas parciales se indican en la ficha.
 

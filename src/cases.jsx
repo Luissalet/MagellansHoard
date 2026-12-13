@@ -478,6 +478,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 readOnly={!!initial?.captures}
                 defaultValue={
                   initial?.captures?.map((p) => p.url).join("\n") ||
+                  initial?.urls?.join("\n") ||
                   initial?.url
                 }
                 placeholder="https://…"
@@ -512,7 +513,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   name="budget"
                   min="1"
                   max="30"
-                  defaultValue="8"
+                  defaultValue={Math.max(8, initial?.urls?.length || 0)}
                 />
               </label>
               <label>

@@ -171,7 +171,17 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		text := strings.TrimSpace(raw.Extract.Text)
 		p.Text = clip(text, maxReader)
 		p.Trimmed = raw.Truncated || raw.Cut || raw.Extract.Cut || len(p.Text) < len(text)
-		if r.exploring {
+		if r.mapping {
+			if links, ok := xmlLinks(raw.Text); ok {
+				p.Links = links
+				p.Text = raw.Text
+			} else {
+				p.Links = pageLinks(raw.Text, p.Final, 5001)
+			}
+			if len(p.Links) > 5000 {
+				p.Trimmed = true
+			}
+		} else if r.exploring {
 			// Search the whole bounded HTML response before selecting the top results.
 			p.Links = pageLinks(raw.Text, p.Final, 0)
 		} else {
@@ -329,35 +339,4 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	wg.Wait()
 	merged.Hits = picks
 	return M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}, nil
-}
-
-func (e *Engine) siteMap(ctx context.Context, r Request) (any, error) {
-	r.exploring = true
-	page, err := e.read(ctx, r)
-	if err != nil {
-		return nil, err
-	}
-	if page.State != "readable" {
-		return nil, fmt.Errorf("cannot map: %s", page.State)
-	}
-	root, _ := valid(page.Final)
-	var rows []Hit
-	words := strings.Fields(searchText(r.Query))
-	if len(words) > 50 {
-		return nil, fmt.Errorf("use at most 50 terms")
-	}
-	for _, h := range page.Links {
-		if !strings.EqualFold(root.Hostname(), h.Host) {
-			continue
-		}
-		h.Rank = scoreLink(h, words)
-		rows = append(rows, h)
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Rank > rows[j].Rank })
-	start := min(len(rows), max(0, r.Offset))
-	if r.Limit <= 0 {
-		r.Limit = 40
-	}
-	end := min(len(rows), start+min(100, r.Limit))
-	return M{"url": page.Final, "total": len(rows), "links": rows[start:end], "offset": start, "more": end < len(rows), "truncated": page.Trimmed}, nil
 }

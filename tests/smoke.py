@@ -59,7 +59,8 @@ class Source(BaseHTTPRequestHandler):
             text=extra+"\n"+" ".join(f"palabra{n}" for n in range(160))+"\nPrecio 20 EUR\n"+extra
             self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],"extract":{"title":extra,"text":text}})
             return
-        self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],
+        links='<a href="/docs/start">Documentación</a>' if body["url"].endswith("/map") else '<a href="/docs/detail">Océanos</a>'
+        self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],"text":links,
                      "extract":{"title":"Cartografía de los océanos","text":BODY}})
 
 
@@ -102,7 +103,13 @@ async def tools(binary,env):
             print("Case vs grouped report (UTF-8)",*[len(json.dumps(v,ensure_ascii=False,separators=(",",":")).encode()) for v in (edition,report)])
             merged=await invoke("search",query="océanos",languages=["es-ES","en"],prefer=["example.org"])
             assert merged["hits"][0]["preferred"] and len(merged["hits"][0]["routes"])==2
-            await invoke("map",url="https://example.org/map")
+            root="https://example.org/map"
+            index=await invoke("map",url=root,query="océanos",depth=1,budget=2,limit=1)
+            assert index["links"][0]["via"]==1 and index["more"] and index["total"]==2
+            window=await invoke("map",url=root,offset=1,revision=index["revision"])
+            assert window["links"][0]["via"]==0 and not window["more"]
+            fresh=await invoke("map",op="refresh",url=root,revision=index["revision"])
+            assert fresh["changes"]["not_seen"]["count"]==0
             rec=await invoke("recipe",op="save",title="Map",url="https://example.org",steps=[dict(op="wait",value="Learn more")])
             assert (await invoke("recipe",op="list"))["items"][0]["id"]==rec["id"]
             if os.getenv("MAGELLAN_LIVE_BROWSER"):
@@ -295,6 +302,23 @@ def check():
                     p.get_by_role("button",name="Investigar",exact=True).click()
                     expect(p.locator(".passage blockquote")).to_contain_text("mide profundidades")
                     shot("passage")
+                    p.locator("summary",has_text="Mapa del sitio").click()
+                    expect(p.locator(".mapPanel .mapLink")).to_have_count(1)
+                    p.get_by_label("Priorizar enlaces").fill("océanos")
+                    p.get_by_role("button",name="Trazar mapa").click()
+                    expect(p.locator(".mapPanel .mapLink")).to_have_count(2)
+                    p.get_by_role("button",name="Comparar con la web").click()
+                    expect(p.locator(".mapPanel")).to_contain_text("0 enlaces nuevos")
+                    p.get_by_label("Seleccionar https://example.org/docs/detail").check()
+                    p.locator(".mapPanel").scroll_into_view_if_needed()
+                    shot("map")
+                    p.get_by_role("button",name="Preparar expediente (1/30)").click()
+                    expect(p.locator(".invest textarea[name=urls]")).to_have_value("https://example.org/docs/detail")
+                    p.goto(url+"/?scope=demo")
+                    p.get_by_role("button",name="Contrastar",exact=True).click()
+                    p.get_by_label("Consulta",exact=True).fill("cartografia abisal")
+                    p.get_by_role("button",name="Investigar",exact=True).click()
+                    expect(p.locator(".passage blockquote")).to_contain_text("mide profundidades")
                     p.get_by_label("Buscar en la lectura").fill("cartografía abisal")
                     p.get_by_role("button",name="Localizar").click()
                     expect(p.locator(".passage strong")).to_have_text("cartografía abisal")

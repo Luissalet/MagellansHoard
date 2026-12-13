@@ -1,0 +1,46 @@
+.mapPanel {
+  overflow-wrap: anywhere;
+}
+.mapPanel form {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 10px;
+}
+.mapPanel form label {
+  display: grid;
+  align-content: space-between;
+  font-size: 14px;
+  gap: 4px;
+}
+.mapPanel form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+}
+.mapPanel .mapLink {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.mapPanel .mapLink .out {
+  overflow-wrap: anywhere;
+  display: block;
+  text-align: left;
+}
+.mapPanel .mapLink small {
+  display: block;
+  color: var(--sub);
+  font-weight: 400;
+}
+.mapPanel .mapLink input {
+  height: 17px;
+  width: 17px;
+  accent-color: var(--accent);
+}
+.mapPanel .runbar {
+  margin: 14px 0;
+  flex-wrap: wrap;
+}

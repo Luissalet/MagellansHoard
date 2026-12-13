@@ -48,6 +48,8 @@ Al grabar, marca **Esperar intervención manual** para sustituir una acción por
 
 En **Expedientes → Ventana con cuenta**, introduce la dirección HTTPS y pulsa **Abrir ventana temporal**. Completa el acceso en Chrome, vuelve a Magellan, actualiza las pestañas y elige cuál compartir. Pasa el código al agente para que pueda leer el texto y las tablas de esa página y desplazarse por ella. Las acciones de cuenta se realizan directamente en Chrome. Para retirar el acceso, pulsa **Dejar de compartir**. Cambiar de documento invalida la lectura. Al salir de Expedientes se cierra esa ventana.
 
+En **Mapa del sitio**, empieza con los enlaces de la página. Prioriza términos, limita la ruta a un prefijo como `/docs/` y elige hasta tres niveles adicionales y doce páginas en total. **Trazar mapa** recorre enlaces del mismo host. Selecciona hasta treinta direcciones y pulsa **Preparar expediente**. **Comparar con la web** repite la configuración del mapa mostrado. Un enlace ausente puede haber quedado fuera de la muestra. El mapa admite también índices XML públicos.
+
 ## Expedientes
 
 Para partir de una pregunta abre **Planificar con el modelo del Hub** en un expediente nuevo. **Proponer plan** prepara consultas, dominios sugeridos, canales y campos editables. Comprueba los dominios y los términos antes de iniciar la investigación. Podrás ajustar la búsqueda en **Idiomas, dominios y fuentes**.

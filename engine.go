@@ -60,6 +60,7 @@ type Request struct {
 	Index     int      `json:"index,omitempty"`
 	Depth     int      `json:"depth,omitempty"`
 
+	mapping    bool
 	exploring  bool
 	TextOffset int      `json:"text_offset"`
 	Op         string   `json:"op"`
@@ -104,6 +105,7 @@ type Results struct {
 	Cached  bool              `json:"cached"`
 }
 type Engine struct {
+	maps    mapHistory
 	archive archive
 	desk    desk
 

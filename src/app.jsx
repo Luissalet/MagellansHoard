@@ -124,9 +124,9 @@ function Source({ h, active, onPick, children }) {
 }
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
+import { SiteMap } from "./map.jsx";
 function App() {
-  const [seed, seedCase] = useState(null),
-    [mapped, mapSite] = useState(null);
+  const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
   const [tab, setTab] = useState(params.has("evidence") ? "cases" : "search"),
     [text, input] = useState(""),
@@ -168,7 +168,6 @@ function App() {
   function clear() {
     counter.current++;
     pick(null);
-    mapSite(null);
     read(null);
     record(null);
     rev(0);
@@ -1071,49 +1070,19 @@ function App() {
                             <button disabled={!!busy}>Explorar enlaces</button>
                           </form>
                         )}
-                        {view?.links?.length > 0 && (
-                          <details
-                            onToggle={(e) => {
-                              if (e.target.open && !mapped)
-                                run(
-                                  "Trazando mapa",
-                                  () => api("map", { url: item.url }),
-                                  mapSite,
-                                );
+                        {item?.url && (
+                          <SiteMap
+                            key={item.url}
+                            url={item.url}
+                            api={api}
+                            run={run}
+                            busy={!!busy}
+                            select={select}
+                            investigate={(h) => {
+                              seedCase(h);
+                              go("cases");
                             }}
-                          >
-                            <summary>
-                              Mapa del sitio{" "}
-                              {mapped ? "· " + mapped.total + " enlaces" : ""}
-                            </summary>
-                            {mapped?.links?.map((h) => (
-                              <button
-                                className="out"
-                                key={h.url}
-                                onClick={() => select(h)}
-                              >
-                                {h.title || h.url}
-                              </button>
-                            ))}
-                            {mapped?.more && (
-                              <button
-                                onClick={() =>
-                                  run(
-                                    "Buscando enlaces",
-                                    () =>
-                                      api("map", {
-                                        url: item.url,
-                                        offset:
-                                          mapped.offset + mapped.links.length,
-                                      }),
-                                    mapSite,
-                                  )
-                                }
-                              >
-                                Más enlaces
-                              </button>
-                            )}
-                          </details>
+                          />
                         )}
                         {view?.links?.length > 0 && (
                           <details>

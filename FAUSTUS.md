@@ -1,5 +1,7 @@
 # Web research
 
+magellan_search with source=papers returns authors, doi and publication dates when available. It combines arXiv, Crossref and OpenAlex. source=code includes repository names, language, stars and archived status when available. Use page for subsequent provider pages. Inspect errors for partial coverage.
+
 Use magellan_prices with query set name + ETB, booster bundle or booster box to read Slabr’s public Cardmarket references by language. magellan_market includes the same data in guide, independently of Shopping access. Cite url and price_date, distinguish checked_at and stale, and keep market_url for the exact language. References never confirm shipping or stock.
 
 Use magellan_market with query for Spanish Google Shopping or a product url for GAME (optional province and city), TCGGO or Cardmarket. Only state observed yields observations. Never treat pickup, language references or fallback web hits as confirmed delivery. A blocked source has unknown stock.

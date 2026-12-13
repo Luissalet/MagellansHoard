@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Estudios** combina Crossref, OpenAlex y arXiv y ordena por título, autor y año. **Código** también busca por nombre de repositorio y muestra lenguaje, estrellas y estado de archivo. Si falla un índice, se conservan los resultados de los demás.
+
 En **Consultar mercado** escribe el nombre de la expansión de Pokémon en inglés o español seguido de ETB, booster bundle o booster box. TCGdex identifica nombres equivalentes. El índice público de productos sellados de Slabr (tramo de 20 o más) ofrece referencias de Cardmarket por idioma con fecha y enlaces. Los precios de más de dos días aparecen como antiguos. Confirma existencias, estado y envío por separado.
 
 En **Consultar mercado**, escribe una búsqueda para Google Shopping España o pega el enlace limpio de una ficha para consultar recogida por provincia en GAME o referencias europeas por idioma en TCGGO y Cardmarket. Si Shopping falla, aparecen por separado resultados web. Los precios son orientativos y excluyen el envío.

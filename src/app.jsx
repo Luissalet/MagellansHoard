@@ -118,7 +118,9 @@ function Source({ h, active, onPick, children }) {
           {h.routes.map((r) => r.route + " #" + r.rank).join(" · ")}
         </small>
       )}
-      {h.published && <small>{h.published.slice(0, 10)}</small>}
+      {(h.published || h.language || h.archived || h.stars>0) && <small>
+        {[h.published?.slice(0,10), h.language, h.stars>0 && "★ "+h.stars.toLocaleString("es-ES"), h.archived && "Archivado"].filter(Boolean).join(" · ")}
+      </small>}
       {children}
     </button>
   );

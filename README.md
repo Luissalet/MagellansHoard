@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+**Estudios** combines Crossref, OpenAlex and arXiv, using title, authors and year to rank results. **Código** also searches repository names and shows language, stars and archived status. Results keep available sources when another index fails.
+
 In **Consultar mercado**, enter the English or Spanish Pokémon set name followed by ETB, booster bundle or booster box. TCGdex identifies equivalent names. Slabr’s public sealed product index (20+ tier) supplies dated Cardmarket references by language. Prices older than two days are marked stale. Links identify the product and language. Confirm stock, condition and delivery separately.
 
 Use **Consultar mercado** with search terms for Google Shopping in Spain or a clean product URL for GAME pickup by province and European prices by language from TCGGO or Cardmarket. When Shopping is inaccessible, regular web results appear separately. These observations exclude shipping.

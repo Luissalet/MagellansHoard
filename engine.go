@@ -95,6 +95,11 @@ type Request struct {
 	Action     string   `json:"action"`
 }
 type Hit struct {
+	Authors   []string   `json:"authors,omitempty"`
+	DOI       string     `json:"doi,omitempty"`
+	Archived  bool       `json:"archived,omitempty"`
+	Stars     int        `json:"stars,omitempty"`
+	Language  string     `json:"language,omitempty"`
 	Preferred bool       `json:"preferred,omitempty"`
 	Routes    []pathRank `json:"routes,omitempty"`
 	Title     string     `json:"title"`
@@ -316,52 +321,9 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 			errors[k] = v
 		}
 	case "papers":
-		var out struct {
-			Message struct {
-				Items []struct {
-					Title     []string
-					URL, DOI  string
-					Journal   []string `json:"container-title"`
-					Published struct {
-						Dates [][]int `json:"date-parts"`
-					}
-				}
-			}
-		}
-		p := url.Values{"query.bibliographic": {r.Query}, "rows": {"20"}}
-		if r.Days > 0 {
-			p.Set("filter", "from-pub-date:"+time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02"))
-		}
-		err = e.json(ctx, "https://api.crossref.org/works?"+p.Encode(), "", "", &out)
-		for _, x := range out.Message.Items {
-			pub := ""
-			if len(x.Published.Dates) > 0 {
-				for i, d := range x.Published.Dates[0] {
-					if i > 0 {
-						pub += "-"
-					}
-					pub += fmt.Sprintf("%02d", d)
-				}
-			}
-			items = append(items, Hit{Title: strings.Join(x.Title, " "), URL: x.URL, Snippet: strings.Join(x.Journal, ", ") + " · DOI " + x.DOI, Published: pub, Engine: "crossref"})
-		}
+		return e.specialist(ctx, r, lookup{"arxiv", e.arxiv}, lookup{"crossref", e.crossref}, lookup{"openalex", e.openAlex})
 	case "code":
-		var out struct {
-			Items []struct {
-				URL                   string `json:"html_url"`
-				Name                  string `json:"full_name"`
-				Description, Language string
-				Pushed                string `json:"pushed_at"`
-			}
-		}
-		query := r.Query
-		if r.Days > 0 {
-			query += " pushed:>=" + time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02")
-		}
-		err = e.json(ctx, "https://api.github.com/search/repositories?q="+url.QueryEscape(query)+"&per_page=24", "", "", &out)
-		for _, x := range out.Items {
-			items = append(items, Hit{Title: x.Name, URL: x.URL, Snippet: x.Description, Engine: "github", Published: x.Pushed})
-		}
+		return e.repositories(ctx, r)
 	default:
 		items, errors = e.meta(ctx, r, q)
 	}
@@ -427,6 +389,15 @@ func rank(items []Hit, r Request, errors map[string]string) Results {
 			old := &out.Hits[pos]
 			if len(old.Snippet) < len(h.Snippet) {
 				old.Snippet = h.Snippet
+			}
+			if len(old.Authors) == 0 && len(h.Authors) > 0 {
+				old.Authors = h.Authors
+			}
+			if old.DOI == "" {
+				old.DOI = h.DOI
+			}
+			if old.Published == "" {
+				old.Published = h.Published
 			}
 			old.Engine = mergeEngines(old.Engine + "+" + h.Engine)
 			continue
@@ -506,4 +477,72 @@ func (e *Engine) singleSearch(ctx context.Context, r Request) (Results, error) {
 	}
 	out.Hits = out.Hits[:min(len(out.Hits), min(50, r.Limit))]
 	return out, nil
+}
+
+func (e *Engine) crossref(ctx context.Context, r Request) ([]Hit, error) {
+	var items []Hit
+	var err error
+
+	var out struct {
+		Message struct {
+			Items []struct {
+				Title     []string
+				URL, DOI  string
+				Author    []struct{ Given, Family, Name string }
+				Journal   []string `json:"container-title"`
+				Published struct {
+					Dates [][]int `json:"date-parts"`
+				}
+			}
+		}
+	}
+	p := url.Values{"query.bibliographic": {r.Query}, "rows": {"20"}, "offset": {fmt.Sprint(max(0, r.Page-1) * 20)}}
+	if r.Days > 0 {
+		p.Set("filter", "from-pub-date:"+time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02"))
+	}
+	err = e.json(ctx, "https://api.crossref.org/works?"+p.Encode(), "", "", &out)
+	for _, x := range out.Message.Items {
+		pub := ""
+		if len(x.Published.Dates) > 0 {
+			for i, d := range x.Published.Dates[0] {
+				if i > 0 {
+					pub += "-"
+				}
+				pub += fmt.Sprintf("%02d", d)
+			}
+		}
+		authors := []string{}
+		for _, a := range x.Author {
+			if name := clean(a.Given + " " + a.Family + " " + a.Name); name != "" {
+				authors = append(authors, name)
+			}
+		}
+		items = append(items, paperHit(strings.Join(x.Title, " "), x.DOI, x.URL, pub, "crossref", strings.Join(x.Journal, ", "), authors))
+	}
+	return items, err
+}
+
+func (e *Engine) github(ctx context.Context, r Request) ([]Hit, error) {
+	var items []Hit
+	var err error
+
+	var out struct {
+		Items []struct {
+			URL                   string `json:"html_url"`
+			Name                  string `json:"full_name"`
+			Archived              bool
+			Stars                 int `json:"stargazers_count"`
+			Description, Language string
+			Pushed                string `json:"pushed_at"`
+		}
+	}
+	query := r.Query
+	if r.Days > 0 {
+		query += " pushed:>=" + time.Now().UTC().AddDate(0, 0, -r.Days).Format("2006-01-02")
+	}
+	err = e.json(ctx, "https://api.github.com/search/repositories?q="+url.QueryEscape(query)+"&per_page=24&page="+fmt.Sprint(max(1, r.Page)), "", "", &out)
+	for _, x := range out.Items {
+		items = append(items, Hit{Title: x.Name, URL: x.URL, Snippet: x.Description, Engine: "github", Published: x.Pushed, Archived: x.Archived, Stars: x.Stars, Language: x.Language})
+	}
+	return items, err
 }

@@ -113,6 +113,7 @@ type Results struct {
 	Cached  bool              `json:"cached"`
 }
 type Engine struct {
+	sealed  sealedCache
 	maps    mapHistory
 	archive archive
 	desk    desk

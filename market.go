@@ -40,9 +40,20 @@ func (e *Engine) market(ctx context.Context, r Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	var guide chan M
+	if _, kind := sealedName(r.Query); r.URL == "" && kind != "" {
+		guide = make(chan M, 1)
+		go func() { guide <- e.prices(ctx, r.Query) }()
+	}
 	res, err := e.browsers.run(ctx, Request{Op: "guest_market", guest: true, URL: target, City: r.City, Province: r.Province})
 	if err != nil {
-		return nil, err
+		if guide == nil {
+			return nil, err
+		}
+		res = M{"provider": "google_shopping", "url": target, "state": "unknown", "currency": "EUR", "reason": "reader_unavailable"}
+	}
+	if guide != nil {
+		res["guide"] = <-guide
 	}
 	res["checked_at"] = time.Now().UTC().Format(time.RFC3339)
 	if r.URL == "" && res["state"] != "observed" {

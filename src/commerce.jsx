@@ -31,12 +31,19 @@ export function Commerce({ api }) {
     </form>
     <small>Una unidad en una cesta temporal sin compra. La tienda recibe los datos de destino.</small>
     <form onSubmit={submit}>
-      <label>Google Shopping<input name="query" placeholder="Producto"/></label>
+      <label>Google Shopping y precios por idioma<input name="query" placeholder="Producto o expansión + ETB"/></label>
       <label>O enlace de GAME, TCGGO o Cardmarket<input type="url" name="product" placeholder="https://…"/></label>
       <label>Provincia de recogida<input name="area"/></label>
       <button disabled={busy}>Consultar mercado</button>
     </form>
     <div aria-live="polite">
+      {result?.guide && <section>
+        <a href={result.guide.url} target="_blank" rel="noreferrer">Slabr ↗</a> · {result.guide.title}
+        {result.guide.state==="reference" ? <>
+          <p>Cardmarket · precios del {result.guide.price_date} · {result.guide.stale?"Referencia antigua":"Referencia sin envío ni stock confirmado"}</p>
+          {result.guide.references.map(s=><div key={s.language}><a href={s.market_url} target="_blank" rel="noreferrer">{s.language.toUpperCase()} ↗</a> · {s.price.toFixed(2)} €</div>)}
+        </>:<p>Sin referencia exacta verificada</p>}
+      </section>}
       {result?.provider && <>
         <a href={result.url} target="_blank" rel="noreferrer">{result.provider} ↗</a> · Precios orientativos sin envío
         {result.state==="blocked" && <p>Acceso restringido</p>}

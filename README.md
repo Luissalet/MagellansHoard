@@ -1,5 +1,7 @@
 # Magellan's Hoard
 
+In **Consultar mercado**, enter the English or Spanish Pokémon set name followed by ETB, booster bundle or booster box. TCGdex identifies equivalent names. Slabr’s public sealed product index (20+ tier) supplies dated Cardmarket references by language. Prices older than two days are marked stale. Links identify the product and language. Confirm stock, condition and delivery separately.
+
 Use **Consultar mercado** with search terms for Google Shopping in Spain or a clean product URL for GAME pickup by province and European prices by language from TCGGO or Cardmarket. When Shopping is inaccessible, regular web results appear separately. These observations exclude shipping.
 
 **Contrastar búsquedas y calcular envío** interleaves up to five searches and exposes provider failures. Check one item for delivery to Spain in a disposable guest cart. The store receives the destination. Compatible Shopify, WooCommerce and Wix shops can return estimates. Amazon Spain can report destination restrictions. An unverified cost or variant stays pending.

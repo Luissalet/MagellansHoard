@@ -1,5 +1,7 @@
 # Web research
 
+Use magellan_prices with query set name + ETB, booster bundle or booster box to read Slabr’s public Cardmarket references by language. magellan_market includes the same data in guide, independently of Shopping access. Cite url and price_date, distinguish checked_at and stale, and keep market_url for the exact language. References never confirm shipping or stock.
+
 Use magellan_market with query for Spanish Google Shopping or a product url for GAME (optional province and city), TCGGO or Cardmarket. Only state observed yields observations. Never treat pickup, language references or fallback web hits as confirmed delivery. A blocked source has unknown stock.
 
 Use magellan_discover with queries for parallel searches and per-query errors. Use magellan_quote with url, postcode, province, optional city and Shopify variant ID for one unit to Spain. It submits destination and cart requests in a separate guest session, never an order. Only state quoted includes a comparable EUR total. Check the variant, title and language evidence separately.

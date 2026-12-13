@@ -50,6 +50,8 @@ En **Expedientes → Ventana con cuenta**, introduce la dirección HTTPS y pulsa
 
 En **Mapa del sitio**, empieza con los enlaces de la página. Prioriza términos, limita la ruta a un prefijo como `/docs/` y elige hasta tres niveles adicionales y doce páginas en total. **Trazar mapa** recorre enlaces del mismo host. Selecciona hasta treinta direcciones y pulsa **Preparar expediente**. **Comparar con la web** repite la configuración del mapa mostrado. Un enlace ausente puede haber quedado fuera de la muestra. El mapa admite también índices XML públicos.
 
+En **Contrastar**, elige **Contexto de lectura** para recibir solo citas completas. El límite cuenta caracteres de los pasajes. Se mantiene la cobertura por pregunta y se distinguen los indicios. **Abrir lectura guardada** recupera el contexto de la misma captura mientras siga en memoria. En un expediente, **Citas del informe** permite limitar también los pasajes de la descarga. Los cambios y los metadatos quedan fuera del recuento.
+
 ## Expedientes
 
 Para partir de una pregunta abre **Planificar con el modelo del Hub** en un expediente nuevo. **Proponer plan** prepara consultas, dominios sugeridos, canales y campos editables. Comprueba los dominios y los términos antes de iniciar la investigación. Podrás ajustar la búsqueda en **Idiomas, dominios y fuentes**.

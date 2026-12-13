@@ -28,6 +28,8 @@ Use **Buscar en el árbol de accesibilidad** to find literal or regular expressi
 
 **Mapa del sitio** follows same-host links from HTML or public XML sitemaps. Choose a query, optional path prefix, up to three additional levels and a budget of up to twelve pages. Browse a frozen index, compare a fresh sample or select up to thirty URLs for an investigation.
 
+Under **Contrastar**, choose **Contexto de lectura** to receive whole passages within a character budget. Use **Abrir lectura guardada** to recover the surrounding text from the same in-memory snapshot. **Citas del informe** applies a quote budget to an investigation report. Metadata and change records are separate.
+
 ## Investigations
 
 In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.

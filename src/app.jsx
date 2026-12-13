@@ -211,7 +211,10 @@ function App() {
     pick(h);
     const existing = library.find((x) => x.url === h.url);
     const p = data?.pages?.find((p) => p.url === h.url);
-    if (tab !== "search" || (existing && !p?.passages?.length)) {
+    if (
+      tab !== "search" ||
+      (existing && !p?.passages?.length && !p?.snapshot)
+    ) {
       run(
         "Abriendo fuente",
         () => act("get", { id: h.id || existing.id }),
@@ -252,7 +255,10 @@ function App() {
       freshness_days: Number(f.get("days") || 0),
       fresh: f.has("fresh"),
     };
-    if (advanced) options.queries = queries;
+    if (advanced) {
+      options.queries = queries;
+      options.context_chars = Number(f.get("context_chars") || 0);
+    }
     run(
       advanced ? "Contrastando fuentes" : "Buscando fuentes",
       () => api(advanced ? "research" : "search", options),
@@ -479,10 +485,21 @@ function App() {
                     </button>
                   </div>
                   {advanced && (
-                    <p>
-                      Se abrirán hasta seis páginas para comparar sus
-                      contenidos. Pulsa Ctrl + Intro para investigar.
-                    </p>
+                    <>
+                      <p>
+                        Se abrirán hasta seis páginas para comparar sus
+                        contenidos. Pulsa Ctrl + Intro para investigar.
+                      </p>
+                      <label className="runbar">
+                        Contexto de lectura
+                        <select name="context_chars" defaultValue="0">
+                          <option value="0">Con vista previa</option>
+                          <option value="960">Citas · 960 caracteres</option>
+                          <option value="2400">Citas · 2.400 caracteres</option>
+                          <option value="6000">Citas · 6.000 caracteres</option>
+                        </select>
+                      </label>
+                    </>
                   )}
                   {filter && (
                     <div className="filters">
@@ -636,6 +653,29 @@ function App() {
                     placeholder="Filtrar por título o dominio"
                     aria-label="Filtrar resultados"
                   />
+                  {tab === "search" && data?.context && (
+                    <details className="contextBreakdown">
+                      <summary>
+                        Citas · {data.context.used_chars} de{" "}
+                        {data.context.limit_chars} caracteres
+                      </summary>
+                      <p>
+                        Se incluyen pasajes completos. Los textos parciales son
+                        indicios. El límite excluye los metadatos.
+                      </p>
+                      {data.context.questions.map((q) => (
+                        <p key={q.index}>
+                          <strong>{data.queries[q.index - 1]}</strong>
+                          <br />
+                          {q.selected} de {q.available} pasajes ·{" "}
+                          {q.full_selected} coincidencias completas incluidas
+                        </p>
+                      ))}
+                      <p>
+                        Pasajes omitidos por espacio · {data.context.omitted}
+                      </p>
+                    </details>
+                  )}
                   {tab === "search" && data?.engines?.length > 0 && (
                     <p className="providers">
                       Motores · {data.engines.join(" · ")}
@@ -959,6 +999,47 @@ function App() {
                               ))}
                           </>
                         )}
+                        {view?.snapshot &&
+                          view.excerpt &&
+                          data?.context &&
+                          !view.text && (
+                            <div className="runbar">
+                              <button
+                                className="primary"
+                                onClick={() =>
+                                  run(
+                                    "Recuperando lectura",
+                                    () =>
+                                      api("read", {
+                                        url: view.url,
+                                        revision: view.snapshot,
+                                        text_offset: Math.max(
+                                          0,
+                                          (view.passages?.[0]?.start || 0) -
+                                            200,
+                                        ),
+                                      }),
+                                    (p) =>
+                                      read({
+                                        ...p,
+                                        coverage: view.coverage,
+                                        passages: view.passages,
+                                        query: view.query,
+                                      }),
+                                  )
+                                }
+                              >
+                                Abrir lectura guardada
+                              </button>
+                              {view.coverage?.filter((c) => c.match !== "none")
+                                .length > (view.passages?.length || 0) && (
+                                <small>
+                                  Hay pasajes fuera del límite. Usa Localizar
+                                  para verlos.
+                                </small>
+                              )}
+                            </div>
+                          )}
                         {view?.warning && <p>{view.warning}</p>}
                         {view?.passages?.map((passage) => (
                           <section
@@ -1006,7 +1087,7 @@ function App() {
                             </footer>
                           </section>
                         ))}
-                        {view?.passages?.length > 0 && (
+                        {view?.text && view?.passages?.length > 0 && (
                           <strong>
                             Lectura desde el carácter{" "}
                             {(view.text_offset || 0) + 1}

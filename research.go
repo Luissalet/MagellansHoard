@@ -272,6 +272,9 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 }
 
 func (e *Engine) research(ctx context.Context, r Request) (any, error) {
+	if err := validateContext(r.ContextChars); err != nil {
+		return nil, err
+	}
 	queries := append([]string{}, r.Queries...)
 	if r.Query != "" {
 		queries = append([]string{r.Query}, queries...)
@@ -342,5 +345,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	wg.Wait()
 	merged.Hits = picks
-	return M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}, nil
+	result := M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}
+	if r.ContextChars > 0 {
+		result["context"] = compactResearch(pages, picks, len(queries), r.ContextChars)
+	}
+	return result, nil
 }

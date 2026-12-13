@@ -66,7 +66,16 @@ function markdown(report) {
       (names[report.status] || report.status),
     report.notice,
   ];
-  for (const row of report.rows) {
+  if (report.context)
+    lines.push(
+      "Caracteres de citas incluidos · " +
+        report.context.used_chars +
+        " de " +
+        report.context.limit_chars +
+        " · Citas omitidas por espacio · " +
+        report.context.omitted,
+    );
+  for (const [index, row] of report.rows.entries()) {
     lines.push(
       "## " + plain(row.question),
       (statuses[row.status] || row.status) +
@@ -74,6 +83,9 @@ function markdown(report) {
           ? " · Grupos de fuentes " + row.group_count
           : ""),
     );
+    const q = report.context?.questions[index];
+    if (q && q.available > q.selected)
+      lines.push("Citas incluidas · " + q.selected + " de " + q.available);
     for (const item of row.citations) {
       const ids = [item.source, ...(item.also || [])]
         .map((i) => i + 1)
@@ -125,6 +137,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
   const [archive, view] = useState(null),
     [historic, edition] = useState(null),
     [recipes, procedures] = useState([]);
+  const [quoteLimit, setQuoteLimit] = useState(0);
   const [schema, editSchema] = useState([]);
   const [spaces, setSpaces] = useState([]);
   const seq = useRef(0);
@@ -246,7 +259,11 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
   }
   function report(format) {
     run(async () => {
-      const result = await call("report", { id: c.id, version: c.version });
+      const result = await call("report", {
+        id: c.id,
+        version: c.version,
+        context_chars: quoteLimit,
+      });
       const filename = "magellan-" + c.id + "-v" + c.version;
       if (format === "md")
         saveText(
@@ -634,6 +651,18 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               )}
               {c.status !== "running" && (
                 <>
+                  <label>
+                    Citas del informe
+                    <select
+                      value={quoteLimit}
+                      onChange={(e) => setQuoteLimit(Number(e.target.value))}
+                    >
+                      <option value={0}>Todas</option>
+                      <option value={2400}>Hasta 2.400 caracteres</option>
+                      <option value={6000}>Hasta 6.000 caracteres</option>
+                      <option value={12000}>Hasta 12.000 caracteres</option>
+                    </select>
+                  </label>
                   <button disabled={busy} onClick={() => report("md")}>
                     Informe Markdown
                   </button>

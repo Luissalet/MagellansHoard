@@ -225,7 +225,14 @@ func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
 			if c.Status == "running" {
 				return nil, fmt.Errorf("wait for a checkpoint")
 			}
-			return c.report(), nil
+			if err := validateContext(r.ContextChars); err != nil {
+				return nil, err
+			}
+			report := c.report()
+			if r.ContextChars > 0 {
+				compactReport(report, r.ContextChars)
+			}
+			return report, nil
 		case "brief":
 			return M{"id": c.ID, "version": c.Version, "status": c.Status, "stop_reason": c.Stop, "read": len(c.Sources), "pending": len(c.Queue), "findings": c.Findings, "changes": c.Changes, "issues": c.Issues}, nil
 		case "get":

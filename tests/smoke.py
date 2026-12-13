@@ -96,6 +96,11 @@ async def tools(binary,env):
                 if edition["status"]!="running":break
                 await asyncio.sleep(.2)
             report=await invoke("case",op="report",id=survey["id"],scope="sources",version=1)
+            restricted=await invoke("case",op="report",id=survey["id"],scope="sources",context_chars=5)
+            assert restricted["context"]["omitted"]==1 and not restricted["rows"][0]["citations"]
+            concise=await invoke("research",queries=["cartografía abisal","otro planeta"],limit=1,context_chars=480)
+            assert concise["context"]["selected"]==1 and concise["context"]["used_chars"]<=480
+            assert not concise["pages"][0]["text"] and not concise["hits"][0]["snippet"]
             price,missing=report["rows"]
             assert price["group_count"]==1 and price["citations"][0]["also"]==[1,2,3,4],report
             assert missing["status"]=="missing" and not missing["citations"]
@@ -299,7 +304,11 @@ def check():
                     p.goto(url+"/?scope=demo")
                     p.get_by_role("button",name="Contrastar",exact=True).click()
                     p.get_by_label("Consulta",exact=True).fill("cartografia abisal")
+                    p.get_by_label("Contexto de lectura").select_option("960")
                     p.get_by_role("button",name="Investigar",exact=True).click()
+                    expect(p.locator(".contextBreakdown")).to_contain_text("de 960 caracteres")
+                    p.get_by_role("button",name="Abrir lectura guardada").click()
+                    expect(p.locator(".story")).to_contain_text("cartografía abisal")
                     expect(p.locator(".passage blockquote")).to_contain_text("mide profundidades")
                     shot("passage")
                     p.locator("summary",has_text="Mapa del sitio").click()
@@ -345,12 +354,13 @@ def check():
                     shot("typed")
                     p.evaluate("window.scrollTo(0,0)")
                     shot("case")
+                    p.get_by_label("Citas del informe").select_option("2400")
                     for label in ("Markdown","JSON"):
                         with p.expect_download() as save:
                             p.get_by_role("button",name="Informe "+label,exact=True).click()
                         data=save.value.path().read_text(encoding="utf-8")
                         assert "hoard://magellan/evidence/" in data and "Inexistente" in data
-                        if label=="JSON":assert json.loads(data)["version"]==1
+                        if label=="JSON":assert json.loads(data)["version"]==1 and json.loads(data)["context"]["limit_chars"]==2400
                     p.get_by_role("button",name="Preparar entrega").first.click()
                     p.get_by_role("button",name="Ver entrega").click()
                     expect(p.locator(".invest pre")).to_contain_text("SHA-256")

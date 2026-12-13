@@ -11,6 +11,8 @@ import {
   FolderOpen,
 } from "@phosphor-icons/react";
 import "./cases.css";
+import { Personal } from "./personal.jsx";
+import { Analysis } from "./analysis.jsx";
 
 const names = {
   running: "Investigando",
@@ -266,6 +268,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             <button className="primary">Abrir sesión</button>
           </form>
         </details>
+        <Personal api={api} />
       </aside>
       <section>
         {error && <div role="alert">{error}</div>}
@@ -455,6 +458,16 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 Exportar
               </button>
             </div>
+            {c.status !== "running" && c.sources.some((s) => s.snapshot) && (
+              <Analysis
+                key={c.id + "-" + c.version + "-" + c.sources.length}
+                api={api}
+                scope={scope}
+                c={c}
+                showSource={showSource}
+                download={saveJSON}
+              />
+            )}
             {c.stop_reason === "budget" && (
               <p>
                 Se alcanzó el límite de páginas. Quedan {c.queue?.length}{" "}

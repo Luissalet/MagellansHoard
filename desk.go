@@ -348,7 +348,7 @@ func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
 	}
 	p.Links = nil
 	var facts []Fact
-	if p.State == "readable" {
+	if p.State == "readable" || p.State == "visual" {
 		p.TextSHA = digest(p.Text)
 		p.TextLength = len([]rune(p.Text))
 		p.Snapshot = digest(c.ID + fmt.Sprint(c.Version) + p.URL + p.TextSHA + p.ImageSHA + p.FileSHA)[:48]
@@ -367,7 +367,7 @@ func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
 	p.window(0, 320)
 	item := source{Page: p, Engine: h.Engine, Publisher: publisher(p.Final), Facts: facts}
 	for _, s := range c.Sources {
-		if p.TextSHA != "" && (p.TextSHA == s.TextSHA || identity(p.Final) == identity(s.Final)) {
+		if p.TextSHA != "" && ((p.TextLength > 0 && p.TextSHA == s.TextSHA) || (p.ImageSHA != "" && p.ImageSHA == s.ImageSHA) || identity(p.Final) == identity(s.Final)) {
 			item.Duplicate = s.URL
 			break
 		}

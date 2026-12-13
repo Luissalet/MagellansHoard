@@ -22,8 +22,13 @@ const tabs = new Map(),
   last = new WeakMap();
 const reply = (data) => process.stdout.write(JSON.stringify(data) + "\n");
 
-async function start({ proxy, key }) {
+let personal = false,
+  sharedPage,
+  sharedUrl;
+async function start({ proxy, key, personal: privateWindow }) {
+  personal = privateWindow === true;
   browser = await chromium.launch({
+    headless: !personal || process.env.MAGELLAN_TEST_HEADLESS === "1",
     channel: process.env.MAGELLAN_CHANNEL || "chrome",
     proxy: {
       server: proxy,
@@ -51,7 +56,7 @@ async function start({ proxy, key }) {
     const req = route.request();
     if (
       !req.url().startsWith("https://") ||
-      !["GET", "HEAD"].includes(req.method()) ||
+      (!personal && !["GET", "HEAD"].includes(req.method())) ||
       req.resourceType() === "media"
     ) {
       denied++;
@@ -497,7 +502,135 @@ async function observe(r) {
   return result;
 }
 
+// A private window starts with the human. Only the single document they
+// select can be shared. Navigation invalidates that document's grant.
+let sharedGeneration = 0;
+function privateState() {
+  const docs = [];
+  for (const [id, p] of tabs) {
+    try {
+      const u = new URL(p.url());
+      if (u.protocol === "https:" && !p.isClosed())
+        docs.push({ id, origin: u.origin });
+    } catch {}
+  }
+  return { personal: true, documents: docs, sharing: !!sharedPage };
+}
+function endReading() {
+  sharedGeneration++;
+  sharedPage = undefined;
+  sharedUrl = undefined;
+}
+async function privateAction(r) {
+  if (r.op === "personal" && r.ui) {
+    page = await context.newPage();
+    await page.goto(r.url, { waitUntil: "domcontentloaded" });
+    return privateState();
+  }
+  if (r.op === "check" && r.ui) return privateState();
+  if (r.op === "handoff" || (r.op === "revoke" && r.ui)) {
+    endReading();
+    return r.ui && r.op === "revoke" ? privateState() : { released: true };
+  }
+  if (r.op === "share" && r.ui) {
+    endReading();
+    const target = tabs.get(r.value);
+    if (
+      !target ||
+      target.isClosed() ||
+      !target.url().startsWith("https://") ||
+      new URL(target.url()).origin !== r.expect
+    )
+      throw Error("La pestaña ha cambiado. Actualiza la lista.");
+    if (
+      await target
+        .locator(
+          "input[type=password]:visible,input[autocomplete=one-time-code]:visible",
+        )
+        .count()
+    )
+      throw Error("Completa el acceso en Chrome antes de compartir la página.");
+    page = sharedPage = target;
+    sharedUrl = target.url();
+    const epoch = sharedGeneration;
+    function revoke() {
+      if (epoch === sharedGeneration) endReading();
+      target.off("framenavigated", check);
+      target.off("close", revoke);
+    }
+    function check(frame) {
+      if (frame === target.mainFrame()) revoke();
+    }
+    target.on("framenavigated", check);
+    target.once("close", revoke);
+    await Promise.all(
+      [...refs.values()].map(({ handle }) => handle.dispose().catch(() => {})),
+    );
+    refs.clear();
+    last.delete(target);
+    previousView = undefined;
+    return privateState();
+  }
+  if (
+    !sharedPage ||
+    sharedPage !== page ||
+    sharedUrl !== page.url() ||
+    !["observe", "extract", "table", "scroll"].includes(r.op)
+  )
+    throw Error("La página ya no está compartida.");
+  const epoch = sharedGeneration;
+  if (r.op === "scroll") {
+    await page.evaluate(
+      (d) => window.scrollBy(0, d),
+      Math.min(3000, Math.max(-3000, Number(r.value) || 700)),
+    );
+    await page.waitForTimeout(150);
+  }
+  if (
+    await page
+      .locator(
+        "input[type=password]:visible,input[autocomplete=one-time-code]:visible",
+      )
+      .count()
+  ) {
+    endReading();
+    throw Error("La página requiere intervención personal.");
+  }
+  const result = await observe({ ...r, image: false });
+  if (epoch !== sharedGeneration || !sharedPage || page.url() !== sharedUrl)
+    throw Error("La página ha cambiado. Vuelve a compartirla.");
+  // Share rendered text and table values only, never controls, browsing
+  // history, other tabs, navigation parameters or login screenshots.
+  const {
+    title,
+    text,
+    text_offset,
+    next_text,
+    truncated,
+    data,
+    revision,
+    unchanged,
+    y,
+    height,
+  } = result;
+  if (data) delete data.products;
+  return {
+    personal: true,
+    origin: new URL(sharedUrl).origin,
+    title,
+    text,
+    text_offset,
+    next_text,
+    truncated,
+    data,
+    revision,
+    unchanged,
+    y,
+    height,
+  };
+}
 async function act(r) {
+  if (personal) return privateAction(r);
   if (r.op === "handoff") manual = true;
   if (r.op === "release" && r.ui) manual = false;
   if (manual && !r.ui && !["handoff", "observe", "diagnose"].includes(r.op))

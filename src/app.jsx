@@ -41,6 +41,7 @@ const tags = {
   redirect: "Redirección",
   blocked: "Acceso limitado",
   empty: "Sin texto",
+  visual: "Captura sin texto",
   unavailable: "Sin respuesta",
   stale: "Copia anterior",
 };

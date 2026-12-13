@@ -28,6 +28,8 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Version   int      `json:"version,omitempty"`
+	Region    []int    `json:"region,omitempty"`
 	Revisions []string `json:"revisions,omitempty"`
 	UI        bool     `json:"ui,omitempty"`
 	Revision  string   `json:"revision,omitempty"`
@@ -175,6 +177,12 @@ func (e *Engine) json(ctx context.Context, endpoint string, body string, token s
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
+		if strings.HasPrefix(endpoint, fmt.Sprintf("http://127.0.0.1:%d/api/agent/call", e.cfg.Port)) {
+			var msg struct{ Error string }
+			if json.NewDecoder(io.LimitReader(resp.Body, 2048)).Decode(&msg) == nil && msg.Error != "" {
+				return fmt.Errorf("%s", clip(msg.Error, 400))
+			}
+		}
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(out)

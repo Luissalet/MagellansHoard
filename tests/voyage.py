@@ -37,6 +37,14 @@ async def run(binary,env):
                 assert old.isError
                 p=await act("capture",session=sid,query="truth")
                 assert p["capture"]["passages"]
+                full=await act("capture",session=sid,image=True)
+                snap=full["capture"]
+                assert snap["image_sha256"]==full["image_sha256"]
+                case=await s.call_tool("magellan_case",dict(op="start",urls=[snap["url"]],revision=snap["snapshot"]))
+                assert not case.isError
+                gone=await s.call_tool("magellan_case",dict(op="get",id=case.structuredContent["id"]))
+                src=gone.structuredContent["sources"][0]
+                assert src["image_sha256"]==snap["image_sha256"]
                 await act("tab",session=sid,url="https://go.dev/doc/effective_go")
                 m=await act("compare",session=sid,fields=["operator","Go"])
                 assert len(m["comparison"])==2
@@ -59,6 +67,31 @@ async def run(binary,env):
                     for op in ("scroll","release"):
                         response=await client.post(origin+"/api/ui/call",json={"name":"magellan_browser","arguments":{"session":sid,"op":op}},headers={"Origin":origin})
                         assert response.is_success and response.json()["manual"]==(op=="scroll")
+                async with httpx.AsyncClient(timeout=28) as client:
+                    async def ui(op,**kw):
+                        response=await client.post(origin+"/api/ui/call",json={"name":"magellan_browser","arguments":{"op":op,**kw}},headers={"Origin":origin})
+                        assert response.is_success,response.text[:150]
+                        return response.json()
+                    private=await ui("personal",url=url)
+                    owner=private["session"]
+                    try:
+                        assert "text" not in private and "image" not in private
+                        assert (await s.call_tool("magellan_browser",{"op":"observe","session":owner})).isError
+                        page=private["documents"][0]
+                        def share():
+                            return ui("share",session=owner,value=page["id"],expect=page["origin"])
+                        key=(await share())["code"]
+                        observed=await act("observe",session=key,image=True)
+                        assert observed["personal"] and observed["text"] and "items" not in observed and "image" not in observed and "url" not in observed
+                        assert (await act("extract",session=key))["data"]["table_count"]
+                        for op in ("close","capture","click","tab","bundle","release"):
+                            assert (await s.call_tool("magellan_browser",{"op":op,"session":key})).isError
+                        await ui("revoke",session=owner)
+                        assert (await s.call_tool("magellan_browser",{"op":"observe","session":key})).isError
+                        new=(await share())["code"]
+                        assert new!=key and (await act("handoff",session=new))["released"]
+                        assert (await s.call_tool("magellan_browser",{"op":"observe","session":new})).isError
+                    finally:await ui("close",session=owner)
                 diag=await act("diagnose",session=sid)
                 assert diag["diagnostics"]["history"]
             finally:
@@ -71,7 +104,7 @@ if __name__=="__main__":
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
         Path(tmp,"settings.json").write_text(json.dumps({"port":port}))
-        env=dict(os.environ,MAGELLAN_DATA_DIR=tmp)
+        env=dict(os.environ,MAGELLAN_DATA_DIR=tmp,MAGELLAN_TEST_HEADLESS="1")
         proc=subprocess.Popen([str(binary),"serve"],env=env)
         try:
             for _ in range(50):

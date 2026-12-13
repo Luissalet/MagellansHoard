@@ -32,7 +32,7 @@ type archive struct {
 
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
 func (e *Engine) remember(p *Page) {
-	if p.State != "readable" || p.Text == "" {
+	if (p.State != "readable" || p.Text == "") && (p.State != "visual" || p.Image == "") {
 		return
 	}
 	p.TextSHA = digest(p.Text)

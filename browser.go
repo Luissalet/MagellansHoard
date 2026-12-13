@@ -77,19 +77,21 @@ func tunnel(key string) http.HandlerFunc {
 }
 
 type voyage struct {
-	manual atomic.Bool
-	lock   sync.Mutex
-	in     io.WriteCloser
-	out    *bufio.Scanner
-	timer  *time.Timer
-	cancel context.CancelFunc
+	personal bool
+	grant    string // protected by fleet mutex
+	manual   atomic.Bool
+	lock     sync.Mutex
+	in       io.WriteCloser
+	out      *bufio.Scanner
+	timer    *time.Timer
+	cancel   context.CancelFunc
 }
 type fleet struct {
 	sync.Mutex
 	sessions map[string]*voyage
 }
 
-func (f *fleet) launch() (string, *voyage, error) {
+func (f *fleet) launch(personal bool) (string, *voyage, error) {
 	f.Lock()
 	defer f.Unlock()
 	if len(f.sessions) >= 4 {
@@ -123,12 +125,12 @@ func (f *fleet) launch() (string, *voyage, error) {
 		return "", nil, fmt.Errorf("browser unavailable, check Node and npm ci")
 	}
 	id := randomID()
-	v := &voyage{in: stdin, out: bufio.NewScanner(stdout), cancel: cancel}
+	v := &voyage{personal: personal, in: stdin, out: bufio.NewScanner(stdout), cancel: cancel}
 	v.out.Buffer(make([]byte, 8192), 3000000)
 	f.sessions[id] = v
 	v.timer = time.AfterFunc(8*time.Minute, func() { f.close(id, v) })
 	go func() { cmd.Wait(); proxy.Close(); f.close(id, v) }()
-	json.NewEncoder(stdin).Encode(M{"proxy": "http://" + listener.Addr().String(), "key": token})
+	json.NewEncoder(stdin).Encode(M{"proxy": "http://" + listener.Addr().String(), "key": token, "personal": personal})
 	return id, v, nil
 }
 func (f *fleet) close(id string, v *voyage) {
@@ -145,23 +147,57 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	id := r.Session
 	f.Lock()
 	v := f.sessions[id]
+	delegated := false
+	if v == nil && id != "" {
+		for key, session := range f.sessions {
+			if session.personal && session.grant == id {
+				v = session
+				id = key
+				delegated = true
+				break
+			}
+		}
+	}
 	f.Unlock()
-	if r.Op == "open" || r.Op == "tab" {
+	if (r.Op == "personal" || r.Op == "share" || r.Op == "revoke" || r.Op == "check") && !r.UI {
+		return nil, fmt.Errorf("open a personal window from the app")
+	}
+	if r.Op == "personal" || r.Op == "open" || r.Op == "tab" {
 		u, ok := valid(r.URL)
 		if !ok || u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") {
 			return nil, fmt.Errorf("interactive navigation requires a public HTTPS address")
 		}
 	}
-	initial := r.Op == "open"
+	initial := r.Op == "open" || r.Op == "personal"
 	if initial {
 		var err error
-		id, v, err = f.launch()
+		id, v, err = f.launch(r.Op == "personal")
+		delegated = false
 		if err != nil {
 			return nil, err
 		}
 	}
 	if v == nil {
 		return nil, fmt.Errorf("unknown or expired browser session")
+	}
+	if v.personal {
+		if delegated {
+			switch r.Op {
+			case "observe", "extract", "scroll", "table", "handoff":
+			default:
+				return nil, fmt.Errorf("shared page supports reading only")
+			}
+		} else if !r.UI {
+			return nil, fmt.Errorf("use the shared reading code")
+		} else {
+			switch r.Op {
+			case "personal", "share", "revoke", "check", "close":
+			default:
+				return nil, fmt.Errorf("use the personal window")
+			}
+		}
+	} else if r.Op == "share" || r.Op == "revoke" || r.Op == "check" {
+		return nil, fmt.Errorf("not a personal window")
 	}
 	if r.Op == "close" {
 		f.close(id, v)
@@ -171,6 +207,17 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		return nil, fmt.Errorf("session busy")
 	}
 	defer v.lock.Unlock()
+	if v.personal {
+		f.Lock()
+		ok := f.sessions[id] == v && (!delegated || v.grant == r.Session)
+		if ok && (r.Op == "revoke" || r.Op == "handoff" || r.Op == "share") {
+			v.grant = ""
+		}
+		f.Unlock()
+		if !ok {
+			return nil, fmt.Errorf("reading ended")
+		}
+	}
 	v.timer.Reset(8 * time.Minute)
 	timeout, stop := context.WithTimeout(ctx, 42*time.Second)
 	defer stop()
@@ -191,6 +238,23 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		v.manual.Store(m)
 	}
 	result["session"] = id
+	if v.personal {
+		f.Lock()
+		if delegated {
+			result["session"] = r.Session
+		} else {
+			if r.Op == "share" {
+				v.grant = randomID()
+			}
+			if result["sharing"] == false {
+				v.grant = ""
+			}
+			if v.grant != "" {
+				result["code"] = v.grant
+			}
+		}
+		f.Unlock()
+	}
 	return result, nil
 }
 
@@ -250,6 +314,9 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		}
 		page.Image, _ = result["image"].(string)
 		page.ImageSHA, _ = result["image_sha256"].(string)
+		if page.State == "empty" && page.Image != "" {
+			page.State = "visual"
+		}
 		e.remember(&page)
 		page.Image = ""
 		if r.Query != "" {

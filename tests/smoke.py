@@ -32,6 +32,13 @@ class Source(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path=="/api/link/chat":
+            if body["capability"]=="vision":
+                assert body["images"]
+                self.answer({"ok":True,"model":"test","json":{"status":"insufficient","explanation":"No hay gráfico."}})
+            else:
+                self.answer({"ok":True,"model":"test","json":{"status":"single","explanation":"Medición documentada.","citations":[{"id":1,"quote":"cartografía abisal mide profundidades"}]}})
+            return
         assert self.path=="/api/web/fetch" and body["profile"]=="public"
         self.answer({"ok":True,"status":200,"final_url":body["url"],"tier":body["tier"],
                      "extract":{"title":"Cartografía de los océanos","text":BODY}})
@@ -53,6 +60,9 @@ async def tools(binary,env):
                 if row["status"]!="running":break
                 await asyncio.sleep(.2)
             assert row["status"]=="partial" and row["sources"][0]["snapshot"] and len(row["searches"])==3,(row["status"],row.get("searches"),row.get("issues"))
+            check=await invoke("analyze",op="contrast",scope="demo",id=job["id"],query="cartografía abisal")
+            assert check["result"]["status"]=="single"
+            assert (await invoke("analyze",op="list",scope="demo",id=job["id"]))["items"][0]["revision"]==check["revision"]
             await invoke("map",url="https://example.org/map")
             rec=await invoke("recipe",op="save",title="Map",url="https://example.org",steps=[dict(op="wait",value="Learn more")])
             assert (await invoke("recipe",op="list"))["items"][0]["id"]==rec["id"]
@@ -103,7 +113,7 @@ def check():
         if os.getenv("MAGELLAN_TEST_SSH"):
             settings["ssh"]=os.environ["MAGELLAN_TEST_SSH"]
         Path(tmp,"settings.json").write_text(json.dumps(settings))
-        env=dict(os.environ,MAGELLAN_DATA_DIR=tmp)
+        env=dict(os.environ,MAGELLAN_DATA_DIR=tmp,MAGELLAN_TEST_HEADLESS="1")
         url=f"http://127.0.0.1:{port}"
         proc=subprocess.Popen([str(binary),"serve"],env=env)
         try:
@@ -147,6 +157,12 @@ def check():
                     p.get_by_role("button",name="Ver contexto").first.click()
                     expect(p.locator(".edition")).to_contain_text("mide profundidades")
                     p.get_by_role("button",name="Cerrar lectura").click()
+                    p.get_by_role("button",name="Contrastar citas").click()
+                    expect(p.locator(".analysis")).to_contain_text("Medición documentada")
+                    p.locator(".analysis button",has_text="Ver contexto").click()
+                    expect(p.locator(".edition")).to_contain_text("mide profundidades")
+                    p.get_by_role("button",name="Cerrar lectura").click()
+                    p.evaluate("window.scrollTo(0,0)")
                     shot("case")
                     p.get_by_role("button",name="Preparar entrega").first.click()
                     p.get_by_role("button",name="Ver entrega").click()
@@ -180,6 +196,36 @@ def check():
                     shot("reading")
                     p.get_by_role("button",name="Vigilancia").click()
                     expect(p.get_by_text("Cartografía de los océanos",exact=True).first).to_be_visible()
+                    if width==1440 and os.getenv("MAGELLAN_LIVE_BROWSER"):
+                        p.get_by_role("button",name="Expedientes",exact=True).click()
+                        p.get_by_text("Ventana con cuenta",exact=True).click()
+                        p.get_by_label("Dirección HTTPS",exact=True).fill("https://example.org/")
+                        p.get_by_role("button",name="Abrir ventana temporal").click()
+                        p.get_by_role("button",name="Compartir lectura",exact=True).click(timeout=30000)
+                        expect(p.get_by_label("Código de lectura")).to_be_visible(timeout=12000)
+                        p.get_by_role("button",name="Dejar de compartir").click()
+                        expect(p.get_by_label("Código de lectura")).to_have_count(0)
+                        p.get_by_role("button",name="Cerrar ventana temporal").click()
+                        p.goto(url+"/?scope=pictures")
+                        p.get_by_label("Consulta",exact=True).fill("https://example.org/")
+                        p.get_by_role("button",name="Buscar",exact=True).click()
+                        p.get_by_role("button",name="Navegar",exact=True).click()
+                        p.get_by_role("button",name="Leer fuente").click(timeout=30000)
+                        p.get_by_role("button",name="Guardar en expediente").click()
+                        p.get_by_role("button",name="Iniciar investigación").click()
+                        p.locator(".analysis select").select_option("0")
+                        img=p.locator(".crop img")
+                        expect(img).to_be_visible()
+                        img.scroll_into_view_if_needed()
+                        box=img.bounding_box()
+                        p.mouse.move(box["x"]+50,box["y"]+40)
+                        p.mouse.down()
+                        p.mouse.move(box["x"]+220,box["y"]+210)
+                        p.mouse.up()
+                        expect(p.locator(".crop div")).to_be_visible()
+                        shot("crop")
+                        p.get_by_role("button",name="Interpretar gráfico").click()
+                        expect(p.locator(".analysis")).to_contain_text("No se identificó un gráfico legible")
                     assert not errors,errors
                     p.close()
                 browser.close()

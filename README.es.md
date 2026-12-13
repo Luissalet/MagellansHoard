@@ -22,13 +22,19 @@ Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lis
 
 Con **Grabar recorrido**, realiza una secuencia de hasta doce acciones en la pestaña actual. Revisa los valores públicos, indica qué texto debe verse tras cada paso y guarda el recorrido. Reprodúcelo desde **Expedientes**. La ejecución se detiene si un control resulta ambiguo o no aparece el texto esperado. Para intervenir durante una sesión del agente, abre **Tomar el control**, pega la sesión cedida y pulsa **Devolver al agente** al terminar.
 
-Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. Opera sobre HTTPS público con IPv4 y solicitudes GET o HEAD. Quedan fuera las descargas, el envío por POST, los perfiles personales y las páginas que requieran esos mecanismos. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.
+Esta función requiere Node.js 22, Chrome y `npm ci` en la carpeta del ejecutable. Cada sesión abre un perfil temporal mediante Playwright. Admite cuatro sesiones de seis pestañas y expira a los ocho minutos de inactividad. La navegación automática usa HTTPS público con IPv4 y solicitudes GET o HEAD. Para elegir Edge usa `MAGELLAN_CHANNEL=msedge`.
+
+En **Expedientes → Ventana con cuenta**, introduce la dirección HTTPS y pulsa **Abrir ventana temporal**. Completa el acceso en Chrome, vuelve a Magellan, actualiza las pestañas y elige cuál compartir. Pasa el código al agente para que pueda leer el texto y las tablas de esa página y desplazarse por ella. Las acciones de cuenta se realizan directamente en Chrome. Para retirar el acceso, pulsa **Dejar de compartir**. Cambiar de documento invalida la lectura. Al salir de Expedientes se cierra esa ventana.
 
 ## Expedientes
 
 Pulsa **Guardar en expediente** en el lector o abre **Expedientes** y escribe hasta cinco consultas. Puedes limitar el trabajo a una lista de direcciones. Elige un presupuesto de hasta treinta páginas, la profundidad de enlaces del mismo sitio y los campos que quieres comparar. En documentos públicos, Kafka extrae hasta cien páginas de un archivo de hasta 25 MB. Marca OCR para solicitar reconocimiento cuando haga falta. Las lecturas parciales se indican en la ficha.
 
 Cada celda abre el contexto de la primera línea que contiene el campo. Una frase distinta se marca para revisión. Compara los fragmentos antes de interpretar una discrepancia. El recuento de dominios y textos distintos permite detectar copias literales. Una coincidencia de palabras puede ser solo un indicio.
+
+En **Analizar la edición**, escribe la afirmación que quieres comprobar y pulsa **Contrastar citas**. Se envían fragmentos al modelo del Hub. Magellan coteja cada cita con la edición original y permite volver a su contexto. Revisa si las condiciones son comparables y si la interpretación se sostiene.
+
+Para leer un gráfico, usa **Navegar**, sitúa el gráfico en pantalla y elige **Leer fuente → Guardar en expediente**. Selecciona la captura en **Material**. Arrastra para delimitar la zona y pulsa **Interpretar gráfico**. Compara los valores detectados y las estimaciones con la imagen guardada. Puedes descargar el análisis o repetirlo.
 
 Puedes pausar el trabajo, continuarlo y crear una nueva edición. Las capturas iniciales se conservan en el disco local. Las siguientes ediciones vuelven a consultar las direcciones públicas y no reproducen las interacciones de la sesión. La vigilancia de campos compara el contenido de las líneas seleccionadas. Revisa las entregas afectadas desde el aviso de cambio. El servicio debe estar activo para vigilar.
 

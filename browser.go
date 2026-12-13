@@ -77,6 +77,7 @@ func tunnel(key string) http.HandlerFunc {
 }
 
 type voyage struct {
+	log      timeline
 	personal bool
 	grant    string // protected by fleet mutex
 	manual   atomic.Bool
@@ -126,7 +127,7 @@ func (f *fleet) launch(personal bool) (string, *voyage, error) {
 	}
 	id := randomID()
 	v := &voyage{personal: personal, in: stdin, out: bufio.NewScanner(stdout), cancel: cancel}
-	v.out.Buffer(make([]byte, 8192), 3000000)
+	v.out.Buffer(make([]byte, 8192), 10<<20)
 	f.sessions[id] = v
 	v.timer = time.AfterFunc(8*time.Minute, func() { f.close(id, v) })
 	go func() { cmd.Wait(); proxy.Close(); f.close(id, v) }()
@@ -162,7 +163,7 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	if (r.Op == "personal" || r.Op == "share" || r.Op == "revoke" || r.Op == "check") && !r.UI {
 		return nil, fmt.Errorf("open a personal window from the app")
 	}
-	if r.Op == "personal" || r.Op == "open" || r.Op == "tab" {
+	if r.Op == "personal" || r.Op == "open" || r.Op == "tab" || r.Op == "navigate" {
 		u, ok := valid(r.URL)
 		if !ok || u.Scheme != "https" || (u.Port() != "" && u.Port() != "443") {
 			return nil, fmt.Errorf("interactive navigation requires a public HTTPS address")
@@ -219,6 +220,30 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		}
 	}
 	v.timer.Reset(8 * time.Minute)
+	op, wantImage := r.Op, r.Image
+	if !v.personal {
+		switch op {
+		case "timeline", "replay", "diff":
+			return v.log.read(r)
+		case "handoff", "release", "pause_recording", "erase":
+			v.log.on = false
+			if op == "erase" || op == "pause_recording" {
+				if op == "erase" {
+					v.log.frames = nil
+				}
+				r.Op = "timeline"
+				return v.log.read(r)
+			}
+		case "record":
+			if v.manual.Load() {
+				return nil, fmt.Errorf("recording unavailable during handoff")
+			}
+			r.Op = "observe"
+		}
+		if v.log.on || op == "record" {
+			r.Image = true
+		}
+	}
 	timeout, stop := context.WithTimeout(ctx, 42*time.Second)
 	defer stop()
 	interrupted := context.AfterFunc(timeout, func() { f.close(id, v) })
@@ -236,6 +261,21 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	}
 	if m, ok := result["manual"].(bool); ok {
 		v.manual.Store(m)
+	}
+	if !v.personal {
+		if op == "record" {
+			v.log.on = true
+		}
+		if v.log.on {
+			v.log.add(op, r, result)
+			if !wantImage {
+				delete(result, "image")
+			}
+		}
+		if v.log.on || len(v.log.frames) > 0 {
+			result["recording"] = v.log.on
+			result["timeline"] = append([]sample{}, v.log.frames...)
+		}
 	}
 	result["session"] = id
 	if v.personal {
@@ -271,6 +311,9 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 			return nil, fmt.Errorf("session under human control")
 		}
 	}
+	if r.Annotate {
+		r.Image = true
+	}
 	result, err := e.browsers.run(ctx, r)
 	if err != nil {
 		return nil, err
@@ -298,13 +341,13 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		}
 		result["captures"] = pages
 	}
-	if r.Op == "capture" {
+	if r.Op == "capture" || r.Op == "dataset" {
 		data, ok := result["capture"].(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("capture unavailable")
 		}
 		page := Page{State: "readable", Tier: "live", At: time.Now().Unix()}
-		page.URL, _ = result["url"].(string)
+		page.URL, _ = data["url"].(string)
 		page.Final = page.URL
 		page.Title, _ = result["title"].(string)
 		page.Text, _ = data["text"].(string)
@@ -317,13 +360,24 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		if page.State == "empty" && page.Image != "" {
 			page.State = "visual"
 		}
+		if r.Op == "dataset" {
+			if err := attachTable(&page, data["table"]); err != nil {
+				return nil, err
+			}
+		}
 		e.remember(&page)
+		page.tableSummary()
 		page.Image = ""
 		if r.Query != "" {
 			page.find([]string{r.Query}, r.Exact)
 		}
 		page.window(0, 48000)
 		result["capture"] = page
+	}
+	if r.Annotate && result["image"] != nil {
+		if err := annotate(result); err != nil {
+			return nil, err
+		}
 	}
 	return result, nil
 }

@@ -12,6 +12,7 @@ import (
 )
 
 type Page struct {
+	Table    *TableData `json:"table,omitempty"`
 	Image    string     `json:"image,omitempty"`
 	ImageSHA string     `json:"image_sha256,omitempty"`
 	Trimmed  bool       `json:"source_truncated,omitempty"`

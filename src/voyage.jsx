@@ -29,6 +29,9 @@ export function Voyage({
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [controls, filter] = useState("");
+  const [marks, draw] = useState(false),
+    [point, aim] = useState(false),
+    [gesture, choose] = useState("hover");
   const [rec, record] = useState(null),
     [fields, edit] = useState("");
   const close = (id) =>
@@ -80,6 +83,7 @@ export function Voyage({
               session: sid.current,
               op,
               image: true,
+              annotate: marks,
               ...args,
             });
       if (ended.current) {
@@ -87,6 +91,24 @@ export function Voyage({
         return;
       }
       sid.current = next.session;
+      aim(false);
+      if (op === "pause_recording" || op === "erase") {
+        set({ ...state, recording: false, timeline: next.timeline || [] });
+        return;
+      }
+      if (args.annotate !== undefined) draw(args.annotate);
+      if (next.pdf) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([Uint8Array.from(atob(next.pdf), (c) => c.charCodeAt(0))], {
+            type: "application/pdf",
+          }),
+        );
+        link.download = "magellan.pdf";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        delete next.pdf;
+      }
       if (next.captures?.length) {
         bundle({ captures: next.captures, fields });
         return;
@@ -97,7 +119,20 @@ export function Voyage({
       }
       if (next.reason)
         warn("Paso " + (next.stopped_at + 1) + " detenido · " + next.reason);
-      if (rec && ["click", "fill", "enter", "select", "scroll"].includes(op)) {
+      if (
+        rec &&
+        [
+          "click",
+          "fill",
+          "enter",
+          "select",
+          "scroll",
+          "hover",
+          "double",
+          "key",
+          "reveal",
+        ].includes(op)
+      ) {
         const i = state.items.find((i) => i.ref === args.ref);
         if ((args.ref && !i?.name) || rec.steps.length >= 12) {
           warn("Grabación interrumpida por falta de nombre o exceso de pasos.");
@@ -198,7 +233,146 @@ export function Voyage({
           </div>
           <div className="voyageBody">
             <div className="deck">
+              {!session && (
+                <History state={state} api={api} run={run} busy={busy} />
+              )}
+              <details className="advanced">
+                <summary>Dirección, marcos y gestos</summary>
+                <form
+                  key={state.url}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run("navigate", { url: new FormData(e.target).get("url") });
+                  }}
+                >
+                  <input
+                    aria-label="Dirección HTTPS"
+                    name="url"
+                    type="url"
+                    defaultValue={state.url}
+                    required
+                    disabled={busy || !!rec}
+                  />
+                  <button disabled={busy || !!rec}>Ir</button>
+                  <button
+                    type="button"
+                    disabled={busy || !!rec}
+                    onClick={() => run("reload")}
+                  >
+                    Recargar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => run("pdf")}
+                  >
+                    Descargar PDF
+                  </button>
+                </form>
+                {state.frames?.length > 1 && (
+                  <select
+                    aria-label="Marco activo"
+                    disabled={busy || !!rec}
+                    value={state.frame}
+                    onChange={(e) => run("frame", { value: e.target.value })}
+                  >
+                    {state.frames.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.id === "top" ? "Página principal" : f.name || f.id} ·{" "}
+                        {f.url}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <form
+                  key={state.revision}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.target);
+                    run(gesture, {
+                      ref: f.get("ref"),
+                      value: f.get("value") || "",
+                      target: f.get("target") || "",
+                    });
+                  }}
+                >
+                  <select
+                    aria-label="Gesto"
+                    value={gesture}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    <option value="hover">Pasar el cursor</option>
+                    <option value="double">Doble clic</option>
+                    <option value="reveal">Mostrar en pantalla</option>
+                    <option value="key">Pulsar tecla</option>
+                    {!rec && <option value="drag">Arrastrar</option>}
+                  </select>
+                  {["ref", ...(gesture === "drag" ? ["target"] : [])].map(
+                    (name) => (
+                      <select
+                        key={name}
+                        name={name}
+                        required
+                        aria-label={
+                          name === "ref" ? "Control" : "Destino del arrastre"
+                        }
+                      >
+                        <option value="">
+                          {name === "ref" ? "Elegir control" : "Soltar en…"}
+                        </option>
+                        {state.items.map((i) => (
+                          <option key={i.ref} value={i.ref}>
+                            {i.label ? i.label + " · " : ""}
+                            {i.name || i.href || i.role}
+                          </option>
+                        ))}
+                      </select>
+                    ),
+                  )}
+                  {gesture === "key" && (
+                    <select aria-label="Tecla" name="value">
+                      {"Enter Space Tab Shift+Tab Escape ArrowUp ArrowDown ArrowLeft ArrowRight Home End PageUp PageDown Backspace Delete"
+                        .split(" ")
+                        .map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                    </select>
+                  )}
+                  <button disabled={busy}>Aplicar</button>
+                </form>
+              </details>
+              <div className="helm">
+                <button
+                  aria-pressed={marks}
+                  disabled={busy}
+                  onClick={() =>
+                    run("observe", { query: controls, annotate: !marks })
+                  }
+                >
+                  Numerar controles
+                </button>
+                <button
+                  aria-pressed={point}
+                  disabled={busy || !!rec}
+                  onClick={() => aim(!point)}
+                >
+                  {point ? "Cancelar selección" : "Pulsar en la imagen"}
+                </button>
+                {point && <small>Elige un punto de la captura actual.</small>}
+              </div>
               <img
+                className={point ? "aim" : ""}
+                onClick={(e) => {
+                  if (!point || busy || rec) return;
+                  const box = e.currentTarget.getBoundingClientRect();
+                  const x = Math.floor(
+                      (1280 * (e.clientX - box.x - 1)) / (box.width - 2),
+                    ),
+                    y = Math.floor(
+                      (840 * (e.clientY - box.y - 1)) / (box.height - 2),
+                    );
+                  run("point", { x, y, revision: state.revision });
+                }}
                 src={"data:image/jpeg;base64," + state.image}
                 alt="Captura de la página actual"
               />
@@ -219,10 +393,12 @@ export function Voyage({
                   Diagnóstico
                 </button>
                 <button
-                  disabled={busy}
-                  onClick={() =>
-                    record(rec ? null : { url: state.url, steps: [] })
-                  }
+                  disabled={busy || state.frame !== "top"}
+                  onClick={() => {
+                    aim(false);
+                    choose("hover");
+                    record(rec ? null : { url: state.url, steps: [] });
+                  }}
                 >
                   {rec ? "Descartar" : "Grabar recorrido"}
                 </button>
@@ -333,6 +509,17 @@ export function Voyage({
                             ? " · Filas declaradas " + t.declared_rows
                             : ""}
                         </small>
+                        <button
+                          disabled={busy || !t.rows}
+                          onClick={() =>
+                            run("dataset", {
+                              table: t.index,
+                              revision: t.revision,
+                            })
+                          }
+                        >
+                          Guardar tabla
+                        </button>
                         <div className="matrix">
                           <table>
                             <tbody>
@@ -433,9 +620,13 @@ export function Voyage({
                 />
                 <button disabled={busy}>Buscar</button>
               </form>
-              <small>{state.total} controles · Sesión temporal</small>
+              <small>
+                {state.total} {state.total === 1 ? "control" : "controles"} ·
+                Sesión temporal
+              </small>
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
+                  {i.label && <b>{i.label}</b>}
                   {i.editable ? (
                     <form
                       onSubmit={(e) => {
@@ -532,5 +723,172 @@ export function Voyage({
         </>
       )}
     </dialog>
+  );
+}
+function History({ state, api, run, busy }) {
+  const [sample, select] = useState(null),
+    [loading, wait] = useState(false),
+    [error, warn] = useState("");
+  const frames = state.timeline || [];
+  const active = state.tabs.find((t) => t.active)?.id;
+  const [tab, filter] = useState("");
+  const visible = frames.filter((f) => f.tab === (tab || active));
+  const [from, pick] = useState(0),
+    [to, end] = useState(0);
+  const before = visible.find((f) => f.index === from) || visible[0];
+  const after = visible.find((f) => f.index === to) || visible.at(-1);
+  async function read(op) {
+    wait(true);
+    warn("");
+    select(null);
+    try {
+      select(
+        await api("browser", {
+          op,
+          session: state.session,
+          index: before.index,
+          offset: after.index,
+        }),
+      );
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details className="advanced trail">
+      <summary>
+        Historial visual{state.recording ? " · Grabando" : ""}
+        {frames.length ? " · " + frames.length + " capturas" : ""}
+      </summary>
+      <p>
+        Conserva hasta 32 observaciones públicas en memoria, incluido lo visible
+        en pantalla. El historial caduca con la sesión. Al ceder el control se
+        pausa.
+      </p>
+      <div className="helm">
+        <button
+          disabled={busy || loading}
+          onClick={() => run(state.recording ? "pause_recording" : "record")}
+        >
+          {state.recording ? "Pausar historial" : "Iniciar historial"}
+        </button>
+        {!!frames.length && (
+          <button
+            disabled={busy || loading}
+            onClick={() => {
+              select(null);
+              filter("");
+              warn("");
+              run("erase");
+            }}
+          >
+            Borrar historial
+          </button>
+        )}
+      </div>
+      {!!frames.length && (
+        <>
+          <select
+            aria-label="Pestaña del historial"
+            value={tab || active}
+            onChange={(e) => {
+              filter(e.target.value);
+              select(null);
+            }}
+          >
+            {[...new Set([active, ...frames.map((f) => f.tab)])].map((id) => (
+              <option key={id} value={id}>
+                Pestaña {id}
+                {id === active ? " · Actual" : ""}
+              </option>
+            ))}
+          </select>
+          {before && (
+            <>
+              <div className="helm">
+                {[before, after].map((current, i) => (
+                  <select
+                    key={i}
+                    aria-label={i ? "Hasta" : "Desde"}
+                    value={current.index}
+                    onChange={(e) => {
+                      (i ? end : pick)(Number(e.target.value));
+                      select(null);
+                    }}
+                  >
+                    {visible.map((f) => (
+                      <option key={f.index} value={f.index}>
+                        {f.index} · {new Date(f.at_ms).toLocaleTimeString()} ·{" "}
+                        {f.op} · {f.title}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+                <button
+                  disabled={busy || loading}
+                  onClick={() => read("replay")}
+                >
+                  Ver primera captura
+                </button>
+                <button
+                  disabled={busy || loading || before.index === after.index}
+                  onClick={() => read("diff")}
+                >
+                  Ver diferencias
+                </button>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              {sample && (
+                <figure>
+                  <figcaption>
+                    {sample.after
+                      ? "Cambios entre " +
+                        sample.sample.index +
+                        " y " +
+                        sample.after.index +
+                        " · " +
+                        sample.changed_pixels.toLocaleString("es") +
+                        " píxeles · " +
+                        ((100 * sample.changed_pixels) / sample.pixels).toFixed(
+                          2,
+                        ) +
+                        " %"
+                      : "Captura " +
+                        sample.sample.index +
+                        " · " +
+                        sample.sample.title}
+                  </figcaption>
+                  <img
+                    src={"data:image/jpeg;base64," + sample.image}
+                    alt="Observación guardada"
+                  />
+                  {sample.text_added && (
+                    <details>
+                      <summary>
+                        Texto y controles de las dos observaciones
+                      </summary>
+                      <pre>
+                        {[...sample.text_added, ...sample.controls_added]
+                          .map((x) => "+ " + x)
+                          .join("\n")}
+                        {"\n"}
+                        {[...sample.text_removed, ...sample.controls_removed]
+                          .map((x) => "− " + x)
+                          .join("\n")}
+                      </pre>
+                    </details>
+                  )}
+                  <button onClick={() => select(null)}>
+                    Cerrar comparación
+                  </button>
+                </figure>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </details>
   );
 }

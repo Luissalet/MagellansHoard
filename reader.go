@@ -37,7 +37,11 @@ func (e *Engine) remember(p *Page) {
 	}
 	p.TextSHA = digest(p.Text)
 	p.TextLength = utf8.RuneCountInString(p.Text)
-	p.Snapshot = digest(p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + fmt.Sprint(p.At))
+	table := ""
+	if p.Table != nil {
+		table = p.Table.Revision
+	}
+	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + fmt.Sprint(p.At))
 	a := &e.archive
 	a.Lock()
 	defer a.Unlock()

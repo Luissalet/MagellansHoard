@@ -121,7 +121,7 @@ function App() {
   const [seed, seedCase] = useState(null),
     [mapped, mapSite] = useState(null);
   const [live, setLive] = useState("");
-  const [tab, setTab] = useState("search"),
+  const [tab, setTab] = useState(params.has("evidence") ? "cases" : "search"),
     [text, input] = useState(""),
     [data, set] = useState(null),
     [item, pick] = useState(null),

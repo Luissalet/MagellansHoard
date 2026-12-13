@@ -1,5 +1,6 @@
 """Exercise the compiled app and native MCP with temporary settings and no live user data."""
 import asyncio
+from urllib.parse import quote
 import json
 import os
 from pathlib import Path
@@ -167,9 +168,13 @@ def check():
                     p.get_by_role("button",name="Preparar entrega").first.click()
                     p.get_by_role("button",name="Ver entrega").click()
                     expect(p.locator(".invest pre")).to_contain_text("SHA-256")
+                    ref=json.loads(p.locator(".invest pre").inner_text())["arguments"]["ref"]
                     p.get_by_role("button",name="Nueva edición").click()
                     expect(p.get_by_label("Edición",exact=True)).to_have_value("2")
-                    p.get_by_label("Edición",exact=True).select_option("1")
+                    p.goto(url+"/?evidence="+quote(ref,safe=""))
+                    expect(p.locator(".edition mark")).to_contain_text("mide profundidades")
+                    assert "scope=demo" in p.url
+                    p.get_by_role("button",name="Cerrar lectura").click()
                     expect(p.get_by_label("Edición",exact=True)).to_have_value("1")
                     p.get_by_role("button",name="Ver contexto").first.click()
                     expect(p.locator(".edition")).to_contain_text("mide profundidades")
@@ -182,7 +187,25 @@ def check():
                     if os.getenv("MAGELLAN_LIVE_BROWSER"):
                         p.get_by_role("button",name="Navegar",exact=True).click()
                         expect(p.locator("dialog img")).to_be_visible(timeout=30000)
+                        p.get_by_role("button",name="Numerar controles").click()
+                        expect(p.get_by_role("button",name="Numerar controles")).to_have_attribute("aria-pressed","true")
+                        p.locator("summary",has_text="Dirección").click()
+                        assert p.locator(".voyage").evaluate("el=>el.scrollWidth<=el.clientWidth")
                         shot("live")
+                        with p.expect_download() as downloading:
+                            p.get_by_role("button",name="Descargar PDF").click()
+                        assert downloading.value.path().read_bytes().startswith(b"%PDF")
+                        p.locator("summary",has_text="Dirección").click()
+                        p.locator("summary",has_text="Historial visual").click()
+                        p.get_by_role("button",name="Iniciar historial").click()
+                        p.get_by_role("button",name="Observar",exact=True).click()
+                        p.get_by_role("button",name="Pausar historial").click()
+                        p.get_by_role("button",name="Ver diferencias").click()
+                        expect(p.locator(".trail figcaption")).to_contain_text("píxeles")
+                        shot("history")
+                        p.get_by_role("button",name="Borrar historial").click()
+                        expect(p.locator(".trail figure")).to_have_count(0)
+                        p.locator("summary",has_text="Historial visual").click()
                         p.get_by_role("button",name="Grabar recorrido").click()
                         p.get_by_role("button",name="Bajar").click()
                         p.get_by_placeholder("Nombre del recorrido").fill("Scroll")
@@ -226,6 +249,21 @@ def check():
                         shot("crop")
                         p.get_by_role("button",name="Interpretar gráfico").click()
                         expect(p.locator(".analysis")).to_contain_text("No se identificó un gráfico legible")
+                        p.goto(url+"/?scope=tables")
+                        p.get_by_label("Consulta",exact=True).fill("https://docs.python.org/3/library/operator.html")
+                        p.get_by_role("button",name="Buscar",exact=True).click()
+                        p.get_by_role("button",name="Navegar",exact=True).click()
+                        p.get_by_role("button",name="Extraer datos").click(timeout=30000)
+                        p.get_by_role("button",name="Guardar tabla",exact=True).first.click()
+                        p.get_by_role("button",name="Guardar en expediente").click()
+                        p.get_by_role("button",name="Iniciar investigación").click()
+                        with p.expect_download() as downloaded:
+                            p.get_by_role("button",name="Descargar tabla").click()
+                        table=json.loads(downloaded.value.path().read_bytes())
+                        assert len(table["rows"])==table["count"]>15
+                        p.get_by_role("button",name="Preparar tabla para Nightingale").click()
+                        expect(p.get_by_role("button",name=f"Enviar {table['count']} filas a Nightingale")).to_be_visible()
+                        shot("table")
                     assert not errors,errors
                     p.close()
                 browser.close()

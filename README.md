@@ -10,6 +10,10 @@ Choose **Navegar** on a public HTTPS source to work with a live screenshot, cont
 
 For account pages, choose **Expedientes → Ventana con cuenta**. Complete sign-in yourself in a separate temporary Chrome window. Select a tab and share its reading code with the agent to read the current document and tables or scroll. Navigation or revocation ends access. Leave the investigations view to close the window.
 
+In **Dirección, marcos y gestos** select a frame, hover, double-click, press a key, drag or print the tab to PDF. **Numerar controles** links the screenshot to the control list. Click a point only on an unchanged capture. **Historial visual** optionally keeps up to 32 public observations in session memory. Compare two samples from the same tab to inspect pixels and the observed text and controls. Handoff pauses recording.
+
+Choose **Extraer datos → Guardar tabla → Guardar en expediente** to archive rows present in the DOM. JSON exports retain merged-cell metadata. Preview the rows for Nightingale with their original cell order, row indices and source revision. Virtualized tables may have unloaded rows. **Copiar enlace** opens a quotation at the saved edition and text range.
+
 ## Investigations
 
 In **Expedientes**, start a bounded investigation with up to five queries or supply fixed addresses. Compare literal fields, inspect each quote in its original edition, pause and continue, or watch for later changes. Distinct excerpts and domains help identify repetition. Differences need review. Document reading uses Kafka through the Hub, with optional OCR. Public files are limited to 25 MB and 100 pages.

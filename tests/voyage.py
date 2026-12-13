@@ -27,6 +27,24 @@ async def run(binary,env):
                 d=await act("observe",session=sid,delta=True,revision=b["revision"])
                 print("delta",len(json.dumps(b)),len(json.dumps(d)))
                 assert d.get("unchanged") and d["revision"]==b["revision"]
+                first=await act("record",session=sid)
+                assert first["timeline"][0]["tab"] and first["recording"]
+                await act("scroll",session=sid,value="720")
+                history=await act("pause_recording",session=sid)
+                assert len(history["timeline"])==2 and not history["recording"]
+                view=await act("replay",session=sid,index=1)
+                assert view["image_sha256"]==first["timeline"][0]["image_sha256"]
+                diff=await act("diff",session=sid,index=1,offset=2,region=[0,0,100,50])
+                assert 0<diff["changed_pixels"]<=diff["pixels"]==1280*420
+                print("visual",diff["changed_pixels"],diff["pixels"])
+                await act("erase",session=sid)
+                assert (await s.call_tool("magellan_browser",dict(op="replay",session=sid,index=1))).isError
+                await act("scroll",session=sid,value="-720")
+                annotated=await act("observe",image=True,annotate=True,session=sid)
+                assert any(i.get("label") for i in annotated["items"])
+                assert annotated["image_sha256"]!=annotated["original_image_sha256"]
+                pdf=await s.call_tool("magellan_browser",dict(op="pdf",session=sid))
+                assert pdf.content[1].type=="resource" and pdf.content[1].resource.mimeType=="application/pdf"
                 v=await act("extract",session=sid)
                 t=v["data"]["table_info"][0]
                 print("rows",t["rows"],len(v["data"]["tables"][0]))
@@ -35,6 +53,22 @@ async def run(binary,env):
                 assert rows["data"]["tables"][0]==v["data"]["tables"][0][15:]
                 old=await s.call_tool("magellan_browser",dict(op="table",session=sid,revision="old"))
                 assert old.isError
+                frozen=(await act("dataset",table=0,revision=t["revision"],session=sid))["capture"]
+                async def case_op(op,**args):
+                    value=await s.call_tool("magellan_case",dict(op=op,**args))
+                    assert not value.isError,value.content[0].text[:200]
+                    return value.structuredContent
+                job=await case_op("start",urls=[frozen["url"]],revision=frozen["snapshot"])
+                src=(await case_op("get",id=job["id"]))["sources"][0]
+                assert src["table"]["count"]==t["rows"] and "rows" not in src["table"]
+                archive=await case_op("source",id=job["id"],revision=src["snapshot"])
+                assert archive["table"]["revision"]==t["revision"] and len(archive["table"]["rows"])==t["rows"]
+                preview=(await case_op("preview",id=job["id"],target="nightingale_table",index=0))["preview"]
+                export=json.loads(preview["arguments"]["text"])
+                assert len(export)==t["rows"] and export[-1]["column_1"]==archive["table"]["rows"][-1][0]
+                assert export[0]["row_role"]=="header" and export[-1]["table_sha256"]==t["revision"]
+                if os.getenv("MAGELLAN_SHOTS"):
+                    (Path(os.environ["MAGELLAN_SHOTS"])/"nightingale-table-preview.json").write_text(json.dumps(preview))
                 p=await act("capture",session=sid,query="truth")
                 assert p["capture"]["passages"]
                 full=await act("capture",session=sid,image=True)
@@ -79,12 +113,12 @@ async def run(binary,env):
                         assert (await s.call_tool("magellan_browser",{"op":"observe","session":owner})).isError
                         page=private["documents"][0]
                         def share():
-                            return ui("share",session=owner,value=page["id"],expect=page["origin"])
+                            return ui("share",session=owner,value=page["id"],revision=page["version"],expect=page["origin"])
                         key=(await share())["code"]
                         observed=await act("observe",session=key,image=True)
                         assert observed["personal"] and observed["text"] and "items" not in observed and "image" not in observed and "url" not in observed
                         assert (await act("extract",session=key))["data"]["table_count"]
-                        for op in ("close","capture","click","tab","bundle","release"):
+                        for op in ("close","capture","click","tab","bundle","release","record","replay","dataset","point","pdf"):
                             assert (await s.call_tool("magellan_browser",{"op":op,"session":key})).isError
                         await ui("revoke",session=owner)
                         assert (await s.call_tool("magellan_browser",{"op":"observe","session":key})).isError

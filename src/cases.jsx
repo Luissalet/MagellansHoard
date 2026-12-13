@@ -97,7 +97,31 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
     }
   }
   useEffect(() => {
-    refresh().catch((e) => warn(e.message));
+    const route = new URL(location.href);
+    const evidence = route.searchParams.get("evidence");
+    if (evidence) {
+      run(async () => {
+        const record = await api("evidence", { ref: evidence });
+        if (scope !== record.scope) {
+          route.searchParams.set("scope", record.scope);
+          location.replace(route);
+          return;
+        }
+        await refresh(record.id);
+        const current = await call("get", { id: record.id });
+        if (record.version < current.version)
+          edition(
+            await call("history", { id: record.id, index: record.version }),
+          );
+        view({
+          ...record.source,
+          edition: record.version,
+          highlight: [record.start, record.end],
+        });
+        route.searchParams.delete("evidence");
+        history.replaceState(null, "", route);
+      });
+    } else refresh().catch((e) => warn(e.message));
     return () => {
       seq.current++;
     };
@@ -151,7 +175,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
       window.scrollTo(0, 0);
     });
   }
-  function showSource(s, start = 0, index = c.version) {
+  function showSource(s, start = 0, index = c.version, highlight = null) {
     run(async () => {
       view({
         ...(await call("source", {
@@ -161,6 +185,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
           text_offset: start,
         })),
         edition: index,
+        highlight,
       });
     });
   }
@@ -631,6 +656,95 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 )}
                 {s.warning && <p>{s.warning}</p>}
                 {s.error && <p>{s.error}</p>}
+                {s.table && (
+                  <section>
+                    <p>
+                      Tabla guardada · {s.table.count} filas · {s.table.columns}{" "}
+                      columnas
+                    </p>
+                    <div className="runbar">
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            const page = await call("source", {
+                              id: c.id,
+                              revision: s.snapshot,
+                              index: c.version,
+                            });
+                            saveJSON("tabla-" + s.snapshot.slice(0, 12), {
+                              url: s.final_url || s.url,
+                              ...page.table,
+                            });
+                          })
+                        }
+                      >
+                        Descargar tabla
+                      </button>
+                      {!historic && c.status !== "running" && (
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(async () => {
+                              const args = {
+                                id: c.id,
+                                index: i,
+                                target: "nightingale_table",
+                              };
+                              const v = await call("preview", args);
+                              select({ index: i, offset: -1 });
+                              show({ ...v, args });
+                            })
+                          }
+                        >
+                          Preparar tabla para Nightingale
+                        </button>
+                      )}
+                    </div>
+                    {selected?.index === i &&
+                      selected.offset === -1 &&
+                      preview && (
+                        <>
+                          <pre>
+                            {preview.receipt
+                              ? JSON.stringify(preview.receipt, null, 2)
+                              : JSON.stringify(
+                                  JSON.parse(
+                                    preview.preview.arguments.text,
+                                  ).slice(0, 3),
+                                  null,
+                                  2,
+                                )}
+                          </pre>
+                          {!preview.receipt && (
+                            <>
+                              <p>
+                                Vista previa de hasta tres filas. Se enviarán
+                                todas las filas guardadas, incluidas las
+                                cabeceras y los pies, en orden de celdas del
+                                documento.
+                              </p>
+                              <button
+                                className="primary"
+                                disabled={busy}
+                                onClick={() =>
+                                  run(async () => {
+                                    const receipt = await call("send", {
+                                      ...preview.args,
+                                      revision: preview.revision,
+                                    });
+                                    show({ ...preview, receipt });
+                                  })
+                                }
+                              >
+                                Enviar {s.table.count} filas a Nightingale
+                              </button>
+                            </>
+                          )}
+                        </>
+                      )}
+                  </section>
+                )}
                 {s.snapshot && (
                   <button onClick={() => showSource(s)}>
                     <FolderOpen />
@@ -661,10 +775,36 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     <div className="runbar">
                       <button
                         onClick={() =>
-                          showSource(s, Math.max(0, p.start - 150))
+                          showSource(s, Math.max(0, p.start - 150), c.version, [
+                            p.start,
+                            p.end,
+                          ])
                         }
                       >
                         Ver contexto
+                      </button>
+                      <button
+                        onClick={async (e) => {
+                          const button = e.currentTarget;
+                          const ref =
+                            "hoard://magellan/evidence/" +
+                            [c.id, c.version, s.snapshot, p.start, p.end].join(
+                              ".",
+                            );
+                          const link = new URL(location.origin);
+                          link.searchParams.set("evidence", ref);
+                          try {
+                            await navigator.clipboard.writeText(link.href);
+                            button.textContent = "Enlace copiado";
+                            setTimeout(() => {
+                              button.textContent = "Copiar enlace";
+                            }, 1800);
+                          } catch {
+                            warn("No se pudo copiar el enlace.");
+                          }
+                        }}
+                      >
+                        Copiar enlace
                       </button>
                       {!historic && c.status !== "running" && (
                         <button
@@ -812,7 +952,21 @@ function Reading({ page, close, more }) {
           />
         </details>
       )}
-      <div className="story">{page.text}</div>
+      <div className="story">
+        {page.highlight
+          ? (() => {
+              const chars = Array.from(page.text),
+                [a, b] = page.highlight.map((n) => n - (page.text_offset || 0));
+              return (
+                <>
+                  {chars.slice(0, a).join("")}
+                  <mark>{chars.slice(a, b).join("")}</mark>
+                  {chars.slice(b).join("")}
+                </>
+              );
+            })()
+          : page.text}
+      </div>
       {page.next_text > 0 && <button onClick={more}>Seguir leyendo</button>}
     </dialog>
   );

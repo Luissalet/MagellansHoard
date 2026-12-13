@@ -68,6 +68,9 @@ async function start({ proxy, key, personal: privateWindow }) {
     if (tabs.size >= 6) return void p.close().catch(() => {});
     const id = String(++serial);
     tabs.set(id, p);
+    p.on("framenavigated", (f) => {
+      if (f === p.mainFrame()) generation.set(p, (generation.get(p) || 0) + 1);
+    });
     const origin = (url) => {
       try {
         return new URL(url).origin;
@@ -107,8 +110,35 @@ async function start({ proxy, key, personal: privateWindow }) {
     p.on("dialog", (d) => d.dismiss().catch(() => {}));
     p.on("download", (d) => d.cancel().catch(() => {}));
   });
+  return context;
 }
 
+const focusByPage = new WeakMap(),
+  frameIDs = new WeakMap(),
+  generation = new WeakMap();
+let frameSerial = 0;
+function frameID(frame) {
+  if (!frame.parentFrame()) return "top";
+  if (!frameIDs.has(frame)) frameIDs.set(frame, "frame" + ++frameSerial);
+  return frameIDs.get(frame);
+}
+function focused() {
+  const f = focusByPage.get(page);
+  return f && !f.isDetached() ? f : page.mainFrame();
+}
+function visibleFrames() {
+  return page
+    .frames()
+    .filter(
+      (f) =>
+        !f.parentFrame() ||
+        f.url().startsWith("https://") ||
+        f.url() === "about:srcdoc",
+    );
+}
+async function screenshot() {
+  return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
+}
 // Keep exact node identities outside of markup. No selector or code from a caller.
 function scan({ query, offset, textOffset }) {
   const clean = (s) =>
@@ -227,7 +257,8 @@ async function observe(r) {
   if (!page.url().startsWith("https://")) throw Error("No public HTTPS page");
   const offset = Math.max(0, r.offset || 0),
     query = (r.query || "").trim().toLowerCase();
-  const group = await page.evaluateHandle(scan, {
+  const frame = focused();
+  const group = await frame.evaluateHandle(scan, {
     query,
     offset,
     textOffset: Math.max(0, r.text_offset || 0),
@@ -237,8 +268,30 @@ async function observe(r) {
   const handles = await nodes.getProperties();
   await group.dispose();
   await nodes.dispose();
+  if (frame !== page.mainFrame())
+    await Promise.all(
+      summary.items.map(async (item, i) => {
+        const b = await handles
+          .get(String(i))
+          .boundingBox()
+          .catch(() => null);
+        if (b) {
+          item.box = [b.x, b.y, b.width, b.height].map(Math.round);
+          item.visible = b.y + b.height > 0 && b.y < 840;
+        } else item.visible = false;
+      }),
+    );
   const fingerprint = hash(
-    JSON.stringify([page.url(), summary, query, offset, denied]),
+    JSON.stringify([
+      page.url(),
+      frameID(frame),
+      frame.url(),
+      generation.get(page),
+      summary,
+      query,
+      offset,
+      denied,
+    ]),
   );
   if (
     r.delta &&
@@ -274,7 +327,7 @@ async function observe(r) {
   revision++;
   summary.items.forEach((item, i) => {
     item.ref = "r" + revision + "." + i;
-    refs.set(item.ref, { handle: handles.get(String(i)), item, page });
+    refs.set(item.ref, { handle: handles.get(String(i)), item, page, frame });
   });
   previousView = {
     fingerprint,
@@ -285,6 +338,13 @@ async function observe(r) {
     revision: previousView.key,
     url: page.url(),
     title: await page.title(),
+    frame: frameID(frame),
+    frames: visibleFrames().map((f) => ({
+      id: frameID(f),
+      name: f.name().slice(0, 100),
+      url: f.url().slice(0, 400),
+      active: f === frame,
+    })),
     ...summary,
     offset,
     denied,
@@ -295,7 +355,7 @@ async function observe(r) {
     })),
   };
   if (!query && !offset && !r.text_offset) {
-    const previous = last.get(page);
+    const previous = last.get(frame);
     if (previous) {
       const known = new Set(previous.split("\n"));
       result.changed = previous !== summary.text;
@@ -310,11 +370,17 @@ async function observe(r) {
         .join("\n")
         .slice(0, 950);
     }
-    last.set(page, summary.text);
+    last.set(frame, summary.text);
   }
-  if (r.op === "extract" || r.op === "table") {
-    const data = await page.evaluate(
-      async ({ table, row, column, single }) => {
+  if (
+    r.op === "dataset" &&
+    (!r.revision || !frame.url().startsWith("https://"))
+  )
+    throw Error("Extract the public table and provide its revision first");
+  if (r.op === "extract" || r.op === "table" || r.op === "dataset") {
+    const data = await frame.evaluate(
+      async ({ table, row, column, single, archive }) => {
+        let dataset;
         const all = [...document.querySelectorAll("table")];
         if (single && !all[table]) throw Error("Table not found");
         const descriptions = [],
@@ -359,12 +425,45 @@ async function observe(r) {
               .map((c) => c.innerText.slice(0, 200)),
           });
           tables.push(values);
-          const bytes = new TextEncoder().encode(
-            JSON.stringify([
-              location.href,
-              rows.map((r) => Array.from(r.cells, (c) => c.innerText)),
-            ]),
+          const cells = rows.map((r) =>
+            Array.from(r.cells, (c) => c.innerText),
           );
+          const spans = [];
+          rows.forEach((tr, row) =>
+            Array.from(tr.cells).forEach((cell, column) => {
+              if (cell.colSpan !== 1 || cell.rowSpan !== 1)
+                spans.push({
+                  row,
+                  column,
+                  across: cell.colSpan,
+                  down: cell.rowSpan,
+                });
+            }),
+          );
+          const record = {
+            index,
+            caption: t.caption?.innerText || "",
+            count: rows.length,
+            columns: cols,
+            header_rows:
+              t.tHead?.rows.length ||
+              (rows[0]?.cells.length &&
+              Array.from(rows[0].cells).every((c) => c.tagName === "TH")
+                ? 1
+                : 0),
+            foot_rows: t.tFoot?.rows.length || 0,
+            declared: Number(t.getAttribute("aria-rowcount")) || 0,
+            spans,
+            rows: cells,
+          };
+          const bytes = new TextEncoder().encode(
+            JSON.stringify([location.href, record]),
+          );
+          if (archive) {
+            if (bytes.length > 1048576 || rows.length * cols > 100000)
+              throw Error("Use table windows for a large table");
+            dataset = record;
+          }
           revisions.push(crypto.subtle.digest("SHA-256", bytes));
         }
         for (const [i, raw] of (await Promise.all(revisions)).entries()) {
@@ -413,6 +512,7 @@ async function observe(r) {
           headings,
           heading_count: headers.length,
           tables,
+          dataset,
           table_info: descriptions,
           table_count: all.length,
           products,
@@ -422,14 +522,27 @@ async function observe(r) {
         table: Math.max(0, r.table || 0),
         row: Math.max(0, r.row || 0),
         column: Math.max(0, r.column || 0),
-        single: r.op === "table",
+        single: r.op === "table" || r.op === "dataset",
+        archive: r.op === "dataset",
       },
     );
     if (r.op === "table" && !data.table_info.length)
       throw Error("Table no longer available. Extract again.");
     for (const entry of data.table_info) {
-      if (r.op === "table" && r.revision && r.revision !== entry.revision)
+      if (
+        (r.op === "table" || r.op === "dataset") &&
+        r.revision &&
+        r.revision !== entry.revision
+      )
         throw Error("Table changed. Extract it again.");
+    }
+    if (r.op === "dataset") {
+      if (!data.dataset) throw Error("Table no longer available");
+      result.capture = {
+        url: frame.url(),
+        table: { ...data.dataset, revision: data.table_info[0].revision },
+      };
+      delete data.dataset;
     }
     result.data = data;
   }
@@ -465,8 +578,11 @@ async function observe(r) {
     }
   }
   if (r.op === "capture") {
-    const text = await page.locator("body").innerText();
+    if (frame !== page.mainFrame() && !frame.url().startsWith("https://"))
+      throw Error("Read the parent document for embedded markup");
+    const text = await frame.locator("body").innerText();
     result.capture = {
+      url: frame.url(),
       text: Array.from(text).slice(0, 300000).join(""),
       truncated: Array.from(text).length > 300000,
     };
@@ -491,11 +607,8 @@ async function observe(r) {
   }
   result.manual = manual;
   if (r.image) {
-    const shot = await page.screenshot({
-      type: "jpeg",
-      quality: 76,
-      timeout: 6000,
-    });
+    const shot = await screenshot();
+    previousView.shot = hash(shot);
     result.image = shot.toString("base64");
     result.image_sha256 = hash(shot);
   }
@@ -505,13 +618,18 @@ async function observe(r) {
 // A private window starts with the human. Only the single document they
 // select can be shared. Navigation invalidates that document's grant.
 let sharedGeneration = 0;
-function privateState() {
+async function privateState() {
   const docs = [];
   for (const [id, p] of tabs) {
     try {
       const u = new URL(p.url());
       if (u.protocol === "https:" && !p.isClosed())
-        docs.push({ id, origin: u.origin });
+        docs.push({
+          id,
+          origin: u.origin,
+          title: (await p.title()).slice(0, 140),
+          version: String(generation.get(p) || 0),
+        });
     } catch {}
   }
   return { personal: true, documents: docs, sharing: !!sharedPage };
@@ -539,7 +657,8 @@ async function privateAction(r) {
       !target ||
       target.isClosed() ||
       !target.url().startsWith("https://") ||
-      new URL(target.url()).origin !== r.expect
+      new URL(target.url()).origin !== r.expect ||
+      String(generation.get(target) || 0) !== r.revision
     )
       throw Error("La pestaña ha cambiado. Actualiza la lista.");
     if (
@@ -567,7 +686,7 @@ async function privateAction(r) {
       [...refs.values()].map(({ handle }) => handle.dispose().catch(() => {})),
     );
     refs.clear();
-    last.delete(target);
+    last.delete(target.mainFrame());
     previousView = undefined;
     return privateState();
   }
@@ -629,6 +748,40 @@ async function privateAction(r) {
     height,
   };
 }
+async function control(id) {
+  const ref = refs.get(id);
+  if (!ref || ref.page !== page || ref.frame !== focused())
+    throw Error("Stale reference. Observe the page first.");
+  const { handle, item } = ref;
+  if (
+    !(await handle.evaluate((n, i) => {
+      const clean = (x) =>
+        String(x || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 160);
+      const name = clean(
+        n.getAttribute("aria-label") ||
+          n.labels?.[0]?.innerText ||
+          n.placeholder ||
+          n.title ||
+          n.innerText ||
+          n.querySelector("img")?.alt ||
+          (n.type === "submit" ? n.value : "") ||
+          n.name,
+      );
+      return (
+        n.isConnected &&
+        name === i.name &&
+        (!i.href || n.href.slice(0, 450) === i.href)
+      );
+    }, item))
+  )
+    throw Error("Control changed. Observe again.");
+  if (!(await handle.isVisible()))
+    throw Error("Control no longer visible. Observe again.");
+  return ref;
+}
 async function act(r) {
   if (personal) return privateAction(r);
   if (r.op === "handoff") manual = true;
@@ -638,6 +791,54 @@ async function act(r) {
   const value = r.value || "";
   denied = 0;
   switch (r.op) {
+    case "frame": {
+      const frame = visibleFrames().find((f) => frameID(f) === value);
+      if (!frame) throw Error("Frame no longer available");
+      focusByPage.set(page, frame);
+      break;
+    }
+    case "pdf": {
+      const bytes = await page.pdf({
+        printBackground: true,
+        preferCSSPageSize: true,
+      });
+      if (bytes.length > 5 * 1024 * 1024)
+        throw Error("PDF exceeds 5 MiB. Use a smaller document.");
+      return {
+        ...(await observe(r)),
+        pdf: bytes.toString("base64"),
+        pdf_sha256: hash(bytes),
+        pdf_bytes: bytes.length,
+      };
+    }
+    case "point": {
+      if (
+        !previousView?.shot ||
+        r.revision !== previousView.key ||
+        previousView.page !== page ||
+        hash(await screenshot()) !== previousView.shot
+      )
+        throw Error(
+          "Image changed. Observe with image=true before selecting a point.",
+        );
+      if (
+        !Number.isInteger(r.x) ||
+        !Number.isInteger(r.y) ||
+        r.x < 0 ||
+        r.x >= 1280 ||
+        r.y < 0 ||
+        r.y >= 840
+      )
+        throw Error("Select a point within the viewport");
+      await page.mouse.click(r.x, r.y);
+      break;
+    }
+    case "reload":
+      await page.reload({ waitUntil: "domcontentloaded" });
+      break;
+    case "navigate":
+      await page.goto(r.url, { waitUntil: "domcontentloaded" });
+      break;
     case "tab":
     case "open": {
       if (tabs.size >= 6)
@@ -668,6 +869,7 @@ async function act(r) {
     case "observe":
     case "extract":
     case "table":
+    case "dataset":
     case "bundle":
     case "capture":
     case "compare":
@@ -677,15 +879,15 @@ async function act(r) {
       return perform(r);
     case "wait":
       if (!value.trim()) throw Error("Provide text to wait for");
-      await page
+      await focused()
         .getByText(value)
         .filter({ visible: true })
         .first()
         .waitFor({ state: "visible", timeout: 8500 });
       break;
     case "scroll":
-      await page.mouse.wheel(
-        0,
+      await focused().evaluate(
+        (y) => window.scrollBy(0, y),
         Math.min(3000, Math.max(-3000, Number(value) || 700)),
       );
       break;
@@ -695,42 +897,46 @@ async function act(r) {
     case "forward":
       await page.goForward({ waitUntil: "domcontentloaded" });
       break;
+    case "hover":
+    case "double":
+    case "key":
+    case "drag":
+    case "reveal":
     case "fill":
     case "select":
     case "enter":
     case "click": {
-      const ref = refs.get(r.ref);
-      if (!ref || ref.page !== page)
-        throw Error("Stale reference. Observe the page first.");
-      const { handle, item } = ref;
-      if (
-        !(await handle.evaluate((n, i) => {
-          const clean = (x) =>
-            String(x || "")
-              .replace(/\s+/g, " ")
-              .trim()
-              .slice(0, 160);
-          const name = clean(
-            n.getAttribute("aria-label") ||
-              n.labels?.[0]?.innerText ||
-              n.placeholder ||
-              n.title ||
-              n.innerText ||
-              n.querySelector("img")?.alt ||
-              (n.type === "submit" ? n.value : "") ||
-              n.name,
-          );
-          return (
-            n.isConnected &&
-            name === i.name &&
-            (!i.href || n.href.slice(0, 450) === i.href)
-          );
-        }, item))
-      )
-        throw Error("Control changed. Observe again.");
-      if (!(await handle.isVisible()))
-        throw Error("Control no longer visible. Observe again.");
-      if (r.op === "fill" || r.op === "enter") {
+      const { handle, item } = await control(r.ref);
+      if (r.op === "hover") await handle.hover();
+      else if (r.op === "double") await handle.dblclick();
+      else if (r.op === "reveal") await handle.scrollIntoViewIfNeeded();
+      else if (r.op === "key") {
+        if (
+          !/^(Enter|Space|Tab|Shift\+Tab|Escape|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Backspace|Delete)$/.test(
+            value,
+          )
+        )
+          throw Error("Unsupported key");
+        await handle.press(value);
+      } else if (r.op === "drag") {
+        const dest = await control(r.target);
+        await handle.scrollIntoViewIfNeeded();
+        const [a, b] = await Promise.all([
+          handle.boundingBox(),
+          dest.handle.boundingBox(),
+        ]);
+        if (!a || !b) throw Error("Drag endpoints are unavailable");
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+        await page.mouse.down();
+        try {
+          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {
+            steps: 18,
+          });
+          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        } finally {
+          await page.mouse.up();
+        }
+      } else if (r.op === "fill" || r.op === "enter") {
         if (!item.editable) throw Error("Choose a text or search field");
         if (r.op === "fill") await handle.fill(value.slice(0, 3000));
         else await handle.press("Enter");
@@ -741,7 +947,20 @@ async function act(r) {
     default:
       throw Error("Unsupported operation");
   }
-  if (["scroll", "fill", "enter", "click", "select"].includes(r.op))
+  if (
+    [
+      "scroll",
+      "point",
+      "double",
+      "drag",
+      "key",
+      "hover",
+      "fill",
+      "enter",
+      "click",
+      "select",
+    ].includes(r.op)
+  )
     await new Promise((resolve) => setTimeout(resolve, 200));
   if (
     !["observe", "diagnose", "extract", "table", "compare", "capture"].includes(
@@ -756,7 +975,7 @@ async function act(r) {
 }
 async function verify(text) {
   try {
-    await page
+    await focused()
       .getByText(text)
       .filter({ visible: true })
       .first()
@@ -776,7 +995,18 @@ async function perform(r) {
   for (const [index, s] of r.steps.entries()) {
     try {
       if (
-        !["click", "fill", "enter", "select", "wait", "scroll"].includes(s.op)
+        ![
+          "click",
+          "hover",
+          "double",
+          "key",
+          "reveal",
+          "fill",
+          "enter",
+          "select",
+          "wait",
+          "scroll",
+        ].includes(s.op)
       )
         throw Error("Unsupported step");
       let ref;
@@ -811,25 +1041,27 @@ async function perform(r) {
   }
   return { ...(await observe(r)), steps };
 }
-(async () => {
-  let initialized = false;
-  try {
-    for await (const line of createInterface({ input: process.stdin })) {
-      const r = JSON.parse(line);
-      if (!initialized) {
-        await start(r);
-        initialized = true;
-        continue;
+module.exports = { start, act, stop: () => browser?.close() };
+if (require.main === module)
+  (async () => {
+    let initialized = false;
+    try {
+      for await (const line of createInterface({ input: process.stdin })) {
+        const r = JSON.parse(line);
+        if (!initialized) {
+          await start(r);
+          initialized = true;
+          continue;
+        }
+        try {
+          reply(await act(r));
+        } catch (e) {
+          reply({ error: String(e.message).split("\n")[0].slice(0, 320) });
+        }
       }
-      try {
-        reply(await act(r));
-      } catch (e) {
-        reply({ error: String(e.message).split("\n")[0].slice(0, 320) });
-      }
+    } catch (e) {
+      reply({ error: String(e.message).split("\n")[0].slice(0, 320) });
+    } finally {
+      await browser?.close();
     }
-  } catch (e) {
-    reply({ error: String(e.message).split("\n")[0].slice(0, 320) });
-  } finally {
-    await browser?.close();
-  }
-})();
+  })();

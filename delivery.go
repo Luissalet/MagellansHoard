@@ -14,7 +14,8 @@ type transfer struct {
 	Args   M      `json:"arguments"`
 }
 
-func (c *dossier) proposal(r Request) (transfer, error) {
+func (c *dossier) proposal(r Request) (transfer, error) { return c.makeProposal(r, false) }
+func (c *dossier) makeProposal(r Request, legacy bool) (transfer, error) {
 	if r.Index < 0 || r.Index >= len(c.Sources) {
 		return transfer{}, fmt.Errorf("unknown source")
 	}
@@ -55,7 +56,10 @@ func (c *dossier) proposal(r Request) (transfer, error) {
 	if s.FileSHA != "" {
 		locator += " · file " + s.FileSHA
 	}
-	ref := "hoard://magellan/evidence/" + c.ID + "/" + s.Snapshot
+	ref := c.reference(s.Snapshot, start, end)
+	if legacy {
+		ref = evidencePrefix + c.ID + "/" + s.Snapshot
+	}
 	key := digest(strings.Join([]string{ref, locator, r.Target, r.Project, claim}, "\x00"))[:40]
 	title := s.Title
 	if title == "" {
@@ -121,7 +125,14 @@ func (c *dossier) proposal(r Request) (transfer, error) {
 // Persist intent before an external write. A timeout is not permission to
 // send the same side effect again. Keep the preview tied to the exact payload.
 func (e *Engine) delivery(ctx context.Context, c *dossier, r Request) (any, error) {
-	t, err := c.proposal(r)
+	var t transfer
+	var err error
+	isTable := r.Target == "nightingale_table"
+	if isTable {
+		t, err = e.tableTransfer(c, r)
+	} else {
+		t, err = c.proposal(r)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +147,13 @@ func (e *Engine) delivery(ctx context.Context, c *dossier, r Request) (any, erro
 	var receipt M
 	if e.loadRecord("receipts", key, &receipt) == nil {
 		return receipt, nil
+	}
+	// Do not replay a successful or ambiguous delivery from the old URI format.
+	if old, err := c.makeProposal(r, true); !isTable && err == nil {
+		raw, _ := json.Marshal(old)
+		if e.loadRecord("receipts", digest(string(raw))[:48], &receipt) == nil && receipt["status"] != "failed" {
+			return receipt, nil
+		}
 	}
 	receipt = M{"status": "unconfirmed", "target": t.Target, "tool": t.Tool, "revision": key}
 	if err = e.store("receipts", key, receipt); err != nil {
@@ -162,7 +180,9 @@ func (e *Engine) delivery(ctx context.Context, c *dossier, r Request) (any, erro
 		if e.loadRecord("cases", c.ID, &current) == nil && current.Version == c.Version && e.desk.active[c.ID] == nil {
 			s := c.Sources[r.Index]
 			field := ""
-			if r.Offset < len(s.Passages) {
+			if isTable {
+				field = "texto"
+			} else if r.Offset < len(s.Passages) {
 				field = c.Plan.Queries[s.Passages[r.Offset].Query-1]
 			} else {
 				field = s.Facts[r.Offset-len(s.Passages)].Field

@@ -119,6 +119,11 @@ func TestCaseLifecycle(t *testing.T) {
 		t.Fatal("duplicate external write")
 	}
 	old := c.Sources[1].Snapshot
+	fact := c.Sources[1].Facts[0]
+	ref := c.reference(old, fact.Start, fact.End)
+	if strings.Count(strings.TrimPrefix(ref, "hoard://"), "/") != 2 {
+		t.Fatal("not a family URI")
+	}
 	revision.Add(1)
 	invoke(Request{Op: "refresh", ID: id})
 	c = await()
@@ -128,6 +133,15 @@ func TestCaseLifecycle(t *testing.T) {
 	page := invoke(Request{Op: "source", ID: id, Index: 1, Revision: old}).(Page)
 	if !strings.Contains(page.Text, "20 EUR") {
 		t.Fatal("historic source changed")
+	}
+	record, err := e.resolveEvidence(Request{Ref: ref})
+	if err != nil || record.(M)["version"] != 1 || record.(M)["quote"] != fact.Quote {
+		t.Fatal("incorrect reference", err)
+	}
+	for _, bad := range []Request{{Ref: ref, Revision: "other"}, {Ref: ref, Scope: "other"}, {Ref: ref + "0"}, {Ref: ref + "#"}} {
+		if _, err = e.resolveEvidence(bad); err == nil {
+			t.Fatal("wrong citation", bad.Ref)
+		}
 	}
 	revision.Add(1)
 	invoke(Request{Op: "refresh", ID: id})

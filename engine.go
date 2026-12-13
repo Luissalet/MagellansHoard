@@ -28,6 +28,9 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	X         *int     `json:"x,omitempty"`
+	Y         *int     `json:"y,omitempty"`
+	Annotate  bool     `json:"annotate,omitempty"`
 	Version   int      `json:"version,omitempty"`
 	Region    []int    `json:"region,omitempty"`
 	Revisions []string `json:"revisions,omitempty"`

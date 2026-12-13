@@ -160,3 +160,50 @@
 .voyage .deck label input {
   display: block;
 }
+.advanced {
+  padding: 8px 0;
+  font-size: 14px;
+}
+.advanced summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 600;
+}
+.advanced form {
+  margin: 8px 0;
+}
+.advanced select {
+  flex: 1 1 144px;
+  max-width: 100%;
+}
+.voyage img.aim {
+  cursor: crosshair;
+  outline: 2px solid var(--brand);
+}
+.voyageRow b {
+  background: #073732;
+  color: white;
+  border-radius: 4px;
+  padding: 3px;
+  font-size: 12px;
+}
+.voyageRow b + button {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.trail figure {
+  margin: 8px 0;
+  padding: 8px;
+  background: var(--bg);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.trail figcaption {
+  padding-bottom: 8px;
+  font-weight: 650;
+}
+.trail summary {
+  padding-block: 3px;
+}

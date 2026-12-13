@@ -132,12 +132,16 @@ export function Personal({ api }) {
               {active.documents.map((d) => (
                 <div key={d.id}>
                   <p>
-                    {d.id} · {d.origin}
+                    {d.id} · {d.title} · {d.origin}
                   </p>
                   <button
                     disabled={busy}
                     onClick={() =>
-                      run("share", { value: d.id, expect: d.origin })
+                      run("share", {
+                        value: d.id,
+                        revision: d.version,
+                        expect: d.origin,
+                      })
                     }
                   >
                     Compartir lectura

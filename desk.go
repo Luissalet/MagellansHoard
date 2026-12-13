@@ -351,7 +351,11 @@ func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
 	if p.State == "readable" || p.State == "visual" {
 		p.TextSHA = digest(p.Text)
 		p.TextLength = len([]rune(p.Text))
-		p.Snapshot = digest(c.ID + fmt.Sprint(c.Version) + p.URL + p.TextSHA + p.ImageSHA + p.FileSHA)[:48]
+		table := ""
+		if p.Table != nil {
+			table = p.Table.Revision
+		}
+		p.Snapshot = digest(table + c.ID + fmt.Sprint(c.Version) + p.URL + p.TextSHA + p.ImageSHA + p.FileSHA)[:48]
 		if err := e.store("evidence", p.Snapshot, p); err != nil {
 			return err
 		}
@@ -364,6 +368,7 @@ func (e *Engine) addSource(c *dossier, h candidate, p Page) error {
 		}
 	}
 	p.Image = ""
+	p.tableSummary()
 	p.window(0, 320)
 	item := source{Page: p, Engine: h.Engine, Publisher: publisher(p.Final), Facts: facts}
 	for _, s := range c.Sources {

@@ -15,6 +15,9 @@ import (
 // Samples live only in a public voyage. A replay never sends input to the page
 // or changes the live element references. Do not retain the command payload.
 type sample struct {
+	tree       string
+	treeStart  int
+	treeMore   bool
 	Index      int    `json:"index"`
 	Op         string `json:"op"`
 	At         int64  `json:"at_ms"`
@@ -39,6 +42,11 @@ func (l *timeline) add(op string, r Request, m M) {
 	}
 	l.serial++
 	s := sample{Index: l.serial, At: time.Now().UnixMilli(), Op: op, shot: shot, filtered: r.Query != "" || r.Offset != 0 || r.TextOffset != 0}
+	if op == "accessibility" {
+		s.tree, _ = m["accessibility"].(string)
+		s.treeStart = max(0, r.TextOffset)
+		s.treeMore = m["next_tree"] != nil
+	}
 	s.SHA, _ = m["image_sha256"].(string)
 	s.Frame, _ = m["frame"].(string)
 	s.Title, _ = m["title"].(string)
@@ -120,6 +128,13 @@ func (l *timeline) read(r Request) (M, error) {
 		return nil, fmt.Errorf("choose two observations from the same tab")
 	}
 	result["after"] = b
+	if a.Frame == b.Frame && a.tree != "" && b.tree != "" && a.treeStart == b.treeStart {
+		left, right := strings.Split(a.tree, "\n"), strings.Split(b.tree, "\n")
+		result["tree_added"] = difference(right, left)
+		result["tree_removed"] = difference(left, right)
+		result["tree_changed"] = a.tree != b.tree
+		result["tree_partial"] = a.treeMore || b.treeMore || a.treeStart > 0
+	}
 	if a.Frame == b.Frame && !a.filtered && !b.filtered {
 		before, after := strings.Split(a.text, "\n"), strings.Split(b.text, "\n")
 		result["text_added"] = difference(after, before)

@@ -1,3 +1,4 @@
+import { Broadcast } from "./follow";
 import { Workbench } from "./workbench";
 import { SiteTools, FileControl } from "./site";
 import React, { useEffect, useRef, useState } from "react";
@@ -1335,6 +1336,7 @@ function History({ state, api, run, busy }) {
           </button>
         )}
       </div>
+      <Broadcast api={api} state={state} busy={busy || loading} />
       {!!frames.length && (
         <>
           <select
@@ -1411,6 +1413,20 @@ function History({ state, api, run, busy }) {
                     src={"data:image/jpeg;base64," + sample.image}
                     alt="Observación guardada"
                   />
+                  {sample.tree_added && (
+                    <details>
+                      <summary>
+                        Árbol de accesibilidad ·{" "}
+                        {sample.tree_changed ? "cambios" : "sin cambios"}
+                        {sample.tree_partial ? " · tramo parcial" : ""}
+                      </summary>
+                      <pre>
+                        {sample.tree_added.map((x) => "+ " + x).join("\n")}
+                        {"\n"}
+                        {sample.tree_removed.map((x) => "− " + x).join("\n")}
+                      </pre>
+                    </details>
+                  )}
                   {sample.text_added && (
                     <details>
                       <summary>

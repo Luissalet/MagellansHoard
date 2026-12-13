@@ -1,3 +1,4 @@
+import { Follow } from "./follow";
 import { SearchOptions, searchOptions, Planner, FieldEditor } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -448,6 +449,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             <button className="primary">Abrir sesión</button>
           </form>
         </details>
+        <Follow api={api} />
         <Personal api={api} />
       </aside>
       <section>

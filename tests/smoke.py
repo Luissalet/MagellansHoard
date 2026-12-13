@@ -172,12 +172,26 @@ async def tools(binary,env):
                     cpu=await session.call_tool("magellan_browser",dict(op="profile",session=sid,value="stop"))
                     assert cpu.structuredContent["cpu"]["samples"]>0 and cpu.content[1].resource.mimeType=="application/json"
                     await invoke("browser",op="trace",session=sid,value="clear")
+                    await invoke("browser",op="record",session=sid)
+                    await invoke("browser",op="accessibility",session=sid)
+                    code=(await invoke("browser",op="share_view",session=sid))["code"]
+                    view=await session.call_tool("magellan_browser",dict(op="live",session=code))
+                    assert not view.isError and view.content[1].type=="image" and "session" not in view.structuredContent
+                    assert (await invoke("browser",op="live",session=code,index=2))["unchanged"]
+                    for op in ("close","handoff","record","share_view","observe","replay","erase"):
+                        assert (await session.call_tool("magellan_browser",dict(op=op,session=code))).isError
                     armed=await invoke("browser",op="dialog",session=sid,expect="Confirm test")
                     button=next(i for i in armed["items"] if i["name"]=="Prompt")
                     click=await invoke("browser",op="click",ref=button["ref"],session=sid)
                     assert "Confirmed" in click["text"]
                     tree=await invoke("browser",op="accessibility",session=sid)
                     assert "Catálogo público" in tree["accessibility"]
+                    assert (await invoke("browser",op="live",session=code))["sample"]["index"]==5
+                    diff=await invoke("browser",op="diff",session=sid,index=2,offset=5)
+                    assert diff["tree_changed"] and any("Confirmed" in line for line in diff["tree_added"]) and any("Prompt" in line for line in diff["tree_removed"])
+                    await invoke("browser",op="pause_recording",session=sid)
+                    assert (await session.call_tool("magellan_browser",dict(op="live",session=code))).isError
+                    await invoke("browser",op="erase",session=sid)
                     d=await invoke("browser",op="tools",session=sid)
                     ref=next(x["ref"] for x in d["site_tools"]["items"] if x["name"]=="lookup")
                     result=await invoke("browser",op="invoke",session=sid,ref=ref,revision=d["revision"],input={"topic":"Atlas"})
@@ -483,8 +497,21 @@ def check():
                         p.locator("summary",has_text="Dirección").click()
                         p.locator("summary",has_text="Historial visual").click()
                         p.get_by_role("button",name="Iniciar historial").click()
+                        p.get_by_role("button",name="Compartir vista",exact=True).click()
+                        code=p.locator(".trail").get_by_label("Código de observación").input_value()
+                        guest=browser.new_page(viewport={"width":width,"height":920})
+                        guest.goto(url+"/?scope=follow")
+                        guest.get_by_role("button",name="Expedientes",exact=True).click()
+                        guest.locator("summary",has_text="Seguir una sesión").click()
+                        guest.get_by_label("Código de observación").fill(code)
+                        guest.get_by_role("button",name="Seguir pasos").click()
+                        expect(guest.locator(".viewFeed")).to_contain_text("Paso 1")
                         p.get_by_role("button",name="Observar",exact=True).click()
+                        expect(guest.locator(".viewFeed")).to_contain_text("Paso 2")
+                        assert guest.locator(".viewFeed img").evaluate("img=>img.naturalWidth>0")
                         p.get_by_role("button",name="Pausar historial").click()
+                        expect(guest.locator(".viewFeed")).to_have_count(0)
+                        guest.close()
                         p.get_by_role("button",name="Ver diferencias").click()
                         expect(p.locator(".trail figcaption")).to_contain_text("píxeles")
                         shot("history")

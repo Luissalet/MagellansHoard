@@ -417,3 +417,28 @@ nav button {
     text-align: left;
   }
 }
+
+.viewFeed {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.viewFeed img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.viewFeed:fullscreen {
+  background: #121d1b;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.viewFeed:fullscreen img {
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+.viewFeed:fullscreen button {
+  display: none;
+}

@@ -28,6 +28,8 @@ Use the download arrow on same-origin links for supported documents, data and im
 
 In **Expedientes**, open **Extraer datos con citas**, choose **Comparar varias fuentes** and select 2–12 text sources. Each completed row is saved before the next request. Click values to review their exact passages. Check product codes, units and missing fields before comparing offers. Download the analysis as JSON or use **Descargar CSV con citas** for one record per field.
 
+In **Historial visual**, start recording, then select **Compartir vista**. The temporary read-only code shows the latest recorded screenshot and subsequent steps across active tabs in **Expedientes → Seguir una sesión**. Share only with authorized viewers. Revoke the view, pause, erase, hand off or close the session to invalidate it. Compare two **Accesibilidad** observations of the same tab, frame and tree offset to inspect line differences.
+
 In a public tab, **Navegar por objetivo** asks the Hub model to suggest a control. Optionally filter the control names or include a screenshot. Review the proposed action and destination, then use **Aplicar propuesta** with an optional new text to check. Inspect uncertain results before retrying.
 
 Use **Buscar en el árbol de accesibilidad** to find literal or regular expression matches in the focused frame. In **Dirección, marcos y gestos**, check a control for a unique locator or download an image. The viewport accepts point gestures, drag and region captures. **Soltar archivo sobre un control** shares a file with the site. Check its effect before retrying. **Preferencias de prueba** keeps one in-memory checkpoint of host cookies and local and session storage for one public tab. Restoring or clearing switches to test mode. Reload to see the effects.

@@ -77,16 +77,18 @@ func tunnel(key string) http.HandlerFunc {
 }
 
 type voyage struct {
-	testing  bool
-	log      timeline
-	personal bool
-	grant    string // protected by fleet mutex
-	manual   atomic.Bool
-	lock     sync.Mutex
-	in       io.WriteCloser
-	out      *bufio.Scanner
-	timer    *time.Timer
-	cancel   context.CancelFunc
+	view      liveView
+	viewStart int
+	testing   bool
+	log       timeline
+	personal  bool
+	grant     string // protected by fleet mutex
+	manual    atomic.Bool
+	lock      sync.Mutex
+	in        io.WriteCloser
+	out       *bufio.Scanner
+	timer     *time.Timer
+	cancel    context.CancelFunc
 }
 type fleet struct {
 	sync.Mutex
@@ -146,6 +148,9 @@ func (f *fleet) close(id string, v *voyage) {
 	}
 }
 func (f *fleet) run(ctx context.Context, r Request) (M, error) {
+	if r.Op == "live" {
+		return f.live(r)
+	}
 	id := r.Session
 	f.Lock()
 	v := f.sessions[id]
@@ -224,6 +229,8 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 	op, wantImage := r.Op, r.Image
 	if !v.personal {
 		switch op {
+		case "share_view", "unshare_view":
+			return f.shareView(v, op)
 		case "timeline", "replay", "diff":
 			m, err := v.log.read(r)
 			if err == nil && v.testing {
@@ -231,6 +238,8 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 			}
 			return m, err
 		case "handoff", "release", "pause_recording", "erase":
+			f.shareView(v, "unshare_view")
+			v.viewStart = v.log.serial
 			v.log.on = false
 			if op == "erase" || op == "pause_recording" {
 				if op == "erase" {
@@ -283,6 +292,7 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 		}
 		if v.log.on {
 			v.log.add(op, r, result)
+			f.updateView(v, result)
 			if !wantImage {
 				delete(result, "image")
 				delete(result, "image_sha256")

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -182,16 +183,24 @@ func wholeNumber(doc []rune, start, end int) bool {
 		}
 		return doc[pos]
 	}
-	digit := func(c rune) bool { return c >= '0' && c <= '9' }
-	sep := func(c rune) bool { return strings.ContainsRune(",.'\u00a0\u202f ", c) }
 	left, right := at(start-1), at(end)
-	if digit(left) || digit(right) || strings.ContainsRune("-+−", left) || right == '-' {
+	// Reject fractions, exponents, partial signs, dates and grouped numbers.
+	// The caller can still request text when the notation is ambiguous.
+	if unicode.IsNumber(left) || unicode.IsNumber(right) || unicode.IsLetter(left) || strings.ContainsRune("-+−.,٫٬", left) || strings.ContainsRune("-−٫٬", right) {
 		return false
 	}
-	if (sep(left) && digit(at(start-2))) || (sep(right) && digit(at(end+1))) {
+	if (right == 'e' || right == 'E') && (unicode.IsNumber(at(end+1)) || strings.ContainsRune("-+−", at(end+1))) {
 		return false
 	}
-	if (right == 'e' || right == 'E') && (digit(at(end+1)) || at(end+1) == '-' || at(end+1) == '+') {
+	sep := func(c rune) bool { return strings.ContainsRune(",.'’:/", c) || unicode.Is(unicode.Zs, c) }
+	if (sep(left) && unicode.IsNumber(at(start-2))) || (sep(right) && unicode.IsNumber(at(end+1))) {
+		return false
+	}
+	i := start - 1
+	for i >= 0 && unicode.Is(unicode.Zs, at(i)) {
+		i--
+	}
+	if strings.ContainsRune("-+−", at(i)) {
 		return false
 	}
 	return true

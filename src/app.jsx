@@ -138,6 +138,30 @@ function Source({ h, active, onPick, children }) {
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
 import { SiteMap } from "./map.jsx";
+async function sourceFile(page) {
+  let offset=0, parts=[];
+  do {
+    const next=await api("read",{url:page.url,revision:page.snapshot,text_offset:offset});
+    if (next.snapshot!==page.snapshot || next.text_sha256!==page.text_sha256 ||
+        (next.text_offset||0)!==offset || (next.next_text && next.next_text<=offset)) {
+      throw Error("La captura ha cambiado.");
+    }
+    parts.push(next.text);
+    offset=next.next_text;
+  } while(offset);
+  const bytes=new TextEncoder().encode(parts.join(""));
+  const sha=await crypto.subtle.digest("SHA-256",bytes);
+  const hex=Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,"0")).join("");
+  if(hex!==page.text_sha256)throw Error("La copia no coincide con la captura.");
+  return {bytes,name:"fuente-"+hex.slice(0,12)+(page.format==="markdown"?".md":".txt")};
+}
+function downloadSource(file) {
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([file.bytes],{type:"text/plain;charset=utf-8"}));
+  a.download=file.name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
@@ -247,11 +271,28 @@ function App() {
     find("");
     set(null);
     setTab("search");
-    if (/^https?:\/\//i.test(q)) {
+    const lines=q.split("\n").map(x=>x.trim()).filter(Boolean);
+    const isURL=x=>/^https?:\/\//i.test(x);
+    const urls=lines.filter(isURL);
+    const format=f.has("markdown")?"markdown":"text";
+    if (urls.length && lines.length>1) {
+      const queries=lines.filter(x=>!isURL(x));
+      run("Leyendo fuentes",()=>api("research",{
+        urls,queries,format,fresh:f.has("fresh"),
+        context_chars:queries.length?Number(f.get("context_chars")||0):0,
+      }),v=>{
+        set(v);
+        const first=Math.max(0,v.pages.findIndex(p=>p.state==="readable"));
+        pick(v.hits[first]);
+        read({...v.pages[first],excerpt:true});
+      });
+      return;
+    }
+    if (isURL(q)) {
       const h = { title: q, url: q };
       set({ hits: [h] });
       pick(h);
-      run("Leyendo página", () => api("read", { url: q }), read);
+      run("Leyendo página", () => api("read", { url: q,format,fresh:f.has("fresh") }), read);
       return;
     }
     const [query, ...queries] = q
@@ -275,6 +316,7 @@ function App() {
     }
     if (advanced) {
       options.queries = queries;
+      options.format = format;
       options.context_chars = Number(f.get("context_chars") || 0);
     }
     run(
@@ -442,14 +484,14 @@ function App() {
                   <div className="box">
                     <MagnifyingGlass size={23} />
                     <textarea
-                      rows={advanced ? 3 : 1}
+                      rows={advanced || text.includes("\n") ? 3 : 1}
                       value={text}
                       onChange={(e) => input(e.target.value)}
                       aria-label="Consulta"
                       placeholder={
                         advanced
-                          ? "Una consulta por línea, hasta cinco"
-                          : "Busca un tema o pega la URL de una página"
+                          ? "Hasta cinco consultas o doce URL, una por línea"
+                          : "Busca un tema o pega una URL por línea"
                       }
                       onKeyDown={(e) => {
                         if (
@@ -505,8 +547,9 @@ function App() {
                   {advanced && (
                     <>
                       <p>
-                        Se abrirán hasta seis páginas para comparar sus
-                        contenidos. Pulsa Ctrl + Intro para investigar.
+                        Se abrirán hasta seis resultados. Si pegas enlaces, se leen
+                        solo esas fuentes (hasta doce) y se buscan las demás líneas
+                        dentro de ellas. Pulsa Ctrl + Intro para investigar.
                       </p>
                       <label className="runbar">
                         Contexto de lectura
@@ -557,6 +600,10 @@ function App() {
                         <label>Alto mínimo (px)<input type="number" min="0" max="100000" name="min_height" /></label>
                         <label>Licencia exacta<input name="image_license" placeholder="CC BY-SA 4.0" maxLength="80" /></label>
                       </>}
+                      <label className="check">
+                        <input type="checkbox" name="markdown" />
+                        Leer enlaces en Markdown
+                      </label>
                       <SearchOptions />
                     </div>
                   )}
@@ -699,6 +746,12 @@ function App() {
                         Pasajes omitidos por espacio · {data.context.omitted}
                       </p>
                     </details>
+                  )}
+                  {tab === "search" && data?.states && (
+                    <p className="providers">
+                      {data.pages.length} fuentes directas · {data.states.readable||0} leídas
+                      {data.states.blocked ? " · "+data.states.blocked+" con acceso limitado" : ""}
+                    </p>
                   )}
                   {tab === "search" && data?.engines?.length > 0 && (
                     <p className="providers">
@@ -981,6 +1034,7 @@ function App() {
                                 Guardar en expediente
                               </button>
                               <small>
+                                {view.format==="markdown" && "Markdown · "}
                                 {view.reader}{" "}
                                 {view.units?.length
                                   ? view.units.length + " secciones · "
@@ -1083,6 +1137,11 @@ function App() {
                               )}
                             </div>
                           )}
+                        {view?.snapshot && view.text_length>0 && (
+                          <button disabled={!!busy} onClick={()=>run("Verificando la copia",()=>sourceFile(view),downloadSource)}>
+                            <FileArrowDown /> Descargar {view.format==="markdown"?"Markdown":"texto"}{view.source_truncated?" parcial":""}
+                          </button>
+                        )}
                         {view?.warning && <p>{view.warning}</p>}
                         {view?.passages?.map((passage) => (
                           <section

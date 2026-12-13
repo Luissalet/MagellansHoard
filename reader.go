@@ -41,7 +41,7 @@ func (e *Engine) remember(p *Page) {
 	if p.Table != nil {
 		table = p.Table.Revision
 	}
-	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + fmt.Sprint(p.At))
+	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + p.Format + fmt.Sprint(p.At))
 	a := &e.archive
 	a.Lock()
 	defer a.Unlock()
@@ -177,14 +177,21 @@ func (e *Engine) preview(p *Page, queries []string, exact bool) {
 	p.find(queries, exact)
 	p.window(0, 2400)
 }
+func validFormat(s string) bool { return s == "" || s == "text" || s == "markdown" }
 func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	var p Page
 	var err error
+	if !validFormat(r.Format) {
+		return p, fmt.Errorf("use text or markdown")
+	}
 	if len(r.Query) > 3000 || r.TextOffset < 0 {
 		return p, fmt.Errorf("invalid query or offset")
 	}
 	if r.Revision != "" {
 		p, err = e.snapshot(r.Revision, r.URL)
+		if err == nil && r.Format != "" && (r.Format == "markdown") != (p.Format == "markdown") {
+			return Page{}, fmt.Errorf("format differs from snapshot")
+		}
 	} else {
 		p, err = e.read(ctx, r)
 		if err == nil {
@@ -213,7 +220,7 @@ func (e *Engine) family(ctx context.Context, app, tool string, args M, out any) 
 		Result json.RawMessage
 		Error  any
 	}
-	if err := e.json(ctx, e.cfg.Hub+"/api/apps/"+app+"/call", string(body), e.token, &reply); err != nil {
+	if err := e.json(ctx, e.cfg.Hub+"/api/apps/"+app+"/call", string(body), e.hubAuth(), &reply); err != nil {
 		return err
 	}
 	if !reply.OK || len(reply.Result) == 0 {
@@ -239,7 +246,7 @@ func (e *Engine) document(ctx context.Context, r Request, p Page) (Page, error) 
 		MIME                          string `json:"content_type"`
 		Status                        int
 	}
-	if err = e.json(ctx, e.cfg.Hub+"/api/web/fetch_file", string(req), e.token, &file); err != nil {
+	if err = e.json(ctx, e.cfg.Hub+"/api/web/fetch_file", string(req), e.hubAuth(), &file); err != nil {
 		return fail("document download: " + err.Error())
 	}
 	if !file.OK {
@@ -263,7 +270,7 @@ func (e *Engine) document(ctx context.Context, r Request, p Page) (Page, error) 
 			Final  string `json:"final_url"`
 		}
 		confirm, _ := json.Marshal(M{"url": file.Final, "profile": "public", "dest_dir": dir, "max_bytes": 25000000, "timeout": 22})
-		if file.SHA256 == "" || e.json(ctx, e.cfg.Hub+"/api/web/fetch_file", string(confirm), e.token, &final) != nil || !final.OK || final.SHA256 != file.SHA256 || identity(final.Final) != identity(file.Final) {
+		if file.SHA256 == "" || e.json(ctx, e.cfg.Hub+"/api/web/fetch_file", string(confirm), e.hubAuth(), &final) != nil || !final.OK || final.SHA256 != file.SHA256 || identity(final.Final) != identity(file.Final) {
 			p.State = "redirect"
 			p.Error = "unconfirmed document destination"
 			return p, nil

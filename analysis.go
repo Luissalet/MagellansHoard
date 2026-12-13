@@ -181,7 +181,7 @@ func (e *Engine) ask(ctx context.Context, prompt string, data any, picture strin
 	}
 	// Keep the longer model deadline separate from ordinary page fetches.
 	transport := Engine{client: &http.Client{Timeout: 92 * time.Second, Transport: e.client.Transport, CheckRedirect: e.client.CheckRedirect}}
-	if err := transport.json(ctx, e.cfg.Hub+"/api/link/chat", string(b), e.token, &reply); err != nil || !reply.OK {
+	if err := transport.json(ctx, e.cfg.Hub+"/api/link/chat", string(b), e.hubAuth(), &reply); err != nil || !reply.OK {
 		return "", fmt.Errorf("el modelo del Hub no ha respondido. La edición se conserva para reintentar")
 	}
 	if json.Unmarshal(reply.JSON, out) != nil {

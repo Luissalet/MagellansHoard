@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	Format       string `json:"format,omitempty"`
 	ImageLicense string `json:"image_license,omitempty"`
 	MinWidth     int    `json:"min_width,omitempty"`
 	MinHeight    int    `json:"min_height,omitempty"`
@@ -127,17 +128,17 @@ type Engine struct {
 	archive archive
 	desk    desk
 
-	browsers     fleet
-	cfg          Config
-	client       *http.Client
-	token, dir   string
-	mu           sync.Mutex
-	cache        map[string]Results
-	flight       singleflight.Group
-	slots        chan struct{}
-	jobs         chan struct{}
-	calls, reuse atomic.Int64
-	library      Library
+	browsers             fleet
+	cfg                  Config
+	client               *http.Client
+	token, dir, hubToken string
+	mu                   sync.Mutex
+	cache                map[string]Results
+	flight               singleflight.Group
+	slots                chan struct{}
+	jobs                 chan struct{}
+	calls, reuse         atomic.Int64
+	library              Library
 }
 
 func newEngine(cfg Config) *Engine {
@@ -186,6 +187,15 @@ func identity(raw string) string {
 		u.Path = ""
 	}
 	return u.String()
+}
+
+// For an isolated installation, keep the local MCP credential independent
+// from the registered credential used for requests to the local Hub.
+func (e *Engine) hubAuth() string {
+	if e.hubToken != "" {
+		return e.hubToken
+	}
+	return e.token
 }
 func (e *Engine) json(ctx context.Context, endpoint string, body string, token string, out any) error {
 	method := "GET"
@@ -319,7 +329,7 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 			params["freshness_days"] = r.Days
 		}
 		body, _ := json.Marshal(params)
-		err = e.json(ctx, e.cfg.Hub+"/api/web/search", string(body), e.token, &out)
+		err = e.json(ctx, e.cfg.Hub+"/api/web/search", string(body), e.hubAuth(), &out)
 		items = out.Hits
 		for k, v := range out.Errors {
 			errors[k] = v

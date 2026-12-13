@@ -12,6 +12,7 @@ import (
 )
 
 type Page struct {
+	Format   string     `json:"format,omitempty"`
 	Table    *TableData `json:"table,omitempty"`
 	Image    string     `json:"image,omitempty"`
 	ImageSHA string     `json:"image_sha256,omitempty"`
@@ -151,7 +152,7 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 		Truncated bool
 		Cut       bool `json:"text_truncated"`
 	}
-	err := e.json(ctx, e.cfg.Hub+"/api/web/fetch", string(body), e.token, &raw)
+	err := e.json(ctx, e.cfg.Hub+"/api/web/fetch", string(body), e.hubAuth(), &raw)
 	p := Page{URL: r.URL, Final: raw.Final, Status: raw.Status, Error: clip(raw.Error, 200), At: time.Now().Unix(), Tier: raw.Tier}
 	if err != nil {
 		p.Error = "Hub: " + err.Error()
@@ -169,6 +170,15 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	if raw.OK {
 		p.Title = clip(clean(raw.Extract.Title), 300)
 		text := strings.TrimSpace(raw.Extract.Text)
+		if r.Format == "markdown" {
+			if md, cut := markdownPage(raw.Text, p.Final); md != "" {
+				text = md
+				p.Format = "markdown"
+				raw.Cut = raw.Cut || cut
+			} else {
+				p.Warning = "Markdown unavailable, returned readable text"
+			}
+		}
 		p.Text = clip(text, maxReader)
 		p.Trimmed = raw.Truncated || raw.Cut || raw.Extract.Cut || len(p.Text) < len(text)
 		if r.mapping {
@@ -279,6 +289,12 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.Query != "" {
 		queries = append([]string{r.Query}, queries...)
 	}
+	if !validFormat(r.Format) {
+		return nil, fmt.Errorf("use text or markdown")
+	}
+	if len(r.URLs) > 0 {
+		return e.readSources(ctx, r, queries)
+	}
 	if len(queries) == 0 || len(queries) > 5 {
 		return nil, fmt.Errorf("provide one to five queries")
 	}
@@ -334,7 +350,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		picks[i].Rank = i + 1
 		h := picks[i]
 		wg.Go(func() {
-			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR})
+			p, err := e.read(ctx, Request{URL: h.URL, Tier: r.Tier, Fresh: r.Fresh, OCR: r.OCR, Format: r.Format})
 			if err != nil {
 				p = Page{URL: h.URL, State: "unavailable", Error: err.Error()}
 			}

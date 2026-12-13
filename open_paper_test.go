@@ -37,7 +37,8 @@ func TestPaperOpening(t *testing.T) {
 		want          int
 	}{
 		{body, "", 1}, {"This is an archived copy of an accepted manuscript.", body, 2},
-		{"References\n" + body, "", 0}, {"", body, 0}, {"Something different entirely.", body, 0},
+		{"Abstract\n" + body, "", 0}, {"Abstract: " + body, "", 0}, {"1. Introduction\n" + body, "", 0},
+		{"A study on " + body, "", 0}, {"References\n" + body, "", 0}, {"", body, 0}, {"Something different entirely.", body, 0},
 		{"Open Research Papers on Ecology\nTest linking.", "", 0},
 		{strings.Repeat("source ", 180) + body, "", 0},
 	} {
@@ -58,5 +59,12 @@ func TestPaperOpening(t *testing.T) {
 	}
 	if _, err := e.research(t.Context(), Request{URLs: []string{"https://example.org"}, PreferPDF: true}); err == nil {
 		t.Fatal("open discovery mixed with direct URLs")
+	}
+}
+
+func TestAbstractIsNotATitle(t *testing.T) {
+	opening := "Attention Is All You Need\nAuthors\nAbstract\nThe dominant sequence transduction models\ncontinue here."
+	if !openingTitle(opening, titleKey("Attention Is All You Need")) || openingTitle(opening, titleKey("The dominant sequence transduction models")) || openingTitle(opening, titleKey("Attention Is All")) {
+		t.Fatal(opening)
 	}
 }

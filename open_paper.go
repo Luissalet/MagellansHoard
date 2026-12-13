@@ -88,9 +88,7 @@ func checkPaper(p *Page, title string) {
 		}
 		key := titleKey(title)
 		if start >= 0 && end > start && len(text)-start >= 300 && len(key) >= 14 && len(strings.Fields(key)) >= 3 {
-			opening := titleKey(string(text[start:end]))
-			opening, _, _ = strings.Cut(" "+opening+" ", " references ")
-			if pos := strings.Index(opening, " "+key+" "); pos >= 0 && pos <= 1000 {
+			if openingTitle(string(text[start:end]), key) {
 				p.TitlePage = page
 				p.PaperTitle = title
 				p.Title = title
@@ -106,4 +104,37 @@ func (r Request) paperOptions() error {
 		return fmt.Errorf("invalid paper_title")
 	}
 	return nil
+}
+
+var paperSection = regexp.MustCompile("^(?:[0-9]+ )?(?:abstract|resumen|résumé|resume|introduction|introduccion|keywords|palabras clave|references|bibliography|bibliografia)(?: |$)")
+
+// Require complete consecutive title lines. A phrase embedded in an
+// abstract, author paragraph or citation is insufficient.
+func openingTitle(opening, key string) bool {
+	candidate := ""
+	offset := 0
+	for _, line := range strings.Split(opening, "\n") {
+		part := titleKey(line)
+		if part == "" {
+			continue
+		}
+		if paperSection.MatchString(part) {
+			return false
+		}
+		if candidate != "" {
+			candidate += " "
+		}
+		candidate += part
+		if !strings.HasPrefix(key+" ", candidate+" ") {
+			candidate = part
+		}
+		if candidate == key {
+			return true
+		}
+		offset += len(part) + 1
+		if offset > 1000 {
+			return false
+		}
+	}
+	return false
 }

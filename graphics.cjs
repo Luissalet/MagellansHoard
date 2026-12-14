@@ -1,7 +1,7 @@
 // Returned handles live only in the worker for the current observation.
 // The inventory identifies nodes and their labels, not the pixels of a canvas.
 function graphics(){
-  const roots=[document], nodes=[], summaries=[];
+  const roots=[document], nodes=[], summaries=[], sources=[];
   const clean=s=>(s||"").replace(/\s+/g," ").trim();
   const ids=(el,name)=>(el.getAttribute(name)||"").split(/\s+/).slice(0,8)
     .map(id=>id&&el.getRootNode().getElementById(id)?.textContent||"").join(" ");
@@ -35,7 +35,7 @@ function graphics(){
       for(const entry of node.querySelectorAll("[aria-label],text")){
         if(hidden(entry)) continue;
         const s=clean(entry.getAttribute("aria-label")||entry.textContent);
-        if(!s) continue;
+        if(!s||labels.includes(s.slice(0,240))) continue;
         if(labels.length>=80){cut=true;break;}
         if(s.length>240) cut=true;
         labels.push(s.slice(0,240));
@@ -44,11 +44,15 @@ function graphics(){
         title:title.slice(0,480),description:description.slice(0,480),caption:note.slice(0,480),
         labels,truncated:cut};
       summaries.push(item);
+      // Keep these inside the page. Resource URLs and SVG markup may
+      // contain unrelated data that must not be sent to a tool consumer.
+      sources.push(node.localName==="img"?JSON.stringify([node.currentSrc,node.src,node.srcset]):
+        node.localName==="svg"?node.outerHTML:null);
       nodes.push(node);
     }
     if(truncated) break;
   }
-  return {nodes,summaries,truncated};
+  return {nodes,summaries,truncated,sources};
 }
 
 async function inventory(frame){
@@ -69,7 +73,8 @@ async function captureFigure(view,index,valid){
     const fresh=await frame.evaluateHandle(graphics);
     try{
       const same=await fresh.evaluate((now,{initial,i})=>
-        now.nodes[i]===initial.nodes[i]&&JSON.stringify(now.summaries[i])===JSON.stringify(initial.summaries[i]),
+        now.nodes[i]===initial.nodes[i]&&now.sources[i]===initial.sources[i]&&
+        JSON.stringify(now.summaries[i])===JSON.stringify(initial.summaries[i]),
         {initial:list,i:index});
       if(!same) throw Error("Figure changed. Extract figures again.");
     }finally{await fresh.dispose().catch(()=>{});}

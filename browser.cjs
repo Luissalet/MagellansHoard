@@ -1284,6 +1284,10 @@ async function act(r) {
       const valid=()=>currentDocument(previousView)&&focused()===figures.frame;
       const result=await captureFigure(figures,r.index??0,valid);
       if(!valid()) throw Error("Page changed. Extract again.");
+      // Pixels, notably on canvas, are measured at capture time. A second
+      // image always requires a new inventory, even if labels did not move.
+      await figures.list.dispose().catch(()=>{});
+      figures=undefined;
       log(history,{op:r.op,origin:new URL(page.url()).origin});
       return result;
     }

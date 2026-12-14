@@ -7,9 +7,17 @@ function inspectOptions(n, request) {
       !n.checkVisibility({opacityProperty:true,visibilityProperty:true}))
     throw Error("Choose an enabled, visible native select");
   if (n.options.length > 10000) throw Error("Option list exceeds 10000 entries");
+  // A collapsed native dropdown does not give each option a layout box.
+  // Inspect its styles and group rather than relying on option geometry.
+  const hidden = element => {
+    if (!element) return false;
+    const style = getComputedStyle(element);
+    return style.display === "none" || style.visibility !== "visible" || style.opacity === "0";
+  };
   const rows = Array.from(n.options, (o, index) => ({
     index, name:o.label, value:o.value, group:o.closest("optgroup")?.label,
-    disabled:o.matches(":disabled") || !!o.closest('[hidden],[aria-disabled="true"]'),
+    disabled:o.matches(":disabled") || !!o.closest('[hidden],[aria-disabled="true"],[inert]') ||
+      hidden(o) || hidden(o.closest("optgroup")),
     selected:o.selected
   }));
   const encoded = JSON.stringify({multiple:n.multiple,rows});

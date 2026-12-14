@@ -28,6 +28,18 @@ async function run(){
  await page.evaluate(()=>document.querySelector("select").options[73].text="other");
  await assert.rejects(act({op:"choose",ref,revision,indices:[73]}));
  assert.equal(await page.evaluate(()=>window.n),undefined);
+ const visible=(await act({op:"options",ref})).options_page;
+ await page.evaluate(()=>document.querySelector("select").options[73].style.display="none");
+ await assert.rejects(act({op:"choose",ref,revision:visible.revision,indices:[73]}));
+ const hiddenOption=(await act({op:"options",ref})).options_page;
+ assert.ok((await act({op:"options",ref,offset:64,revision:hiddenOption.revision})).options_page.rows[9].disabled);
+ await assert.rejects(act({op:"choose",ref,revision:hiddenOption.revision,indices:[73]}));
+ await page.evaluate(()=>document.querySelector("optgroup").style.display="none");
+ const group=(await act({op:"options",ref})).options_page;
+ assert.ok(group.rows[0].disabled);
+ await assert.rejects(act({op:"choose",ref,revision:group.revision,indices:[0]}));
+ await page.evaluate(()=>document.querySelector("optgroup").style.display="");
+ assert.equal(await page.evaluate(()=>window.n),undefined);
  const changed=(await act({op:"options",ref})).options_page;
  v=await act({op:"choose",ref,revision:changed.revision,indices:[0,32,70]});
  assert.equal(v.choice_result.verified,true);

@@ -8,6 +8,8 @@ import (
 // Offsets count Unicode code points in the complete, bounded reader text.
 // Query numbers are one-based, in the order supplied to research.
 type Passage struct {
+	Ordinal              int       `json:"occurrence_index,omitempty"`
+	Total                int       `json:"occurrence_total,omitempty"`
 	Time                 *interval `json:"time_range,omitempty"`
 	focusStart, focusEnd int
 	Page                 int    `json:"page,omitempty"`

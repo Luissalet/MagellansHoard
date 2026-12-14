@@ -6,6 +6,8 @@ En un expediente, abre **Investigar a partir de esta edición**. Despliega cada 
 
 Para combinar fuentes conocidas con la búsqueda, añade hasta cinco URL HTTPS públicas en **Referencias para leer antes de los resultados**. Comparten el presupuesto de lectura y los filtros de dominio y publicación. Se comprueban aunque los buscadores fallen. La selección final depende de los pasajes encontrados. Para leer enlaces sin búsquedas públicas, pégalos en el campo principal.
 
+Para un documento largo, marca **Solo frases exactas** y elige hasta cinco pasajes separados por frase y documento. La muestra se reparte a lo largo de la lectura. El número de aparición cuenta todas las coincidencias literales sin solapamiento del texto capturado, incluidas las que no se muestran.
+
 En **Contrastar**, abre **Buscar en estas capturas** para probar hasta cinco frases locales en los resultados leídos. Marca **Solo frases exactas** para exigir coincidencias literales. Se conservan las versiones originales aunque la página cambie después. Las capturas caducadas quedan fuera hasta que repitas la lectura.
 
 Tras contrastar fuentes, abre **Investigar lo que falta**. Escribe la pregunta pendiente, elige pasajes y pulsa **Proponer otra ronda**. El modelo del Hub recibe la pregunta, las búsquedas anteriores y el texto seleccionado. Revisa las citas que respaldan cada propuesta y pulsa **Editar nueva ronda** para sustituir las consultas y frases locales. Comprueba los filtros y referencias antes de buscar. Si una lectura ha caducado, vuelve a leerla.

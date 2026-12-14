@@ -215,6 +215,7 @@ function downloadSource(file) {
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 function RecallReadings({data,apply}){
+  const [limit,change]=useState(1);
   const [terms,edit]=useState(""), [exact,match]=useState(false);
   const [answer,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
   const pages=data.pages.filter(x=>x.state==="readable"&&x.snapshot);
@@ -226,7 +227,7 @@ function RecallReadings({data,apply}){
     wait(true);
     try {
       const result=await api("recall",{
-        urls:pages.map(p=>p.url),revisions:pages.map(p=>p.snapshot),queries,exact,
+        urls:pages.map(p=>p.url),revisions:pages.map(p=>p.snapshot),queries,exact,limit:exact?limit:1,
         published_from:data.publication_window?.from||"",published_through:data.publication_window?.through||"",
         ...data.domainRules,
       });
@@ -242,6 +243,11 @@ function RecallReadings({data,apply}){
     </label>
     <label className="check"><input type="checkbox" checked={exact} disabled={busy}
       onChange={e=>{match(e.target.checked);set(null);warn("")}}/>Solo frases exactas</label>
+    {exact&&<label>Pasajes por frase y documento
+      <select value={limit} disabled={busy} onChange={e=>{change(Number(e.target.value));set(null);warn("")}}>
+        {[1,2,3,4,5].map(x=><option key={x} value={x}>{x===1?"Primera coincidencia":"Hasta "+x+" pasajes separados"}</option>)}
+      </select>
+    </label>}
     <button type="button" disabled={busy||!terms.trim()} onClick={recall}>Buscar sin descargar</button>
     {error&&<p role="alert">{error}</p>}
     {answer&&<section aria-live="polite">
@@ -249,8 +255,9 @@ function RecallReadings({data,apply}){
         <strong>{i+1} · {p.title||new URL(p.url).hostname}</strong>
         {p.state!=="readable"?<p>Captura no disponible · {p.state}</p>:
           !p.passages?.length?<p>Sin coincidencias</p>:p.passages.map(q=>
-            <div className="passage" key={q.query_index}>
-              <small>{answer.queries[q.query_index-1]} · {q.match==="partial"?"Parcial · ":""}
+            <div className="passage" key={q.query_index+"-"+q.start}>
+              <small>{answer.queries[q.query_index-1]} · {q.occurrence_index?"Aparición "+q.occurrence_index+" de "+q.occurrence_total+" · ":""}
+                {q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
                 {q.page?"Página "+q.page+" · ":""}[{q.start}, {q.end})</small>
               <blockquote>{q.text}</blockquote>
             </div>)}

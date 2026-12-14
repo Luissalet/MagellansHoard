@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Re-run passage selection against exactly the requested temporary versions.
@@ -25,6 +27,9 @@ func (e *Engine) recall(r Request) (any, error) {
 			return nil, fmt.Errorf("invalid local query")
 		}
 	}
+	if r.Limit < 0 || r.Limit > 5 || r.Limit > 1 && !r.Exact {
+		return nil, fmt.Errorf("use exact with a passage limit of 2 to 5")
+	}
 	seen := map[string]bool{}
 	for i, u := range r.URLs {
 		if _, ok := valid(u); !ok || !r.allowsSource(u) || r.Revisions[i] == "" || seen[r.Revisions[i]] {
@@ -44,7 +49,11 @@ func (e *Engine) recall(r Request) (any, error) {
 		}
 		r.checkSource(&p)
 		r.checkDate(&p)
-		p.find(r.Queries, r.Exact)
+		if r.Limit > 1 {
+			p.samplePhrases(r.Queries, r.Limit)
+		} else {
+			p.find(r.Queries, r.Exact)
+		}
 		p.Links = nil
 		p.Image = ""
 		p.Occurrence = nil
@@ -61,4 +70,66 @@ func (e *Engine) recall(r Request) (any, error) {
 	}
 	r.dateSummary(result, pages, hits)
 	return result, nil
+}
+
+// Sample across the whole reading, including its end. Never build one
+// passage per occurrence: small needles can hit every character.
+func (p *Page) samplePhrases(queries []string, limit int) {
+	p.Passages = nil
+	p.Coverage = nil
+	if p.State != "readable" || p.Text == "" {
+		return
+	}
+	text := []rune(p.Text)
+	units := p.Units
+	if len(units) == 0 {
+		units = []Unit{{0, 0, len(text)}}
+	}
+	for i, query := range queries {
+		q := strings.TrimSpace(query)
+		needle := strings.ToLower(q)
+		size := utf8.RuneCountInString(needle)
+		c := Coverage{Index: i + 1, Match: "none"}
+		if size == 0 || size > 480 {
+			p.Coverage = append(p.Coverage, c)
+			continue
+		}
+		var candidates []Passage
+		count, after := 0, 0
+		for _, unit := range units {
+			if unit.Start < 0 || unit.End > len(text) || unit.Start >= unit.End {
+				continue
+			}
+			remaining := strings.ToLower(string(text[unit.Start:unit.End]))
+			offset := unit.Start
+			for {
+				pos := strings.Index(remaining, needle)
+				if pos < 0 {
+					break
+				}
+				first := offset + utf8.RuneCountInString(remaining[:pos])
+				last := first + size
+				count++
+				if first >= after {
+					start := max(unit.Start, after, first-(480-size)/2)
+					end := min(unit.End, start+480)
+					candidates = append(candidates, Passage{focusStart: first, focusEnd: last, Page: unit.Number, Start: start, End: end, Query: i + 1, Kind: "phrase", Ordinal: count})
+					after = end
+				}
+				remaining = remaining[pos+len(needle):]
+				offset = last
+			}
+		}
+		n := min(limit, len(candidates))
+		for j := 0; j < n; j++ {
+			span := candidates[j*(len(candidates)-1)/max(1, n-1)]
+			span.Total = count
+			span.Matched = []string{q}
+			span.Text = string(text[span.Start:span.End])
+			p.timePassage(&span, text)
+			p.Passages = append(p.Passages, span)
+			c.Match = "phrase"
+		}
+		p.Coverage = append(p.Coverage, c)
+	}
 }

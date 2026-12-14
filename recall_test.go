@@ -72,3 +72,49 @@ func TestRecallFinalDomain(t *testing.T) {
 		t.Fatal(x)
 	}
 }
+
+func TestRecallSample(t *testing.T) {
+	e := newEngine(Config{})
+	part := "🌐 AB ab " + strings.Repeat("x ", 300)
+	p := Page{State: "readable", URL: "https://example.org/doc", Final: "https://example.org/doc", Text: strings.Repeat(part, 7)}
+	e.remember(&p)
+	r := Request{URLs: sourceURLs{p.URL}, Revisions: []string{p.Snapshot}, Queries: []string{"ab", "missing"}, Exact: true, Limit: 3}
+	raw, err := e.recall(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := raw.(M)["pages"].([]Page)[0]
+	if len(page.Passages) != 3 || page.Coverage[1].Match != "none" {
+		t.Fatal(page.Passages)
+	}
+	for i, s := range page.Passages {
+		if s.Ordinal != 1+i*6 || s.Total != 14 || s.Query != 1 || s.Text != string([]rune(p.Text)[s.Start:s.End]) {
+			t.Fatal(i, s)
+		}
+		if i > 0 && s.Start < page.Passages[i-1].End {
+			t.Fatal("overlap")
+		}
+	}
+	r.Limit = 6
+	if _, err = e.recall(r); err == nil {
+		t.Fatal("unbounded sample")
+	}
+	r.Limit = 3
+	r.Exact = false
+	if _, err = e.recall(r); err == nil {
+		t.Fatal("sample requires exact")
+	}
+}
+
+func TestSampleUnitBoundaries(t *testing.T) {
+	p := Page{State: "readable", Text: "👋abAbcAB", Units: []Unit{{1, 0, 4}, {2, 4, 8}}}
+	p.samplePhrases([]string{"ab"}, 4)
+	if len(p.Passages) != 2 || p.Passages[1].Total != 2 || p.Passages[1].Page != 2 || p.Passages[1].Text != "bcAB" {
+		t.Fatal(p.Passages)
+	}
+	p = Page{State: "readable", Text: "abc " + strings.Repeat("m", 500) + " abc", Cues: []cue{{0, 3, interval{0, 800}}, {505, 508, interval{1100, 1500}}}}
+	p.samplePhrases([]string{"abc"}, 2)
+	if len(p.Passages) != 2 || p.Passages[1].Time == nil || p.Passages[1].Time.Start != 1100 || p.Passages[1].Text != "abc" {
+		t.Fatal(p.Passages)
+	}
+}

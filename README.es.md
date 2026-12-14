@@ -6,6 +6,8 @@ En un expediente, abre **Investigar a partir de esta edición**. Despliega cada 
 
 En **Contrastar**, escribe las búsquedas en la caja principal y, si conviene, hasta cinco frases distintas para localizar en las fuentes. Estas frases se aplican localmente para seleccionar pasajes. Con enlaces directos, añade las frases en la caja principal. El archivo temporal conserva hasta 128 lecturas o 96 MiB de datos serializados. Las capturas con imagen salen del archivo como máximo tras 32 entradas nuevas. Guarda un expediente si quieres conservar pruebas.
 
+En una lectura PDF, abre **Ver página del PDF**, elige una página y pulsa **Mostrar página**. Coteja gráficas, tablas y notación matemática con la página original. El lector vuelve a descargar el documento público por HTTPS y verifica su SHA-256 antes de generar la imagen con Kafka.
+
 En el lector, marca **Exacta** y pulsa **Localizar** para resaltar una frase de hasta 480 caracteres. Recorre las apariciones sin solapamiento en la misma captura. Solo se cuenta el texto leído y se excluyen las coincidencias que cruzan páginas de un documento.
 
 La búsqueda de pasajes localiza términos japoneses y chinos de varios caracteres dentro de texto continuo. Separa los términos con espacios. Los dígitos de ancho completo de estos términos equivalen a los ordinarios, salvo en frases exactas. Las citas y sus posiciones conservan el texto original.

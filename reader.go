@@ -403,6 +403,9 @@ func (e *Engine) document(ctx context.Context, r Request, p Page) (Page, error) 
 	}
 	p.FileSHA = file.SHA256
 	p.Reader = "kafka/doc_extract"
+	if pdfHeader(file.Path) {
+		p.DocumentFormat = "pdf"
+	}
 	p.Title = clip(doc.Title, 300)
 	p.Tier = "document"
 	if p.Title == "" {

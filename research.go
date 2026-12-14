@@ -12,27 +12,28 @@ import (
 )
 
 type Page struct {
-	Occurrence  *occurrenceResult `json:"occurrence,omitempty"`
-	TitlePage   int               `json:"title_page,omitempty"`
-	PaperTitle  string            `json:"matched_paper_title,omitempty"`
-	ResolvedDOI string            `json:"resolved_doi,omitempty"`
-	Tracks      []mediaTrack      `json:"tracks,omitempty"`
-	Cues        []cue             `json:"cues,omitempty"`
-	CaptionSHA  string            `json:"caption_sha256,omitempty"`
-	Publication *publication      `json:"publication,omitempty"`
-	Format      string            `json:"format,omitempty"`
-	Table       *TableData        `json:"table,omitempty"`
-	Image       string            `json:"image,omitempty"`
-	ImageSHA    string            `json:"image_sha256,omitempty"`
-	Trimmed     bool              `json:"source_truncated,omitempty"`
-	Offset      int               `json:"text_offset,omitempty"`
-	Next        int               `json:"next_text,omitempty"`
-	FileSHA     string            `json:"file_sha256,omitempty"`
-	Reader      string            `json:"reader,omitempty"`
-	Units       []Unit            `json:"units,omitempty"`
-	Coverage    []Coverage        `json:"coverage,omitempty"`
-	Snapshot    string            `json:"snapshot,omitempty"`
-	Warning     string            `json:"warning,omitempty"`
+	DocumentFormat string            `json:"document_format,omitempty"`
+	Occurrence     *occurrenceResult `json:"occurrence,omitempty"`
+	TitlePage      int               `json:"title_page,omitempty"`
+	PaperTitle     string            `json:"matched_paper_title,omitempty"`
+	ResolvedDOI    string            `json:"resolved_doi,omitempty"`
+	Tracks         []mediaTrack      `json:"tracks,omitempty"`
+	Cues           []cue             `json:"cues,omitempty"`
+	CaptionSHA     string            `json:"caption_sha256,omitempty"`
+	Publication    *publication      `json:"publication,omitempty"`
+	Format         string            `json:"format,omitempty"`
+	Table          *TableData        `json:"table,omitempty"`
+	Image          string            `json:"image,omitempty"`
+	ImageSHA       string            `json:"image_sha256,omitempty"`
+	Trimmed        bool              `json:"source_truncated,omitempty"`
+	Offset         int               `json:"text_offset,omitempty"`
+	Next           int               `json:"next_text,omitempty"`
+	FileSHA        string            `json:"file_sha256,omitempty"`
+	Reader         string            `json:"reader,omitempty"`
+	Units          []Unit            `json:"units,omitempty"`
+	Coverage       []Coverage        `json:"coverage,omitempty"`
+	Snapshot       string            `json:"snapshot,omitempty"`
+	Warning        string            `json:"warning,omitempty"`
 
 	TextSHA    string    `json:"text_sha256,omitempty"`
 	TextLength int       `json:"text_length,omitempty"`

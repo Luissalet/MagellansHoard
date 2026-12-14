@@ -214,6 +214,41 @@ function downloadSource(file) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+function DocumentPage({view,rules}) {
+  const [result,setResult]=useState(null);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(false);
+  const first=view.passages?.find(x=>x.page)?.page||view.units[0].number;
+  async function renderPage(e) {
+    e.preventDefault();
+    const page=Number(new FormData(e.currentTarget).get("pdf_page"));
+    setResult(null);setError("");setLoading(true);
+    try {
+      const r=await api("document_page",{url:view.url,revision:view.snapshot,page,...rules});
+      if(r.page!==page||r.snapshot!==view.snapshot||r.file_sha256!==view.file_sha256||!r.image)
+        throw Error("No se pudo cotejar la página con esta lectura.");
+      setResult(r);
+    } catch (e) {setError(e.message);}
+    finally {setLoading(false);}
+  }
+  return <details>
+    <summary>Ver página del PDF</summary>
+    <form className="runbar" onSubmit={renderPage}>
+      <label>Página <select name="pdf_page" defaultValue={first} disabled={loading} onChange={()=>{setResult(null);setError("")}}>
+        {view.units.map(u=><option key={u.number} value={u.number}>{u.number}</option>)}
+      </select></label>
+      <button type="submit" disabled={loading}>{loading?"Cotejando…":"Mostrar página"}</button>
+    </form>
+    {error&&<p role="alert">{error}</p>}
+    {result&&<>
+      <p>Página {result.page} · PDF cotejado por SHA-256</p>
+      <div style={{overflow:"auto",maxHeight:"75vh"}}>
+        <img src={"data:image/jpeg;base64,"+result.image} alt={"Página "+result.page+" del PDF"} style={{width:result.width,maxWidth:"none",display:"block"}}/>
+      </div>
+    </>}
+  </details>;
+}
+
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
@@ -1226,6 +1261,8 @@ function App() {
                         )}
                         {view?.snapshot && (
                           <>
+                            {view.document_format==="pdf" && view.units?.length>0 &&
+                              <DocumentPage key={view.snapshot} view={view} rules={sourceRules}/>}
                             <div className="runbar">
                               <button
                                 onClick={() => {

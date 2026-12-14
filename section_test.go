@@ -35,3 +35,25 @@ func TestSectionAddress(t *testing.T) {
 		t.Fatal(id, err)
 	}
 }
+
+func TestSeparateTarget(t *testing.T) {
+	if id, err := sectionTarget("https://example.org/", "data%20x"); err != nil || id != "data%20x" {
+		t.Fatal(id, err)
+	}
+	if _, err := sectionTarget("https://example.org/#old", "new"); err == nil {
+		t.Fatal("mixed targets")
+	}
+}
+
+func TestJSONSnapshotPassages(t *testing.T) {
+	e := newEngine(Config{})
+	p := Page{URL: "https://example.org/a", Final: "https://example.org/a"}
+	if err := parseJSONTable([]byte(`[{"name":"University"}]`), "", &p); err != nil {
+		t.Fatal(err)
+	}
+	e.remember(&p)
+	v, err := e.readWindow(t.Context(), Request{URL: p.URL, Revision: p.Snapshot, Query: "University"})
+	if err != nil || v.Table == nil || v.Table.Rows != nil || len(v.Passages) == 0 {
+		t.Fatal(err, v.Table)
+	}
+}

@@ -9,6 +9,18 @@ import (
 	"golang.org/x/net/html"
 )
 
+func sectionTarget(raw, target string) (string, error) {
+	if target == "" {
+		return sectionID(raw)
+	}
+	u, ok := valid(raw)
+	if !ok || strings.Contains(raw, "#") || strings.HasPrefix(target, "#") {
+		return "", fmt.Errorf("use either target or a URL fragment")
+	}
+	u.Fragment = target
+	return sectionID(u.String())
+}
+
 func sectionID(raw string) (string, error) {
 	u, ok := valid(raw)
 	if !ok || u.Scheme != "https" || u.Fragment == "" || len(u.Fragment) > 512 || strings.Contains(u.Fragment, ":~:") || !utf8.ValidString(u.Fragment) || strings.IndexFunc(u.Fragment, func(c rune) bool { return unicode.IsControl(c) || unicode.IsSpace(c) }) >= 0 {

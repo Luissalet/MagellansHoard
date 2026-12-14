@@ -266,7 +266,7 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 		if r.Revision != "" || r.Format == "markdown" || r.PaperTitle != "" || r.ResolveDOI || r.OCR || r.Tier == "browser" {
 			return p, fmt.Errorf("read a new HTML section in HTTP text mode, omit value on continuation")
 		}
-		id, ex := sectionID(r.URL)
+		id, ex := sectionTarget(r.URL, r.Target)
 		if ex != nil {
 			return p, ex
 		}
@@ -328,7 +328,7 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	if !r.Image {
 		p.Image = ""
 	}
-	if _, ok := separators[p.DocumentFormat]; ok {
+	if _, ok := separators[p.DocumentFormat]; ok || p.DocumentFormat == "json" {
 		p.tableSummary()
 	}
 	return p, nil

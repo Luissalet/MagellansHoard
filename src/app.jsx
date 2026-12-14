@@ -1302,12 +1302,12 @@ function App() {
                           {copy === true ? <Check /> : <Copy />}
                           {copy === true ? "Copiada" : "Citar"}
                         </button>
-                        {!saved && filtered && state==="readable" && view?.snapshot && (
+                        {!saved && (filtered||view?.section_id) && state==="readable" && view?.snapshot && (
                           <button disabled={!!busy || copy==="library"} onClick={()=>run("Guardando enlace",()=>act("save",{title:item.title,url:item.url,revision:view.snapshot}),()=>copied("library"))}>
                             <BookmarkSimple />{copy==="library"?"Enlace guardado":"Guardar enlace"}
                           </button>
                         )}
-                        {!saved && !filtered && (
+                        {!saved && !filtered && !view?.section_id && (
                           <button
                             className="primary"
                             disabled={!!busy}
@@ -1471,7 +1471,7 @@ function App() {
                                 misma ficha antes de usarla como referencia.
                               </p>
                             )}
-                            {view.final_url && view.final_url !== item.url && (
+                            {!view.section_id && view.final_url && view.final_url !== item.url && (
                               <a
                                 href={view.final_url}
                                 target="_blank"
@@ -1482,8 +1482,13 @@ function App() {
                             )}
                             {view.error && <p>{view.error}</p>}
                             {view.section_id&&<p style={{overflowWrap:"anywhere"}}>Sección HTML · #{view.section_id}</p>}
-                            {view.url?.startsWith("https://")&&<SectionReader key={view.url} view={view}
-                              open={url=>run("Leyendo sección",()=>api("read",{url,value:"section",...sourceRules}),read)}/>}
+                            {tab==="search"&&!dateWindow&&!saved&&!item.open_pdf&&!view.resolved_doi&&view.url?.startsWith("https://")&&<SectionReader key={view.url} view={view}
+                              open={url=>run("Leyendo sección",()=>api("read",{url,value:"section",...sourceRules}),p=>{
+                                if(!p.section_id||p.url!==url||p.state!=="readable") throw Error("No se pudo verificar la sección.");
+                                pick({...item,url:p.url,title:p.title||item.title});
+                                copied(false);
+                                read(p);
+                              })}/>}
                             {view.url?.startsWith("https://")&&(!view.table||view.snapshot)&&
                               <TableReader key={view.url+"-"+view.snapshot} view={view} rules={sourceRules}
                                 openCapture={(value,target)=>run("Leyendo tabla",()=>api("table",{url:view.url,value,target,...sourceRules}),v=>read(v.capture))}/>}
@@ -1668,7 +1673,7 @@ function App() {
                                     (passage.page
                                       ? "Pág. " + passage.page + " · "
                                       : "") +
-                                    `${view.title || item.title} — ${view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}` +
+                                    `${view.title || item.title} — ${view.section_id?view.url:view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}` +
                                     (passage.time_range && view.caption_sha256 ? "\nWebVTT · SHA-256 "+view.caption_sha256 : "") +
                                     (item.trackParent ? "\nPágina del medio · "+item.trackParent.view.final_url : "");
                                   try {

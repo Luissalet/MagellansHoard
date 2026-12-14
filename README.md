@@ -16,6 +16,8 @@ In **Contrastar**, select **Desglosar los datos que comprobar** before planning 
 
 In **Contrastar**, enter one question and choose **Proponer búsquedas**. Review the public queries and the phrases suggested for locating passages within the sources. **Usar propuesta** replaces the two input fields. Edit the text and filters before starting research. Suggestions come from the family model and have not been verified.
 
+Open a public HTML page and choose **Leer una sección HTML**. Enter the exact identifier after the link’s # sign. The new capture holds static text from that element only. A heading includes following siblings up to the next equal or higher heading. A definition term includes its following descriptions. CSS visibility and scripts are outside this reading.
+
 For a public JSON array of records, select **Leer como archivo de datos** and **Leer registros JSON**. Leave the path empty for the root array or enter a JSON Pointer such as `/items` or `/1`. The first row contains sorted field names. Cells retain compact JSON, including string quotes, nested values and null. Empty cells indicate missing fields.
 
 Open a direct public CSV or TSV address and choose **Leer como archivo de datos** with the correct separator. Use **Ver filas** to page through records and check the file hash. **Guardar en expediente** preserves the table. The first row is included in the count. The reader accepts rectangular UTF-8 files up to 1 MiB and 100,000 cells. Treat fields as untrusted text. Offsets refer to normalized tab-separated text.

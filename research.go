@@ -12,6 +12,7 @@ import (
 )
 
 type Page struct {
+	SectionID      string            `json:"section_id,omitempty"`
 	DocumentFormat string            `json:"document_format,omitempty"`
 	Occurrence     *occurrenceResult `json:"occurrence,omitempty"`
 	TitlePage      int               `json:"title_page,omitempty"`
@@ -159,13 +160,18 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	case <-ctx.Done():
 		return Page{}, ctx.Err()
 	}
-	req := M{"url": r.URL, "extract": "readable", "profile": "public", "tier": r.Tier, "timeout": 18, "max_bytes": 2000000, "respect_robots": true}
+	address := r.URL
+	if r.section != "" {
+		address, _, _ = strings.Cut(address, "#")
+	}
+	req := M{"url": address, "extract": "readable", "profile": "public", "tier": r.Tier, "timeout": 18, "max_bytes": 2000000, "respect_robots": true}
 	if r.Fresh {
 		req["cache_ttl_s"] = 0
 	}
 	body, _ := json.Marshal(req)
 	var raw struct {
 		Status             int
+		ContentType        string `json:"content_type"`
 		OK, Blocked, Stale bool
 		Final              string `json:"final_url"`
 		Error, Text, Tier  string
@@ -187,6 +193,26 @@ func (e *Engine) read(ctx context.Context, r Request) (Page, error) {
 	if _, ok := valid(p.Final); !ok {
 		p.Final = ""
 		raw.OK = false
+	}
+	if r.section != "" {
+		if !raw.OK || raw.Blocked || raw.Stale || raw.Status != 200 || identity(p.URL) != identity(p.Final) || raw.Cut || raw.Truncated || strings.TrimSpace(strings.ToLower(strings.Split(raw.ContentType, ";")[0])) != "text/html" {
+			return Page{}, fmt.Errorf("a complete public HTML response from this address is required")
+		}
+		p.Title = clip(clean(raw.Extract.Title), 300)
+		p.Text = raw.Extract.Text
+		if state := pageState(p, false, true); state != "readable" && state != "empty" {
+			return Page{}, fmt.Errorf("section source unavailable")
+		}
+		p.Text, err = htmlSection(raw.Text, r.section)
+		if err != nil {
+			return Page{}, err
+		}
+		p.SectionID = r.section
+		p.Reader = "HTML section"
+		p.State = pageState(p, false, true)
+		p.Warning = "Solo el texto HTML del fragmento indicado. No incluye el resto del documento ni comprueba estilos CSS."
+		p.Publication = publicationOf(raw.Text, p.Final, p.Title)
+		return p, nil
 	}
 	if !raw.OK && !raw.Stale && !raw.Blocked && raw.Status == 200 && strings.Contains(raw.Error, "not a text document") {
 		return e.document(ctx, r, p)

@@ -93,6 +93,9 @@ func (e *Engine) remember(p *Page) {
 	if p.Table != nil {
 		table = p.Table.Revision
 	}
+	if p.SectionID != "" {
+		table = "section:" + p.SectionID + "\x00"
+	}
 	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + p.CaptionSHA + p.Format + fmt.Sprint(p.At))
 	body, err := json.Marshal(p)
 	if err != nil || !e.archive.insert(p.Snapshot, archivedPage{body, p.Image != ""}, archiveBytes) {
@@ -259,6 +262,17 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 		return p, fmt.Errorf("address outside allowed domains")
 	}
 	var err error
+	if r.Value == "section" {
+		if r.Revision != "" || r.Format == "markdown" || r.PaperTitle != "" || r.ResolveDOI || r.OCR || r.Tier == "browser" {
+			return p, fmt.Errorf("read a new HTML section in HTTP text mode, omit value on continuation")
+		}
+		id, ex := sectionID(r.URL)
+		if ex != nil {
+			return p, ex
+		}
+		r.section = id
+		r.Tier = "http"
+	}
 	if !validFormat(r.Format) {
 		return p, fmt.Errorf("use text or markdown")
 	}

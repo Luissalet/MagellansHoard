@@ -360,6 +360,18 @@ function ResearchPlan({question,apply}) {
   </div>;
 }
 
+function SectionReader({view,open}){
+  let initial="";
+  try{initial=decodeURIComponent(new URL(view.url).hash.slice(1));}catch{}
+  const [id,edit]=useState(initial);
+  return <details>
+    <summary>Leer una sección HTML</summary>
+    <p>Escribe el identificador que sigue a # en el enlace. Se conserva solo el texto de la sección. Los estilos CSS no se comprueban.</p>
+    <label>Identificador de sección<input value={id} onChange={e=>edit(e.target.value)} maxLength={512} placeholder="apartado"/></label>
+    <button type="button" disabled={!id.trim()} onClick={()=>open(view.url.split("#")[0]+"#"+encodeURIComponent(id.trim()))}>Abrir sección</button>
+  </details>;
+}
+
 function TableReader({view,rules,openCapture}) {
   const [pointer,choose]=useState("");
   const [windowData,show]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
@@ -1469,6 +1481,9 @@ function App() {
                               </a>
                             )}
                             {view.error && <p>{view.error}</p>}
+                            {view.section_id&&<p style={{overflowWrap:"anywhere"}}>Sección HTML · #{view.section_id}</p>}
+                            {view.url?.startsWith("https://")&&<SectionReader key={view.url} view={view}
+                              open={url=>run("Leyendo sección",()=>api("read",{url,value:"section",...sourceRules}),read)}/>}
                             {view.url?.startsWith("https://")&&(!view.table||view.snapshot)&&
                               <TableReader key={view.url+"-"+view.snapshot} view={view} rules={sourceRules}
                                 openCapture={(value,target)=>run("Leyendo tabla",()=>api("table",{url:view.url,value,target,...sourceRules}),v=>read(v.capture))}/>}

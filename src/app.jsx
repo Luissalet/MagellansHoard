@@ -156,7 +156,7 @@ function Source({ h, active, onPick, children }) {
       <small>
         {h.unread && <b className="badge">Cambios</b>}
         {h.host || hostname(h.url)}
-        {h.engine && <span>{h.engine}</span>}
+        {h.engine && <span>{h.seed_index?"Aportada "+h.seed_index:h.engine}</span>}
         {h.minutes > 0 && <ClockCounterClockwise />}
       </small>
       {h.media?.thumbnail && (
@@ -397,6 +397,11 @@ function App() {
     const lines=q.split("\n").map(x=>x.trim()).filter(Boolean);
     const isURL=x=>/^https?:\/\//i.test(x);
     const urls=lines.filter(isURL);
+    const seeds=(f.get("seed_urls")||"").split("\n").map(x=>x.trim()).filter(Boolean);
+    if(seeds.length&&(urls.length||seeds.length>5)){
+      warn("Usa hasta cinco referencias con consultas de búsqueda. Para leer solo enlaces, ponlos en la consulta principal.");
+      return;
+    }
     const selectors=(f.get("passage_queries")||"").split("\n").map(x=>x.trim()).filter(Boolean);
     if(selectors.length && (urls.length || selectors.length>5 || new Set(selectors.map(x=>x.toLowerCase())).size!==selectors.length)){
       warn("Usa hasta cinco frases distintas para buscar dentro de los resultados. Con enlaces, añade las frases en la consulta principal.");
@@ -451,6 +456,7 @@ function App() {
       Object.assign(options,dates);
       options.queries = queries;
       if(selectors.length) options.passage_queries=selectors;
+      if(seeds.length) options.seed_urls=seeds;
       options.read_budget = Number(f.get("read_budget") || 0);
       options.cover_queries = f.has("cover_queries");
       options.prefer_open_pdf = f.has("prefer_open_pdf");
@@ -741,6 +747,9 @@ function App() {
                       }}/>
                       <label>Frases para localizar en las fuentes (opcional)
                         <textarea name="passage_queries" rows={2} placeholder="Hasta cinco, una por línea. Se buscan solo en el texto leído."/>
+                      </label>
+                      <label>Referencias para leer antes de los resultados (opcional)
+                        <textarea name="seed_urls" rows={2} placeholder="Hasta cinco URL HTTPS públicas, una por línea. Cuentan para el límite de lectura."/>
                       </label>
                       <label className="runbar">
                         Páginas que comprobar al buscar

@@ -389,6 +389,9 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		return nil, fmt.Errorf("cover_queries requires read_budget for discovery")
 	}
 	if r.URLs != nil {
+		if r.SeedURLs != nil {
+			return nil, fmt.Errorf("seed_urls requires discovery")
+		}
 		if r.ReadBudget != 0 {
 			return nil, fmt.Errorf("read_budget applies only to discovery")
 		}
@@ -404,6 +407,10 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.ReadBudget != 0 && (r.ReadBudget < r.Limit || r.ReadBudget > 12) {
 		return nil, fmt.Errorf("read_budget must be between limit and 12")
 	}
+	seeds, err := r.seedSources()
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]Results, len(queries))
 	var wg sync.WaitGroup
 	for i, q := range queries {
@@ -411,6 +418,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 			sub := r
 			sub.Query = q
 			sub.PassageQueries = nil
+			sub.SeedURLs = nil
 			sub.Limit = 24
 			v, err := e.search(ctx, sub)
 			if err != nil {
@@ -458,9 +466,28 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.PassageQueries != nil {
 		queries = r.PassageQueries
 	}
+	if len(seeds) > 0 {
+		ids := map[string]bool{}
+		for _, h := range seeds {
+			ids[identity(h.URL)] = true
+		}
+		for _, h := range picks {
+			if !ids[identity(h.URL)] {
+				seeds = append(seeds, h)
+			}
+		}
+		picks = seeds
+		if r.Domain != "" {
+			r.IncludeDomains = []string{r.Domain}
+			r.Domain = ""
+		}
+	}
 	picks, pages, selection := e.selectSources(ctx, r, queries, picks)
 	for i := range picks {
 		picks[i].Rank = i + 1
+		if picks[i].SeedIndex > 0 && pages[i].State == "readable" && pages[i].Title != "" {
+			picks[i].Title = pages[i].Title
+		}
 	}
 	merged.Hits = picks
 	result := M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}
@@ -475,4 +502,32 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	r.dateSummary(result, pages, picks)
 	return result, nil
+}
+
+func (r Request) seedSources() (hits []Hit, err error) {
+	if r.SeedURLs == nil {
+		return nil, nil
+	}
+	if r.URLs != nil || len(r.SeedURLs) == 0 || len(r.SeedURLs) > 5 || len(r.SeedURLs) > r.Limit || r.ReadBudget == 0 {
+		return nil, fmt.Errorf("use seed_urls with discovery, read_budget and one to five addresses within limit")
+	}
+	if r.Domain != "" {
+		r.IncludeDomains = []string{r.Domain}
+		r.Domain = ""
+	}
+	if err = r.domainRules(); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for i, raw := range r.SeedURLs {
+		raw = strings.TrimSpace(raw)
+		u, ok := valid(raw)
+		key := identity(raw)
+		if !ok || u.Scheme != "https" || !r.allowsSource(raw) || seen[key] || key == "" {
+			return nil, fmt.Errorf("expected a distinct public HTTPS source within scope at seed_urls position %d", i+1)
+		}
+		seen[key] = true
+		hits = append(hits, Hit{URL: raw, Host: u.Hostname(), Engine: "direct", Title: u.Hostname(), SeedIndex: i + 1})
+	}
+	return hits, nil
 }

@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	SeedURLs         []string       `json:"seed_urls,omitempty"`
 	PassageQueries   []string       `json:"passage_queries,omitempty"`
 	ProductPaths     bool           `json:"product_paths,omitempty"`
 	FollowLinks      int            `json:"follow_links,omitempty"`
@@ -120,6 +121,7 @@ type Request struct {
 	Action         string   `json:"action"`
 }
 type Hit struct {
+	SeedIndex int         `json:"seed_index,omitempty"`
 	Via       *linkOrigin `json:"via,omitempty"`
 	Copy      *paperCopy  `json:"open_pdf,omitempty"`
 	Video     *videoInfo  `json:"video,omitempty"`

@@ -4,6 +4,8 @@ En **Navegar por objetivo**, elige hasta cinco alternativas de la misma vista. R
 
 En un expediente, abre **Investigar a partir de esta edición**. Despliega cada propuesta para revisar el motivo y la cita en la fuente archivada. Edita las consultas públicas y el límite de páginas antes de abrir otro expediente con los mismos filtros. La búsqueda puede incluir páginas distintas de las direcciones originales.
 
+Para combinar fuentes conocidas con la búsqueda, añade hasta cinco URL HTTPS públicas en **Referencias para leer antes de los resultados**. Comparten el presupuesto de lectura y los filtros de dominio y publicación. Se comprueban aunque los buscadores fallen. La selección final depende de los pasajes encontrados. Para leer enlaces sin búsquedas públicas, pégalos en el campo principal.
+
 En **Contrastar**, escribe una pregunta y pulsa **Proponer búsquedas**. Revisa las consultas públicas y las frases sugeridas para localizar pasajes en las fuentes. **Usar propuesta** sustituye el contenido de ambos campos. Puedes editarlo y ajustar los filtros antes de investigar. Las sugerencias proceden del modelo de la familia y están pendientes de comprobación.
 
 En **Contrastar**, escribe las búsquedas en la caja principal y, si conviene, hasta cinco frases distintas para localizar en las fuentes. Estas frases se aplican localmente para seleccionar pasajes. Con enlaces directos, añade las frases en la caja principal. El archivo temporal conserva hasta 128 lecturas o 96 MiB de datos serializados. Las capturas con imagen salen del archivo como máximo tras 32 entradas nuevas. Guarda un expediente si quieres conservar pruebas.

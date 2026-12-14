@@ -120,3 +120,64 @@ func TestNoResultsIsEmptyList(t *testing.T) {
 		}
 	}
 }
+
+func TestSeedSources(t *testing.T) {
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/search" {
+			if strings.Contains(req.URL.String(), "supplied") || strings.Contains(req.URL.String(), "literal") {
+				t.Error("seed or phrase in discovery")
+			}
+			rows := []M{}
+			if strings.Contains(req.URL.String(), "public") {
+				rows = []M{{"title": "dup", "url": "https://docs.example/supplied#other"}, {"title": "other", "url": "https://docs.example/other"}}
+			}
+			send(w, 200, M{"results": rows})
+			return
+		}
+		count.Add(1)
+		var r Request
+		if json.NewDecoder(req.Body).Decode(&r) != nil {
+			t.Error("bad request")
+			return
+		}
+		send(w, 200, M{"ok": true, "status": 200, "extract": M{"text": "literal phrase in the reference", "title": "Official document"}})
+	}))
+	defer srv.Close()
+	const url = "https://docs.example/supplied#locator"
+	for _, query := range []string{"public", "empty"} {
+		count.Store(0)
+		e := newEngine(Config{Hub: srv.URL, Searx: srv.URL})
+		result, err := e.research(t.Context(), Request{Query: query, PassageQueries: []string{"literal phrase"}, Limit: 2, ReadBudget: 3,
+			SeedURLs: []string{url}, IncludeDomains: []string{"docs.example"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := result.(M)
+		hits := v["hits"].([]Hit)
+		attempts := v["selection"].(*researchSelection).Attempts
+		want := 1
+		if query == "public" {
+			want = 2
+		}
+		if len(hits) != want || len(attempts) != want || int(count.Load()) != want || hits[0].SeedIndex != 1 || hits[0].URL != url || attempts[0].SeedIndex != 1 ||
+			attempts[0].State != "readable" || hits[0].Title != "Official document" || want == 2 && hits[1].SeedIndex != 0 {
+			t.Fatal(hits, attempts, count.Load())
+		}
+	}
+	for _, r := range []Request{
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{url}, URLs: []string{url}},
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{url}, ExcludeDomains: []string{"docs.example"}},
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{url}, Domain: "another.example"},
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{"http://docs.example"}},
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{"https://user@docs.example"}},
+		{Limit: 2, ReadBudget: 2, SeedURLs: []string{url, "https://docs.example/supplied"}},
+		{Limit: 1, ReadBudget: 2, SeedURLs: []string{url, "https://other.example"}},
+		{Limit: 1, ReadBudget: 1, SeedURLs: []string{}},
+		{Limit: 1, SeedURLs: []string{url}},
+	} {
+		if _, err := r.seedSources(); err == nil {
+			t.Fatal(r)
+		}
+	}
+}

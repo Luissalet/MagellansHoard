@@ -39,6 +39,15 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 	if len(qs) == 0 || len(qs) > 5 {
 		return nil, fmt.Errorf("use one to five queries")
 	}
+	if r.ProductPaths {
+		expanded, err := productQueries(qs, r)
+		if err != nil {
+			return nil, err
+		}
+		qs = expanded
+	} else if r.Country != "" {
+		return nil, fmt.Errorf("country is a search hint only with product_paths")
+	}
 	if _, err := routes(r); err != nil {
 		return nil, err
 	}
@@ -88,7 +97,7 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 				mergeHit(&hits[pos], h)
 			}
 			if len(matches[key]) == 0 {
-				if len(hits) >= limit {
+				if !r.ProductPaths && len(hits) >= limit {
 					continue
 				}
 				h.Rank = len(hits) + 1
@@ -105,5 +114,16 @@ func (e *Engine) multiSearch(ctx context.Context, r Request) (any, error) {
 			}
 		}
 	}
-	return M{"hits": hits, "searches": report, "matched_queries": matches}, nil
+	result := M{"searches": report}
+	if r.ProductPaths {
+		ranked, paths := productRank(hits, qs[0], limit)
+		kept := map[string][]int{}
+		for _, h := range ranked {
+			kept[h.URL] = matches[strings.SplitN(h.URL, "#", 2)[0]]
+		}
+		hits, matches = ranked, kept
+		result["product_paths"] = paths
+	}
+	result["hits"], result["matched_queries"] = hits, matches
+	return result, nil
 }

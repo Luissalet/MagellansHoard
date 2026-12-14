@@ -38,6 +38,8 @@ En **Consultar mercado** escribe el nombre de la expansión de Pokémon en ingl�
 
 En **Consultar mercado**, escribe una búsqueda para Google Shopping España o pega el enlace limpio de una ficha para consultar recogida por provincia en GAME o referencias europeas por idioma en TCGGO y Cardmarket. Si Shopping falla, aparecen por separado resultados web. Los precios son orientativos y excluyen el envío.
 
+En **Contrastar búsquedas y calcular envío**, escribe un producto y activa **Buscar fichas de tienda**. Cuatro consultas adicionales buscan rutas habituales de producto, también en dominios españoles. Las etiquetas indican qué enlaces conviene comprobar. Verifica tienda, edición y entrega antes de comparar.
+
 **Contrastar búsquedas y calcular envío** intercala hasta cinco consultas, muestra los fallos por proveedor y permite comprobar una unidad con destino en España. La cotización usa una sesión de invitado independiente, envía el destino a la tienda y descarta la cesta al cerrar. Admite tiendas compatibles con Shopify, WooCommerce y Wix, y comprueba restricciones de entrega en Amazon España. Si faltan gastos o una variante, el total queda pendiente.
 
 Buscador local y biblioteca de fuentes. La mesa de investigación permite consultar la web, noticias, publicaciones científicas y repositorios. Muestra el dominio y el motor de cada resultado. Abre una página para comparar el extracto con el contenido leído, la dirección final y el estado de la respuesta.

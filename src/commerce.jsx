@@ -7,7 +7,10 @@ export function Commerce({ api }) {
     const form=new FormData(event.currentTarget);
     const args=Object.fromEntries(form);
     const search=args.queries !== undefined;
-    if(search) args.queries=args.queries.split("\n").map(x=>x.trim()).filter(Boolean);
+    if(search) {
+      args.queries=args.queries.split("\n").map(x=>x.trim()).filter(Boolean);
+      if(form.has("product_paths")) {args.product_paths=true;args.country="es";}
+    }
     setBusy(true);setResult(null);
     const market=args.query !== undefined;
     if(market){ args.url=args.product; delete args.product; args.province=args.area; delete args.area; }
@@ -19,6 +22,7 @@ export function Commerce({ api }) {
     <summary>Contrastar búsquedas y calcular envío</summary>
     <form onSubmit={submit}>
       <label>Hasta cinco consultas, una por línea<textarea name="queries" required rows={2}/></label>
+      <label className="check"><input type="checkbox" name="product_paths"/> Buscar fichas de tienda para un producto · incluye consultas en .es</label>
       <button disabled={busy}>Combinar resultados</button>
     </form>
     <form onSubmit={submit}>
@@ -57,7 +61,9 @@ export function Commerce({ api }) {
       {busy && "Consultando…"}
       {result?.hits && <><p>{result.hits.length} enlaces distintos</p>
         {result.searches.map((s,i)=><div key={i}>{s.query} · {s.count} {s.error || Object.keys(s.errors||{}).join(", ")}</div>)}
-        <ol>{result.hits.map(h=><li key={h.url}><a href={h.url} target="_blank" rel="noreferrer">{h.title||h.url}</a></li>)}</ol></>}
+        {result.product_paths&&<p>{Object.keys(result.product_paths).length} enlaces con ruta de producto. Verifica artículo, variante y entrega en cada tienda.</p>}
+        <ol>{result.hits.map(h=><li key={h.url}>
+          {result.product_paths?.[h.url]&&<small>{new URL(h.url).hostname} · {result.product_paths[h.url]} </small>}<a href={h.url} target="_blank" rel="noreferrer">{h.title||h.url}</a></li>)}</ol></>}
       {result?.title && <strong>{result.title} · {result.postcode}</strong>}
         {result?.advertised && <section>
           <strong>{result.advertised.seller} · {result.advertised.price.toFixed(2)} € · {result.advertised.availability}</strong>

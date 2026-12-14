@@ -91,6 +91,8 @@ Use `magellan_plan` with `query`, case `id`, `scope` and one-based `version` for
 
 ## Search planning and structured evidence
 
+- `magellan_discover` with `product_paths=true` takes one short web query and adds four store searches. Optional `country` is a two-letter suffix hint, ignored with explicit domain restrictions. Inspect `product_paths` for path patterns, `searches` for issues and `matched_queries` for query indices. These are leads. Verify the actual item and shipping separately.
+
 - Call `magellan_plan(query,budget)` to draft a plan. Check queries, domain suggestions and channels before passing the fields in `plan` to `magellan_case` with `op=start`. The plan itself performs no searches.
 - For search, research or case start use `channels` to choose web, news, papers, images or code. Supply up to three web `languages` such as `["es-ES","en"]`, and a web `page` from 1 to 10. `prefer` accepts up to eight domains. An unrestricted web search may try two missing preferred domains separately. The highest-ranked hit per preferred publisher gets a boost. Route ranks explain discovery, not reliability.
 - Call `magellan_analyze` with `op=extract`, `id`, `scope`, `version`, zero-based source `index` and optional conditions in `query`. Pass a `schema` such as `[{"name":"Capacity","type":"text"},{"name":"Count","type":"integer"}]`, or reuse the case schema. Up to twelve text, integer, number or date fields are supported. Use text for units, localized numbers and non-ISO dates. Results in `result.cells` contain a literal, a typed value, a quotation and a reference for supported fields. Values stay null for missing, ambiguous or unverifiable data. Check meaning against the quoted context before downstream use.

@@ -62,8 +62,13 @@ async function run(){
  assert.equal(fields.seller,"normal");
  assert.equal(listing(fields).advertised.purchase_mode,"one_time");
  for(const bad of [sub,sub.replace("false","true"),sub.replace("false","true")+buy,
+     sub.replace("accordion-header","accordion-title").replace("false","true"),
+     buy.replace('class="a-accordion-row-container"','class="a-accordion-row-container" style="opacity:0"'),
      buy.replace("normal","sns")+sub,buy.replace("Compra única","Suscripción")])
    assert((await readRows(bad)).ambiguous);
+ assert.deepEqual(listing(await readRows(buy.replace('class="a-price"','class="a-price" style="opacity:0"'))).missing,["price"]);
+ assert.deepEqual(listing(await readRows(buy+'<div></div>')).advertised.price,23.11);
+ assert.deepEqual(listing(await readRows(buy.replace('<select','<div id="selectQuantity"><b class="a-dropdown-prompt">2</b></div><select'))).missing,["one_unit"]);
  assert.deepEqual(listing(await readRows(sub+buy.replace('id="quantity"','id="absent"'))).missing,["one_unit"]);
  assert.deepEqual(listing(await readRows(sub+buy.replace("offer-display-features","absent"))).missing,["seller"]);
  assert.deepEqual(listing(await readRows(sub+buy.replace("corePrice_feature_div","absent"))).missing,["price"]);

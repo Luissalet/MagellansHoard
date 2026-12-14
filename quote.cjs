@@ -194,7 +194,7 @@ function advertisedOffer(data,postcode){
 }
 
 function amazonFields(root){
-  const visible=n=>!!n?.getClientRects().length&&getComputedStyle(n).visibility!=="hidden";
+  const visible=n=>!!n?.getClientRects().length&&n.checkVisibility({opacityProperty:true,visibilityProperty:true});
   const one=(selector,container=root)=>{
     const els=Array.from(container.querySelectorAll(selector)).filter(visible);
     return els.length===1?els[0]:null;
@@ -203,12 +203,12 @@ function amazonFields(root){
   const destination=txt(one("#contextualIngressPtLabel_deliveryShortLine"));
   const headers=[...root.querySelectorAll("#buyBoxAccordion .accordion-header")].filter(visible);
   let singlePurchase=false;
-  if(headers.length){
+  if(root.querySelector("#buyBoxAccordion,.a-accordion-row-container,.accordion-header")){
     const active=headers.filter(n=>n.getAttribute("aria-expanded")==="true");
     const header=active[0];
     const panel=root.ownerDocument.getElementById(header?.getAttribute("aria-controls")||"");
     const row=header?.closest(".a-accordion-row-container");
-    if(active.length!==1||!row||!panel||!visible(panel)||!row.contains(panel)||
+    if(active.length!==1||!row||!visible(row)||!panel||!visible(panel)||!row.contains(panel)||
         !/^Compra única(?:\n|$)/i.test(txt(header))||row.querySelectorAll(".accordion-header").length!==1)
       return {destination,ambiguous:true};
     root=row;
@@ -219,10 +219,11 @@ function amazonFields(root){
   const price=one("#corePrice_feature_div .a-price:not(.a-text-price)");
   const prices=price?.querySelectorAll(".a-offscreen");
   const seller=txt(one("#offer-display-features")).match(/(?:^|\n)(?:Remitente\s*\/\s*Vendedor|Vendido por|Vendedor)\s*\n([^\n]+)/i);
-  const quantity=one("#quantity");
+  const quantity=one("select#quantity");
+  const prompt=one("#selectQuantity .a-dropdown-prompt");
   return {price:prices?.length===1&&!price.closest("#subscriptionPrice,#sns-base-price")?prices[0].textContent:"",stock:txt(one("#availability")),
     seller:seller?.[1]?.trim()||"",destination,singlePurchase,
-    quantity:quantity?.value??"",
+    quantity:quantity&&(!prompt||txt(prompt)===quantity.value)?quantity.value:"",
     delivery:txt(primary),charge:charge?.getAttribute("data-csa-c-delivery-price")?.trim()||""};
 }
 

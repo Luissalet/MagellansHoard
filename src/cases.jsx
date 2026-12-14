@@ -263,12 +263,23 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
   function report(format) {
     run(async () => {
       const result = await call("report", {
+        ...(format==="pdf"?{value:"pdf"}:{}),
         id: c.id,
         version: c.version,
         context_chars: quoteLimit,
       });
       const filename = "magellan-" + c.id + "-v" + c.version;
-      if (format === "md")
+      if(format==="pdf"){
+        const bytes=Uint8Array.from(atob(result.pdf),c=>c.charCodeAt(0));
+        const digest=await crypto.subtle.digest("SHA-256",bytes);
+        const sha=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+        if(sha!==result.pdf_sha256||result.version!==c.version||result.id!==c.id) throw Error("No se pudo verificar el PDF de la edición.");
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+        a.download=filename+".pdf";
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      }else if (format === "md")
         saveText(
           filename + ".md",
           markdown(result),
@@ -763,6 +774,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                       <option value={12000}>Hasta 12.000 caracteres</option>
                     </select>
                   </label>
+                  <button disabled={busy} onClick={() => report("pdf")}>Informe PDF</button>
                   <button disabled={busy} onClick={() => report("md")}>
                     Informe Markdown
                   </button>

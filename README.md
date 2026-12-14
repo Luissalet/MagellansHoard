@@ -112,6 +112,8 @@ Under **Contrastar**, choose **Contexto de lectura** to receive whole passages w
 
 ## Investigations
 
+In a saved investigation, set **Citas del informe** and choose **Informe PDF** after the reading stops. The PDF contains the selected edition’s questions, quotations, source numbers, local evidence references, recorded changes and notices. Only public HTTPS source links are clickable. Look up evidence references in the original collection. Chrome prints the report locally without revisiting the sources. Keep report-pdf.cjs next to the executable.
+
 In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.
 
 In **Expedientes**, start a bounded investigation with up to five queries or supply fixed addresses. Compare literal fields, inspect each quote in its original edition, pause and continue, or watch for later changes. Distinct excerpts and domains help identify repetition. Differences need review. Document reading uses Kafka through the Hub, with optional OCR. Public files are limited to 25 MB and 100 pages.

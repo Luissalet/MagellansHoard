@@ -132,6 +132,8 @@ En **Contrastar**, elige **Contexto de lectura** para recibir solo citas complet
 
 ## Expedientes
 
+En un expediente guardado, elige **Citas del informe** y pulsa **Informe PDF** cuando termine la lectura. El PDF recoge las preguntas, citas, números de fuente, referencias locales, cambios y avisos de esa edición. Puedes abrir las fuentes HTTPS y consultar las referencias en la colección original. Chrome imprime en local sin volver a visitar las páginas. Mantén report-pdf.cjs junto al ejecutable.
+
 Para partir de una pregunta abre **Planificar con el modelo del Hub** en un expediente nuevo. **Proponer plan** prepara consultas, dominios sugeridos, canales y campos editables. Comprueba los dominios y los términos antes de iniciar la investigación. Podrás ajustar la búsqueda en **Idiomas, dominios y fuentes**.
 
 En la edición terminada abre **Extraer datos con citas**. Selecciona la fuente, especifica las condiciones y añade hasta doce campos de texto, número, entero o fecha ISO. La respuesta se conserva con la edición. Pulsa una cita para verla en contexto o descarga el análisis como JSON. Se comprueba que cada cita y valor estén en la fuente. Revisa también que describan la variante, unidad y fecha correctas. Un campo ausente, ambiguo o sin verificar devuelve un valor nulo.

@@ -133,6 +133,9 @@ func (e *Engine) saveCase(c *dossier) error {
 	return e.store("cases", c.ID, c)
 }
 func (e *Engine) caseAction(ctx context.Context, r Request) (any, error) {
+	if r.Op == "report" && r.Value == "pdf" {
+		return e.printReport(ctx, r)
+	}
 	d := &e.desk
 	d.Lock()
 	defer d.Unlock()

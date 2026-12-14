@@ -60,6 +60,33 @@ async function run(){
  const c=await snap();
  assert.deepEqual(c.row_indices,[0,51]);
  assert(c.partial);
- console.log("ARIA tables, logical positions, nested grids, snapshots and stale revisions OK");
+ const shadow=`<!doctype html><meta charset="utf-8"><h2 id="name">Outside</h2><table><tr><td>A</td></tr></table>
+ <div role="grid"></div>
+ <x-outer><span slot="amount" id="amount">42<span hidden>private</span></span></x-outer>
+ <button onclick="document.getElementById('amount').textContent='43'">Update</button>
+ <script>
+ const root=document.querySelector("x-outer").attachShadow({mode:"open"});
+ root.innerHTML='<h3 id="name">Inside</h3><table aria-labelledby="name"><tr><th>Quantity</th></tr><tr><td>€ <slot name="amount">empty</slot></td></tr><tr><td><slot name="other">Fallback</slot></td></tr></table><x-child></x-child><x-private></x-private>';
+ root.querySelector("x-child").attachShadow({mode:"open"}).innerHTML='<div role="treegrid" aria-rowcount="10"><div role="row" aria-rowindex="5"><span role="gridcell">Nested</span></div></div>';
+ root.querySelector("x-private").attachShadow({mode:"closed"}).innerHTML='<table><tr><td>Closed</td></tr></table>';
+ </script>`;
+ await ctx.route("https://shadow.example.org/**",r=>r.fulfill({contentType:"text/html",body:shadow}));
+ await act({op:"navigate",url:"https://shadow.example.org/"});
+ const view=(await act({op:"extract"})).data;
+ assert.equal(view.table_count,4);
+ assert.equal(view.component_start,2);
+ assert.deepEqual(view.component_tables,[{index:2,host:"x-outer"},{index:3,host:"x-child"}]);
+ assert.deepEqual(view.headings,["Outside","Inside"]);
+ assert.equal(view.table_info[2].caption,"Inside");
+ assert.deepEqual(view.tables[2],[["Quantity"],["€ 42"],["Fallback"]]);
+ const rev=view.table_info[2].revision;
+ const stored=await act({op:"dataset",table:2,revision:rev});
+ assert.deepEqual(stored.capture.table.rows,view.tables[2]);
+ const last=(await act({op:"table",table:3})).data;
+ assert.deepEqual(last.tables[0],[["Nested"]]);
+ assert(last.table_info[0].partial);
+ await click("Update");
+ await assert.rejects(act({op:"dataset",table:2,revision:rev}),/changed/);
+ console.log("Open shadow roots, slots, nested grid and stale revisions OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

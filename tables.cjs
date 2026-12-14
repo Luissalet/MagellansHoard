@@ -3,12 +3,45 @@
 // provider's logical index, which may have gaps in virtualized views.
 async function extractTables({table,row,column,single,archive}) {
   const selector='table,[role="grid"],[role="treegrid"],[role="table"]';
-  const native=[...document.querySelectorAll("table")];
-  const all=native.concat([...document.querySelectorAll(selector)].filter(t=>t.tagName!=="TABLE"));
+  // Keep old indices in the main tree. Append open roots breadth first.
+  const roots=[document], all=[], headers=[];
+  const rootName=t=>t.getRootNode()?.host?.localName?.slice(0,90)||"";
+  let lightCount=0;
+  for(const root of roots){
+    for(const t of root.querySelectorAll("table")) all.push(t);
+    for(const t of root.querySelectorAll(selector)) if(t.tagName!=="TABLE") all.push(t);
+    if(root===document) lightCount=all.length;
+    for(const h of root.querySelectorAll("h1,h2,h3")) headers.push(h);
+    for(const n of root.querySelectorAll("*")) if(n.shadowRoot) roots.push(n.shadowRoot);
+  }
   if(single && !all[table]) throw Error("Table not found");
-  const headers=[...document.querySelectorAll("h1,h2,h3")];
-  const data={headings:headers.slice(0,80).map(n=>n.innerText.slice(0,240)),heading_count:headers.length,
+  // innerText on a shadow cell can omit all assigned nodes. Read slot
+  // assignments in place, keeping fallback content only for empty slots.
+  const text=c=>{
+    if(!rootName(c)&&!c.shadowRoot) return c.innerText??c.textContent??"";
+    const parts=[], stack=[c];
+    while(stack.length){
+      const n=stack.pop();
+      if(n.nodeType===3){parts.push(n.nodeValue);continue;}
+      if(n.nodeType!==1||n.matches('script,style,noscript,input,textarea,select,[hidden],[contenteditable],[aria-hidden="true"]')) continue;
+      const style=getComputedStyle(n);
+      if(style.display==="none"||style.visibility==="hidden"||style.visibility==="collapse") continue;
+      if(n.tagName==="BR"||style.display==="block") parts.push(" ");
+      let children=n.shadowRoot?.childNodes??n.childNodes;
+      if(n.tagName==="SLOT"){
+        const assigned=n.assignedNodes({flatten:true});
+        if(assigned.length) children=assigned;
+      }
+      for(let j=children.length-1;j>=0;j--) stack.push(children[j]);
+    }
+    return parts.join("").replace(/\s+/g," ").trim();
+  };
+  const data={headings:headers.slice(0,80).map(n=>text(n).slice(0,240)),heading_count:headers.length,
     tables:[],table_info:[],table_count:all.length};
+  if(lightCount<all.length){
+    data.component_start=lightCount;
+    data.component_tables=all.slice(lightCount,lightCount+40).map((t,i)=>({index:lightCount+i,host:rootName(t)}));
+  }
   const positive=(node,name)=>{
     const value=Number(node.getAttribute(name));
     return Number.isSafeInteger(value)&&value>0&&value<=2147483647?value:0;
@@ -17,10 +50,9 @@ async function extractTables({table,row,column,single,archive}) {
   const ownRows=t=>[...t.querySelectorAll('[role="row"]')].filter(tr=>tr.closest(selector)===t);
   const ownCells=(t,tr)=>[...tr.querySelectorAll('[role="cell"],[role="gridcell"],[role="columnheader"],[role="rowheader"]')]
     .filter(c=>c.closest('[role="row"]')===tr && c.closest(selector)===t);
-  const text=c=>c.innerText??c.textContent??"";
   for(const [index,t] of all.entries()){
     if(single?index!==table:index>=3) continue;
-    const nativeTable=index<native.length;
+    const nativeTable=t.tagName==="TABLE";
     const role=t.getAttribute("role");
     const kind=["table","grid","treegrid"].includes(role)?role:"";
     const rows=nativeTable?Array.from(t.rows):ownRows(t);
@@ -68,7 +100,7 @@ async function extractTables({table,row,column,single,archive}) {
     });
     const caption=t.caption?.innerText || (t.getAttribute("aria-label")||"").slice(0,500) ||
       (t.getAttribute("aria-labelledby")||"").split(/\s+/).slice(0,8)
-        .map(id=>id&&document.getElementById(id)?.innerText||"").join(" ").trim().slice(0,500);
+        .map(id=>id&&t.getRootNode().getElementById(id)?.innerText||"").join(" ").trim().slice(0,500);
     const meta={};
     if(kind) meta.role=kind;
     if(declaredCols) meta.declared_columns=declaredCols;
@@ -79,6 +111,7 @@ async function extractTables({table,row,column,single,archive}) {
     const record={index,caption,count:rows.length,columns:cols,header_rows:t.tHead?.rows.length||(header?1:0),
       foot_rows:t.tFoot?.rows.length||0,declared:declaredRows,spans,rows:values,...meta};
     const signature=[location.href,record];
+    if(rootName(t)) signature.push(rootName(t));
     if(hasCellRows) signature.push(explicitRows,cellRows);
     const bytes=new TextEncoder().encode(JSON.stringify(signature));
     if(archive){

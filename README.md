@@ -58,6 +58,8 @@ For account pages, choose **Expedientes → Ventana con cuenta**. Complete sign-
 
 In **Dirección, marcos y gestos** select a frame, hover, double-click, press a key, drag or print the tab to PDF. **Numerar controles** links the screenshot to the control list. Click a point only on an unchanged capture. **Historial visual** optionally keeps up to 32 public observations in session memory. Compare two samples from the same tab to inspect pixels and the observed text and controls. Handoff pauses recording.
 
+**Extraer datos** includes headings and tables from open shadow roots. Expand **Tablas dentro de componentes** to open one of the first forty component tables. Cells include text projected through slots. Virtual grids can contain only the loaded rows.
+
 **Extraer datos** lists native tables first, then ARIA tables and grids in the selected document. A grid can represent navigation. Check the declared dimensions and logical positions. A partial view may omit rows or columns outside the document.
 
 In **Contrastar búsquedas y calcular envío**, enter one product name and select **Buscar fichas de tienda**. Four additional web searches look for product URLs, including Spanish domains. The path labels suggest where to check an item. Verify the seller, edition and delivery before comparing.

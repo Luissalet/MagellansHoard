@@ -1055,6 +1055,13 @@ export function Voyage({
               {state.data && (
                 <>
                   <strong>{state.data.table_count} tablas en la página</strong>
+                  {state.data.component_tables?.length>0 && <details>
+                    <summary>Tablas dentro de componentes</summary>
+                    <div className="runbar">
+                      {state.data.component_tables.map(t=><button type="button" disabled={busy} key={t.index}
+                        onClick={()=>run("table",{table:t.index})}>Tabla {t.index+1} · {t.host}</button>)}
+                    </div>
+                  </details>}
                   {state.data.table_info.map((t, i) => {
                     const turn = (row, column) =>
                       run("table", {

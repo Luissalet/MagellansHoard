@@ -231,8 +231,7 @@ function DocumentPage({view,rules}) {
     } catch (e) {setError(e.message);}
     finally {setLoading(false);}
   }
-  return <details>
-    <summary>Ver página del PDF</summary>
+  return <>
     <form className="runbar" onSubmit={renderPage}>
       <label>Página <select name="pdf_page" defaultValue={first} disabled={loading} onChange={()=>{setResult(null);setError("")}}>
         {view.units.map(u=><option key={u.number} value={u.number}>{u.number}</option>)}
@@ -246,7 +245,7 @@ function DocumentPage({view,rules}) {
         <img src={"data:image/jpeg;base64,"+result.image} alt={"Página "+result.page+" del PDF"} style={{width:result.width,maxWidth:"none",display:"block"}}/>
       </div>
     </>}
-  </details>;
+  </>;
 }
 
 function App() {
@@ -1262,7 +1261,10 @@ function App() {
                         {view?.snapshot && (
                           <>
                             {view.document_format==="pdf" && view.units?.length>0 &&
-                              <DocumentPage key={view.snapshot} view={view} rules={sourceRules}/>}
+                              <details key={view.snapshot}>
+                                <summary>Ver página del PDF</summary>
+                                <DocumentPage key={view.passages?.find(x=>x.page)?.page||0} view={view} rules={sourceRules}/>
+                              </details>}
                             <div className="runbar">
                               <button
                                 onClick={() => {

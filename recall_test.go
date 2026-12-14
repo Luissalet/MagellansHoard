@@ -276,3 +276,24 @@ func TestNearbyBoundaries(t *testing.T) {
 		t.Fatal("adjacent ranges")
 	}
 }
+
+func TestNearbyRepeatedNeighbour(t *testing.T) {
+	for _, tc := range []struct {
+		text, primary, near string
+		gap, offset         int
+	}{
+		{"1000", "10", "00", 0, 2},
+		{"東京京京", "東京", "京京", 0, 2},
+		{"2000 kg", "kg", "00", 1, 2},
+		{"x🌐🌐🌐", "x🌐", "🌐🌐", 0, 2},
+	} {
+		p := Page{State: "readable", Text: tc.text}
+		p.nearbyPhrases([]string{tc.primary}, tc.near, 1)
+		if len(p.Passages) != 1 || p.Passages[0].Nearby.NearStart != tc.offset || p.Passages[0].Nearby.Gap != tc.gap {
+			t.Fatal(tc.text, p.Passages)
+		}
+	}
+	if hits := literalStarts("aaaaa", "aa", 0, false); len(hits) != 2 || hits[1] != 2 {
+		t.Fatal(hits)
+	}
+}

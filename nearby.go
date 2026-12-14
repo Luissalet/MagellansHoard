@@ -17,12 +17,19 @@ type nearbyMatch struct {
 	Gap       int `json:"gap"`
 }
 
-func literalStarts(lower, phrase string, base int) []int {
+// Main phrase ordinals use the reader's non-overlapping convention.
+// For the neighbour any distinct start may yield a closer valid pair.
+func literalStarts(lower, phrase string, base int, allStarts bool) []int {
 	var offsets []int
 	if phrase == "" {
 		return nil
 	}
 	width := utf8.RuneCountInString(phrase)
+	step := len(phrase)
+	if allStarts {
+		_, step = utf8.DecodeRuneInString(phrase)
+		width = 1
+	}
 	for {
 		pos := strings.Index(lower, phrase)
 		if pos < 0 {
@@ -31,7 +38,7 @@ func literalStarts(lower, phrase string, base int) []int {
 		start := base + utf8.RuneCountInString(lower[:pos])
 		offsets = append(offsets, start)
 		base = start + width
-		lower = lower[pos+len(phrase):]
+		lower = lower[pos+step:]
 	}
 }
 
@@ -65,12 +72,12 @@ func (p *Page) nearbyPhrases(queries []string, near string, limit int) {
 				continue
 			}
 			raw := strings.ToLower(string(text[u.Start:u.End]))
-			hits := literalStarts(raw, first, u.Start)
+			hits := literalStarts(raw, first, u.Start, false)
 			if len(hits) == 0 {
 				continue
 			}
 			total += len(hits)
-			positions = append(positions, unitPositions{u, hits, literalStarts(raw, second, u.Start)})
+			positions = append(positions, unitPositions{u, hits, literalStarts(raw, second, u.Start, true)})
 		}
 		var kept []Passage
 		// At most five passes, each linear. Avoid one allocation per matching

@@ -29,12 +29,21 @@ async function extractTables({table,row,column,single,archive}) {
     const start=single?row:0, col=single?column:0;
     const end=Math.min(rows.length,start+(single?50:40)), right=Math.min(cols,col+12);
     const spans=[],shortened=[];
-    const rowIndices=rows.map(tr=>positive(tr,"aria-rowindex"));
+    // Some grids expose logical row positions only on cells. Keep all
+    // explicit positions in the revision even for conflicting markup.
+    const cellRows=cells.map(line=>line.map(c=>positive(c,"aria-rowindex")));
+    const explicitRows=rows.map(tr=>positive(tr,"aria-rowindex"));
+    const rowIndices=explicitRows.map((n,i)=>{
+      const declared=new Set(cellRows[i].filter(Boolean));
+      if(n) declared.add(n);
+      return declared.size===1?[...declared][0]:0;
+    });
     const columnIndices=[];
     let partial=!!t.getAttribute("aria-owns");
     const declaredRows=declared(t,"aria-rowcount"), declaredCols=declared(t,"aria-colcount");
     if((declaredRows && declaredRows!==rows.length)||(declaredCols && declaredCols!==cols)) partial=true;
-    const rowNumbers=rowIndices.some(Boolean);
+    const hasCellRows=cellRows.some(line=>line.some(Boolean));
+    const rowNumbers=hasCellRows||explicitRows.some(Boolean);
     const values=cells.map((line,i)=>{
       const tr=rows[i];
       if((rowNumbers&&rowIndices[i]!==i+1)||tr.hasAttribute("aria-owns")) partial=true;
@@ -43,7 +52,8 @@ async function extractTables({table,row,column,single,archive}) {
       const indices=[];
       const values=line.map((c,j)=>{
         const across=nativeTable?c.colSpan:positive(c,"aria-colspan")||1;
-        const down=nativeTable?c.rowSpan:positive(c,"aria-rowspan")||1;
+        const down=nativeTable?c.rowSpan:
+          c.getAttribute("aria-rowspan")?.trim()==="0"?0:positive(c,"aria-rowspan")||1;
         if(across!==1 || down!==1) spans.push({row:i,column:j,across,down});
         const logical=positive(c,"aria-colindex")||(first?first+expected-1:0);
         if(logical&&logical!==expected) partial=true;
@@ -68,7 +78,9 @@ async function extractTables({table,row,column,single,archive}) {
     const header=cells[0]?.length&&cells[0].every(c=>c.tagName==="TH"||c.getAttribute("role")==="columnheader");
     const record={index,caption,count:rows.length,columns:cols,header_rows:t.tHead?.rows.length||(header?1:0),
       foot_rows:t.tFoot?.rows.length||0,declared:declaredRows,spans,rows:values,...meta};
-    const bytes=new TextEncoder().encode(JSON.stringify([location.href,record]));
+    const signature=[location.href,record];
+    if(hasCellRows) signature.push(explicitRows,cellRows);
+    const bytes=new TextEncoder().encode(JSON.stringify(signature));
     if(archive){
       if(bytes.length>1048576||rows.length*cols>100000) throw Error("Use table windows for a large table");
       data.dataset=record;

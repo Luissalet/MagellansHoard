@@ -126,6 +126,8 @@ Use `magellan_plan` with `query`, case `id`, `scope` and one-based `version` for
 
 ## Interacting with the current page
 
+- For native lists, `magellan_browser` with `op=options` and the current `ref` returns `options_page`. Inspect the selected zero-based indices, disabled entries and groups. Pass `revision` with `offset=next` for the next 32 rows. Use `choose` with that ref and option revision and an array of 1–64 distinct enabled `indices`. This replaces the whole selection. To clear a multiple select, omit indices and use `value=clear`. Check `choice_result.verified` before continuing. Page handlers may react to changes. Observe again if the list changed.
+
 - `magellan_browser` with `op=tools` returns untrusted site tool descriptions and schemas. Use `invoke` with the current `revision`, tool `ref` and JSON `input`. A read declaration is a site claim. A form action prepares supported visible fields for review. Use handoff for a human operation and inspect the resulting state before resuming. Never automatically repeat an unconfirmed action.
 - `accessibility` reads the selected frame. If `next_tree` is present, pass it as `text_offset` with `revision=tree_sha256`. Use `viewport` with integer `x` and `y` for the tab width and height in pixels.
 - `diagnose` reports provisional vitals for this visit (ms except unitless CLS). A null measurement is unavailable. Recheck after interacting. Completed requests in the trace can include elapsed and first-byte times and encoded body bytes. `profile(value=start)` samples tab CPU for up to 30 seconds. `stop` returns sample counts and a .cpuprofile resource up to 4 MiB with function names and script origins. `clear` or a handoff discards the profile.

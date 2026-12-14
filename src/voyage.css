@@ -311,3 +311,10 @@
 .voyageWait input[type=number] { width: 60px; }
 .voyageWait button { margin-left: auto; }
 .voyageWait [role=status] { margin: 0; }
+
+.voyage .optionPicker { width:100%; min-width:0; overflow-wrap:anywhere; }
+.voyage .optionPicker p { margin:5px 0; }
+.voyage .optionRows { max-height:16rem; overflow:auto; margin:6px 0; }
+.voyage .optionRows label { display:flex; align-items:baseline; gap:7px; padding:5px; }
+.voyage .optionRows input { width:auto; flex:none; }
+.voyage .optionPicker button { margin:2px; }

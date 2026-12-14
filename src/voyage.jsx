@@ -15,6 +15,37 @@ import {
 } from "@phosphor-icons/react";
 import "./voyage.css";
 
+function OptionPicker({item, page, run, busy, recording}) {
+  const [picked, pick] = useState(null);
+  useEffect(()=>{ if(!page) pick(null); },[page]);
+  const selected = picked ?? page?.selected ?? [];
+  const load = offset => run("options", {ref:item.ref,offset,revision:page?.revision});
+  if (!page) return <button disabled={busy||recording} onClick={()=>load(0)}>
+    {item.name||"Opciones"} · {item.option_count} opciones{item.multiple?" · selección múltiple":""}
+  </button>;
+  const choose = () => run("choose", {ref:item.ref,revision:page.revision,
+    ...(selected.length ? {indices:selected} : {value:"clear"})});
+  return <div className="optionPicker">
+    <strong>{item.name||"Opciones"}</strong>
+    <p>{page.offset+1}–{page.offset+page.rows.length} de {page.total} · {selected.length} seleccionadas</p>
+    <div className="optionRows">
+      {page.rows.map(o=><label key={o.index}>
+        <input type={page.multiple?"checkbox":"radio"} checked={selected.includes(o.index)}
+          disabled={busy||o.disabled||recording} onChange={event=>pick(!page.multiple?[o.index]:
+            event.target.checked?[...selected,o.index]:selected.filter(i=>i!==o.index))}/>
+        <span>{o.group&&o.group+" · "}{o.name||o.value||"(sin etiqueta)"}{o.truncated?"…":""} · {o.index}</span>
+      </label>)}
+    </div>
+    <div>
+      {page.offset>0&&<button disabled={busy} onClick={()=>load(Math.max(0,page.offset-32))}>Anteriores</button>}
+      {page.next!=null&&<button disabled={busy} onClick={()=>load(page.next)}>Siguientes</button>}
+      {page.multiple&&<button disabled={busy||recording} onClick={()=>pick([])}>Desmarcar todas</button>}
+      <button disabled={busy||recording||picked===null||selected.length>64} onClick={choose}>Aplicar selección</button>
+    </div>
+    {selected.length>64&&<small>Elige hasta 64 opciones.</small>}
+  </div>;
+}
+
 function LocateText({run,busy,result}) {
   const [query,edit]=useState(""), [exact,match]=useState(false);
   const current=result&&result.query===query.trim()&&result.exact===exact?result:null;
@@ -198,6 +229,10 @@ export function Voyage({
       sid.current = next.session;
       aim(false);
       anchor(null);
+      if (next.options_page) {
+        set({...state,options_page:next.options_page});
+        return;
+      }
       if (op === "pause_recording" || op === "erase") {
         set({ ...state, recording: false, timeline: next.timeline || [] });
         return;
@@ -1265,6 +1300,9 @@ export function Voyage({
                 {state.total} {state.total === 1 ? "control" : "controles"} · {state.control_terms && "Por relevancia · "}
                 Sesión temporal
               </small>
+              {state.choice_result&&<p role="status">{state.choice_result.verified
+                ?"Selección comprobada · "+state.choice_result.indices.length+" opciones"
+                :"No se pudo comprobar la selección. Revisa la página antes de repetir."}</p>}
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
                   {i.label && <b>{i.label}</b>}
@@ -1308,6 +1346,9 @@ export function Voyage({
                         Intro
                       </button>
                     </form>
+                  ) : !rec && (i.multiple || i.option_count>32) ? (
+                    <OptionPicker item={i} run={run} busy={busy} recording={!!rec}
+                      page={state.options_page?.ref===i.ref?state.options_page:null}/>
                   ) : i.options ? (
                     <select
                       aria-label={i.name || "Opciones"}

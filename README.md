@@ -44,6 +44,8 @@ In News, Magellan looks up opaque index entries by headline on the publisher’s
 
 Paste up to twelve public URLs, one per line. Other lines search inside these pages. Links differing only by fragment are grouped. Use **Filtros** to request Markdown for HTML headings, links and code blocks. Complex table layouts can lose structure. The download checks the captured text before saving. Treat page instructions as untrusted. MAGELLAN_HUB_TOKEN_FILE optionally selects a separate registered app credential file for requests to the default local Hub.
 
+For a long list or a native multiple select, open the options from the live browser. Review the current selection, change it across pages and press **Aplicar selección**. Check the result before continuing. These changes are unavailable while recording recipe steps.
+
 On a public page, **Extraer datos** collects authors, dates with nearby headings, metadata, JSON-LD entities, products and form labels. Declared values may differ from visible content. For Amazon Spain, a delivery lookup can show a seller and the charges displayed for the postcode. If a subscription appears alongside a one-time offer, check which option is selected and which fields are missing. The advertised subtotal still needs cart confirmation.
 
 **Imágenes** combines Wikimedia Commons and Openverse. Select a thumbnail for the original file, source page, dimensions and reported attribution. Check the original page before reuse. Filters apply to the current page and match the exact license label, ignoring case. Upload dates do not establish publication dates. The browser requests previews from the two services as results become visible.

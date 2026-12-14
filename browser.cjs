@@ -395,6 +395,8 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
         control_score,
         href,
         options,
+        multiple:n.localName==="select"&&n.multiple||undefined,
+        option_count:n.localName==="select"?n.options.length:undefined,
         box,
         checked: n.checked || undefined,
         expanded: n.getAttribute("aria-expanded") ?? undefined,
@@ -1465,6 +1467,14 @@ async function act(r) {
         .first()
         .waitFor({ state: "visible", timeout: 8500 });
       break;
+    case "options":
+    case "choose": {
+      const {handle}=await control(r.ref);
+      const data=await require("./choices.cjs").optionAction(r,handle);
+      if(r.op==="options")return data;
+      log(history,{op:r.op,origin:new URL(page.url()).origin});
+      return {...await observe({...r,offset:0,revision:""}),choice_result:data};
+    }
     case "scroll":
       await focused().evaluate(
         (y) => window.scrollBy(0, y),

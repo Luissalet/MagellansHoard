@@ -12,6 +12,8 @@ En **Contrastar**, abre **Buscar en estas capturas** para probar hasta cinco fra
 
 Tras contrastar fuentes, abre **Investigar lo que falta**. Escribe la pregunta pendiente, elige pasajes y pulsa **Proponer otra ronda**. El modelo del Hub recibe la pregunta, las búsquedas anteriores y el texto seleccionado. Revisa las citas que respaldan cada propuesta y pulsa **Editar nueva ronda** para sustituir las consultas y frases locales. Comprueba los filtros y referencias antes de buscar. Si una lectura ha caducado, vuelve a leerla.
 
+En **Contrastar**, marca **Desglosar los datos que comprobar** antes de preparar el plan. Compara los apartados de tu pregunta con las consultas propuestas. La lista de hasta cuatro datos queda fuera de las búsquedas públicas.
+
 En **Contrastar**, escribe una pregunta y pulsa **Proponer búsquedas**. Revisa las consultas públicas y las frases sugeridas para localizar pasajes en las fuentes. **Usar propuesta** sustituye el contenido de ambos campos. Puedes editarlo y ajustar los filtros antes de investigar. Las sugerencias proceden del modelo de la familia y están pendientes de comprobación.
 
 Abre un enlace público directo a un CSV o TSV y elige su separador en **Leer como archivo de datos**. Pulsa **Ver filas** para recorrer los registros y comprobar la huella del archivo. **Guardar en expediente** conserva la tabla. El recuento incluye la primera fila. El lector admite archivos rectangulares UTF-8 de hasta 1 MiB y 100 000 celdas. Trata los campos como texto de terceros y evita ejecutar fórmulas. Las posiciones se refieren al texto normalizado con tabuladores.

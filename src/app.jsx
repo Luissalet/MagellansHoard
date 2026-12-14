@@ -327,21 +327,27 @@ function FollowReading({data,apply}){
 }
 
 function ResearchPlan({question,apply}) {
+  const [parts,check]=useState(false);
   const [proposal,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
   const q=question.trim();
   if(!q||q.includes("\n")||/^https?:/i.test(q)||Array.from(q).length>600) return null;
   async function propose(){
     wait(true);warn("");set(null);
     try {
-      const result=await api("plan",{query:q});
+      const result=await api("plan",{query:q,suggest_parts:parts});
       set(result.plan);
     } catch (e) {warn(e.message);}
     finally {wait(false);}
   }
   return <div style={{overflowWrap:"anywhere"}}>
+    <label><input type="checkbox" checked={parts} disabled={busy} onChange={e=>{check(e.target.checked);set(null);}}/> Desglosar los datos que comprobar</label>
     <button type="button" disabled={busy} onClick={propose}>{busy?"Preparando propuesta…":"Proponer búsquedas"}</button>
     {error&&<p role="alert">{error}</p>}
     {proposal&&<div aria-live="polite">
+      {parts && (proposal.answer_parts?.length?<><strong>Datos que comprobar</strong>
+        <ol>{proposal.answer_parts.map(v=><li key={v}>{v}</li>)}</ol>
+        <small>Revisa si las consultas cubren cada dato. Esta lista se queda fuera de las búsquedas.</small>
+      </>:<p>Sin desglose de datos para esta pregunta.</p>)}
       <strong>Consultas públicas propuestas</strong>
       <ol>{proposal.queries.map(v=><li key={v}>{v}</li>)}</ol>
       {!!proposal.passage_queries?.length&&<>

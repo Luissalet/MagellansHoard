@@ -164,7 +164,7 @@ func TestMissingPublisher(t *testing.T) {
 func TestPlanPassages(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		send(w, 200, M{"ok": true, "model": "test", "json": M{
-			"title": "Title", "queries": []string{"public search"}, "schema": []fieldSpec{{"field", "text"}},
+			"prefer": []string{"docs.example.org", "example.org", "api.docs.example.org", "api.test.org"}, "answer_parts": []string{" Día  de apertura ", "開業"}, "title": "Title", "queries": []string{"public search"}, "schema": []fieldSpec{{"field", "text"}},
 			"passage_queries": []string{" ", " local   phrase ", "Local phrase", "!x", "https://example.org", "site:a.example", strings.Repeat("á", 181), "開業", "初日", "extra"},
 		}})
 	}))
@@ -176,7 +176,35 @@ func TestPlanPassages(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := v.(M)["plan"].(plan)
+	if strings.Join(p.Prefer, "/") != "docs.example.org/api.test.org" {
+		t.Fatal(p.Prefer)
+	}
+	if p.AnswerParts != nil {
+		t.Fatal("unsolicited parts")
+	}
+	withParts, err := e.planSearch(t.Context(), Request{Query: "Question", SuggestParts: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft := withParts.(M)["plan"].(plan)
+	if strings.Join(draft.AnswerParts, "/") != "Día de apertura/開業" || strings.Join(draft.Queries, "/") != "public search" {
+		t.Fatal(draft)
+	}
 	if strings.Join(p.PassageQueries, "/") != "local phrase/開業/初日" || strings.Join(p.Queries, "/") != "public search" || localPhrases(nil) != nil {
 		t.Fatal(p)
+	}
+}
+
+func TestRejectPartialBreakdown(t *testing.T) {
+	for _, items := range [][]string{{"one", "  "}, {"First", " first "}, {"!abc"}, {"SITE:test"}, {"https://example.org"}, {strings.Repeat("x", 141)}, {"a", "b", "c", "d", "e"}} {
+		if answerParts(items) != nil {
+			t.Fatal(items)
+		}
+	}
+	e := newEngine(Config{})
+	for _, r := range []Request{{Query: "q", ID: "test", SuggestParts: true}, {Query: "q", Pinned: []pinnedPassage{}, SuggestParts: true}} {
+		if _, err := e.planSearch(t.Context(), r); err == nil || !strings.Contains(err.Error(), "suggest_parts") {
+			t.Fatal(err)
+		}
 	}
 }

@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	SuggestParts     bool            `json:"suggest_parts,omitempty"`
 	Pinned           []pinnedPassage `json:"pinned,omitempty"`
 	SeedURLs         []string        `json:"seed_urls,omitempty"`
 	PassageQueries   []string        `json:"passage_queries,omitempty"`

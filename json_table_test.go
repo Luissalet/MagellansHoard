@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -27,5 +28,29 @@ func TestRejectAmbiguousJSON(t *testing.T) {
 		if parseJSONTable([]byte(s), "", &Page{}) == nil {
 			t.Fatal(s)
 		}
+	}
+}
+
+func TestJSONTableTransfer(t *testing.T) {
+	e := newEngine(Config{})
+	c := reviewFixture(t, e, nil)
+	p := Page{URL: "https://example.org/data.json", Final: "https://example.org/data.json"}
+	if err := parseJSONTable([]byte(`{"items":[{"x":3}]}`), "/items", &p); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.addSource(&c, candidate{URL: p.URL}, p); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := e.tableTransfer(&c, Request{Index: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []M
+	if json.Unmarshal([]byte(pack.Args["text"].(string)), &rows) != nil || len(rows) != 2 || rows[0]["row_role"] != "header" || rows[1]["row_role"] != "body" || rows[1]["json_pointer"] != "/items" {
+		t.Fatal(rows)
+	}
+	c.Sources[2].Table.JSONPointer = "/other"
+	if _, err := e.tableTransfer(&c, Request{Index: 2}); err == nil {
+		t.Fatal("mismatched pointer")
 	}
 }

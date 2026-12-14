@@ -144,5 +144,5 @@ func parseJSONTable(raw []byte, pointer string, p *Page) error {
 	p.FileSHA = digest(string(raw))
 	p.DocumentFormat = "json"
 	p.Reader = "JSON"
-	return attachTable(p, TableData{JSONPointer: pointer, Count: len(rows), Columns: len(header), Rows: rows, Revision: digest("json\x00" + p.FileSHA + "\x00" + pointer)})
+	return attachTable(p, TableData{HeaderRows: 1, JSONPointer: pointer, Count: len(rows), Columns: len(header), Rows: rows, Revision: digest("json\x00" + p.FileSHA + "\x00" + pointer)})
 }

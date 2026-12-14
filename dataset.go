@@ -103,7 +103,7 @@ func (e *Engine) tableTransfer(c *dossier, r Request) (transfer, error) {
 	}
 	t := p.Table
 	var check Page
-	if len(s.Snapshot) < 16 || attachTable(&check, t) != nil || check.Text != p.Text || t.Index != s.Table.Index || t.Caption != s.Table.Caption || t.Columns != s.Table.Columns || t.HeaderRows != s.Table.HeaderRows || t.FootRows != s.Table.FootRows {
+	if len(s.Snapshot) < 16 || attachTable(&check, t) != nil || check.Text != p.Text || t.Index != s.Table.Index || t.Caption != s.Table.Caption || t.Columns != s.Table.Columns || t.HeaderRows != s.Table.HeaderRows || t.JSONPointer != s.Table.JSONPointer || t.FootRows != s.Table.FootRows {
 		return transfer{}, fmt.Errorf("invalid archived table")
 	}
 	rows := make([]M, len(t.Rows))
@@ -115,6 +115,9 @@ func (e *Engine) tableTransfer(c *dossier, r Request) (transfer, error) {
 			role = "footer"
 		}
 		row := M{"source_url": s.Final, "table_index": t.Index, "table_sha256": t.Revision, "row_index": i, "row_role": role, "caption": t.Caption}
+		if t.JSONPointer != "" {
+			row["json_pointer"] = t.JSONPointer
+		}
 		if t.Windows > 0 {
 			row["table_windows"] = t.Windows
 		}

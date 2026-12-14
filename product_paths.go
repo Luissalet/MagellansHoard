@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -24,11 +25,14 @@ func productQueries(qs []string, r Request) ([]string, error) {
 	return append(variants, q+" inurl:product", q+" inurl:dp"), nil
 }
 
+var referencePath = regexp.MustCompile(`(?i)\b(?:manuals?(?:lib)?|manuales|user guide|support|soporte|downloads?|descargas|reviews?|instructions?|instrucciones|documentation|troubleshooting)\b`)
+
 func productRank(hits []Hit, query string, limit int) ([]Hit, map[string]string) {
 	type lead struct {
 		hit        Hit
 		path, host string
 		score      int
+		reference  bool
 	}
 	wanted := map[string]bool{}
 	for _, w := range tokenize([]rune(query)) {
@@ -56,10 +60,14 @@ func productRank(hits []Hit, query string, limit int) ([]Hit, map[string]string)
 				known[w.key] = true
 			}
 		}
-		all = append(all, lead{h, path, normalizedDomain(u.Hostname()), len(known)})
+		reference := referencePath.MatchString(h.Title+" "+u.Hostname()+" "+u.Path) && !referencePath.MatchString(query)
+		all = append(all, lead{h, path, normalizedDomain(u.Hostname()), len(known), reference})
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i], all[j]
+		if a.reference != b.reference {
+			return b.reference
+		}
 		if (a.score == 0) != (b.score == 0) {
 			return a.score > 0
 		}
@@ -88,7 +96,7 @@ func productRank(hits []Hit, query string, limit int) ([]Hit, map[string]string)
 		}
 	}
 	for _, v := range all {
-		if v.score == 0 || seen[v.host] {
+		if v.reference || v.score == 0 || seen[v.host] {
 			deferred = append(deferred, v)
 			continue
 		}

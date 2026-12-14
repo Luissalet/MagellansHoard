@@ -9,7 +9,14 @@ export function Commerce({ api }) {
     const search=args.queries !== undefined;
     if(search) {
       args.queries=args.queries.split("\n").map(x=>x.trim()).filter(Boolean);
-      if(form.has("product_paths")) {args.product_paths=true;args.country="es";}
+      if(form.has("product_paths")) {
+        if(args.queries.length!==1) {
+          setResult({reason:"Para buscar fichas de tienda, escribe un solo producto en una línea."});
+          return;
+        }
+        args.product_paths=true;
+        args.country="es";
+      }
     }
     setBusy(true);setResult(null);
     const market=args.query !== undefined;

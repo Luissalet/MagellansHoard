@@ -36,3 +36,11 @@ func TestProductPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestManualBehindStore(t *testing.T) {
+	hits := []Hit{{URL: "https://manuals.example/products/model", Title: "Model user guide"}, {URL: "https://shop.example/model", Title: "Model"}}
+	h, _ := productRank(hits, "Model", 1)
+	if len(h) != 1 || h[0].URL != hits[1].URL {
+		t.Fatal(h)
+	}
+}

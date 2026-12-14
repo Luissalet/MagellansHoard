@@ -101,6 +101,30 @@ async function run(){
  assert.equal(title.caption,"Budget");
  await click("Rename");
  await assert.rejects(act({op:"table",table:0,revision:title.revision}),/changed/);
+ const virtual=`<!doctype html><meta charset="utf-8"><div role="grid" aria-rowcount="100" style="height:120px;overflow:auto">
+ <div style="height:2000px"><div role="row" aria-rowindex="1"><span role="gridcell">First</span></div></div></div>
+ <script>const g=document.querySelector('[role=grid]');g.onscroll=()=>{
+ setTimeout(()=>g.querySelector('[role=row]').setAttribute('aria-rowindex',1+Math.floor(g.scrollTop/20)),460);
+ };</script>`;
+ await ctx.route("https://virtual.example.org/**",r=>r.fulfill({contentType:"text/html",body:virtual}));
+ await act({op:"navigate",url:"https://virtual.example.org/"});
+ const initial=(await act({op:"extract"})).data.table_info[0];
+ assert.equal(initial.scroll.top,0);
+ const move=(value,revision)=>act({op:"table_scroll",value,revision,table:0});
+ await assert.rejects(move("next",""),/revision/);
+ await assert.rejects(move("invalid",initial.revision),/revision/);
+ const second=(await move("next",initial.revision)).data.table_info[0];
+ assert(second.settled&&second.moved&&second.scroll.top===90&&second.row_indices[0]===5&&second.partial);
+ await assert.rejects(move("last",initial.revision),/changed/);
+ const lastWindow=(await move("last",second.revision)).data.table_info[0];
+ assert.equal(lastWindow.scroll.top,lastWindow.scroll.maximum);
+ assert.equal((await move("next",lastWindow.revision)).data.table_info[0].moved,false);
+ const up=(await move("previous",lastWindow.revision)).data.table_info[0];
+ assert.equal(up.scroll.top,lastWindow.scroll.maximum-90);
+ const first=(await move("first",up.revision)).data.table_info[0];
+ assert.equal(first.scroll.top,0);
+ assert.equal(first.revision,initial.revision);
+ console.log("Virtual scrolling, end of range and stale revisions OK");
  console.log("Open shadow roots, slots, nested grid and stale revisions OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

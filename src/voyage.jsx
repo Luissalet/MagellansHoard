@@ -1096,6 +1096,14 @@ export function Voyage({
                         >
                           Guardar tabla
                         </button>
+                        {t.scroll&&<div className="runbar">
+                          {t.settled===false&&<p role="status">La tabla sigue cambiando. Vuelve a leerla antes de continuar.</p>}
+                          <button type="button" disabled={busy} onClick={()=>run("table",{table:t.index})}>Releer tabla</button>
+                          <small>Desplazamiento vertical · {Math.round(t.scroll.top)} / {t.scroll.maximum} px</small>
+                          {[["first","Arriba"],["previous","Subir"],["next","Bajar"],["last","Abajo"]].map(([value,label],i)=>
+                            <button key={value} type="button" disabled={busy||(i<2?t.scroll.top<=0:t.scroll.top>=t.scroll.maximum-0.5)}
+                              onClick={()=>run("table_scroll",{table:t.index,revision:t.revision,value})}>{label}</button>)}
+                        </div>}
                         {t.partial && <p role="status">Vista parcial · Pueden faltar filas o columnas.</p>}
                         {t.declared_columns && <small>Columnas declaradas {t.declared_columns===-1?"desconocidas":t.declared_columns}</small>}
                         <div className="matrix">

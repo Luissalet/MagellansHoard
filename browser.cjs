@@ -370,7 +370,7 @@ function scan({ query, offset, textOffset, protect, verifyControl }) {
   };
 }
 
-async function observe(r) {
+async function observe(r, expectedTable) {
   if (!page || page.isClosed()) page = tabs.values().next().value;
   if (!page) throw Error("No open tab");
   await page
@@ -551,6 +551,7 @@ async function observe(r) {
         column: Math.max(0, r.column || 0),
         single: r.op === "table" || r.op === "dataset",
         archive: r.op === "dataset",
+        expected: expectedTable,
       },
     );
     if (r.op === "table" && !data.table_info.length)
@@ -1266,6 +1267,40 @@ async function act(r) {
     case "compare":
     case "diagnose":
       break;
+    case "table_scroll": {
+      if(!r.revision || !["first","previous","next","last"].includes(value) ||
+         !Number.isInteger(r.table??0) || (r.table??0)<0)
+        throw Error("Use a table index, its latest revision and first, previous, next or last");
+      const frame=focused(), url=frame.url(), tab=page;
+      const target=await frame.evaluateHandle(extractTables,{
+        single:true,table:r.table??0,row:0,column:0,move:value,revision:r.revision
+      });
+      try {
+        log(history,{op:r.op,origin:new URL(page.url()).origin});
+        // Virtual grids may recycle and reorder rows after a delay.
+        // Wait for repeated identical readings within a bounded window.
+        const current=()=>{
+          if(page!==tab||frame!==focused()||frame.url()!==url) throw Error("Page changed. Extract again.");
+        };
+        let latest="", same=0;
+        for(let i=0;i<10;i++){
+          await new Promise(resolve=>setTimeout(resolve,200));
+          current();
+          const sample=await frame.evaluate(extractTables,{single:true,table:r.table??0,row:0,column:0,expected:target});
+          const version=sample.table_info[0].revision;
+          same=version===latest?same+1:0;
+          latest=version;
+          if(i>=3&&same>=2) break;
+        }
+        current();
+        const result=await observe({...r,op:"table",revision:"",row:0,column:0,delta:false},target);
+        current();
+        const info=result.data.table_info[0];
+        info.settled=same>=2&&latest===info.revision;
+        info.moved=info.scroll.top!==(await target.evaluate(t=>t.scroll.top));
+        return result;
+      } finally {await target.dispose().catch(()=>{});}
+    }
     case "recipe_inspect":
       return inspectRun(r);
     case "recipe_resume":

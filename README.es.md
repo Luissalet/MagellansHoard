@@ -74,6 +74,8 @@ Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lis
 
 Activa **Numerar controles** para relacionar la lista con la captura. Usa **Dirección, marcos y gestos** para cambiar de marco, mover el cursor, pulsar teclas, hacer doble clic, arrastrar o imprimir la pestaña en PDF. **Pulsar en la imagen** acepta un punto de la captura si la página conserva la misma imagen. **Historial visual** conserva las últimas 32 observaciones públicas en memoria y permite comparar dos de la misma pestaña. La comparación resalta diferencias de los píxeles y muestra cambios en las ventanas de texto y controles. Al ceder el mando se pausa la grabación.
 
+En una tabla con desplazamiento interno, pulsa **Bajar** o **Subir** para avanzar por tramos, o **Arriba** y **Abajo** para ir a los extremos. Comprueba los números de fila en cada posición. Al guardar se incluyen solo las filas presentes en el documento en ese momento.
+
 **Extraer datos** lee también encabezados y tablas en raíces abiertas del DOM de sombra. Despliega **Tablas dentro de componentes** para abrir una de las primeras cuarenta tablas de componentes. Las celdas incluyen el texto proyectado mediante ranuras. Las cuadrículas virtuales pueden contener solo las filas cargadas.
 
 **Extraer datos** incluye las tablas HTML y después las tablas y cuadrículas ARIA. Algunas cuadrículas sirven para navegar. Comprueba las dimensiones declaradas y los índices lógicos. Una vista parcial puede omitir filas o columnas que no estén en el documento.

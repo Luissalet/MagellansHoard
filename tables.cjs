@@ -1,7 +1,7 @@
 // Runs in the selected document. Preserve native table indices and append
 // non-native ARIA grids. Window addresses always use DOM order, never a
 // provider's logical index, which may have gaps in virtualized views.
-async function extractTables({table,row,column,single,archive}) {
+async function extractTables({table,row,column,single,archive,move,revision,expected}) {
   const selector='table,[role="grid"],[role="treegrid"],[role="table"]';
   // Keep old indices in the main tree. Append open roots breadth first.
   const roots=[document], all=[], headers=[];
@@ -15,6 +15,16 @@ async function extractTables({table,row,column,single,archive}) {
     for(const n of root.querySelectorAll("*")) if(n.shadowRoot) roots.push(n.shadowRoot);
   }
   if(single && !all[table]) throw Error("Table not found");
+  if(expected && all[table]!==expected.element) throw Error("Table changed. Extract it again.");
+  // Limit navigation to the table or a nearby scroll container, never the document.
+  function viewport(t){
+    let el=t;
+    for(let i=0;i<4&&el&&el!==document.body&&el!==document.documentElement;i++,el=el.parentElement||el.getRootNode()?.host){
+      if(el.clientHeight>0 && el.scrollHeight>el.clientHeight+1 &&
+         /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY)) return el;
+    }
+  }
+  let target;
   // innerText on a shadow cell can omit all assigned nodes. Read slot
   // assignments in place, keeping fallback content only for empty slots.
   const text=c=>{
@@ -59,6 +69,10 @@ async function extractTables({table,row,column,single,archive}) {
   for(const [index,t] of all.entries()){
     if(single?index!==table:index>=3) continue;
     const nativeTable=t.tagName==="TABLE";
+    const port=viewport(t);
+    if(expected&&expected.port!==port) throw Error("Table scroller changed. Extract again.");
+    const scroll=port ? {top:port.scrollTop,maximum:port.scrollHeight-port.clientHeight,height:port.clientHeight} : null;
+    if(move) target={element:t,port,scroll};
     const role=t.getAttribute("role");
     const kind=["table","grid","treegrid"].includes(role)?role:"";
     const rows=nativeTable?Array.from(t.rows):ownRows(t);
@@ -118,6 +132,7 @@ async function extractTables({table,row,column,single,archive}) {
       foot_rows:t.tFoot?.rows.length||0,declared:declaredRows,spans,rows:values,...meta};
     const signature=[location.href,record];
     if(rootName(t)) signature.push(rootName(t));
+    if(scroll) signature.push(scroll);
     if(hasCellRows) signature.push(explicitRows,cellRows);
     const bytes=new TextEncoder().encode(JSON.stringify(signature));
     if(archive){
@@ -132,13 +147,24 @@ async function extractTables({table,row,column,single,archive}) {
     if(meta.row_indices) meta.row_indices=rowIndices.slice(start,end);
     if(meta.column_indices) meta.column_indices=columnIndices.slice(start,end).map(line=>line.slice(col,right));
     data.tables.push(window);
-    data.table_info.push({index,caption:caption.slice(0,200),rows:rows.length,columns:cols,
+    data.table_info.push({index,...(scroll?{scroll}:{}),caption:caption.slice(0,200),rows:rows.length,columns:cols,
       declared_rows:t.getAttribute("aria-rowcount"),row:start,column:col,
       next_row:end<rows.length?end:null,next_column:right<cols?right:null,
       truncated_cells:shortened,spans:spans.length>0,headers:(values[0]||[]).slice(col,right).map(v=>v.slice(0,200)),
       ...meta,revision:crypto.subtle.digest("SHA-256",bytes)});
   }
   for(const info of data.table_info) info.revision=Array.from(new Uint8Array(await info.revision),v=>v.toString(16).padStart(2,"0")).join("");
+  if(move){
+    const {element,port,scroll}=target;
+    if(!revision||revision!==data.table_info[0].revision||!element.isConnected)
+      throw Error("Table changed. Extract it again.");
+    if(!port||viewport(element)!==port||port.scrollTop!==scroll.top||port.clientHeight!==scroll.height||
+       port.scrollHeight-port.clientHeight!==scroll.maximum) throw Error("No stable table scroller. Extract again.");
+    const step=Math.max(1,Math.floor(scroll.height*0.75));
+    const top=move==="first"?0:move==="last"?scroll.maximum:scroll.top+(move==="next"?step:-step);
+    port.scrollTo({top:Math.max(0,Math.min(top,scroll.maximum)),behavior:"instant"});
+    return target;
+  }
   return data;
 }
 module.exports={extractTables};

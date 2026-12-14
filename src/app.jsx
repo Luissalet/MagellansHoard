@@ -242,6 +242,48 @@ function ResearchPlan({question,apply}) {
   </div>;
 }
 
+function TableReader({view,rules,openCapture}) {
+  const [windowData,show]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
+  async function load(row=0,column=0) {
+    wait(true);warn("");
+    try {
+      const result=await api("table",{url:view.url,revision:view.snapshot,row,column,...rules});
+      if(result.capture?.snapshot!==view.snapshot) throw Error("La captura ha cambiado.");
+      show(result);
+    } catch(e) {warn(e.message);} finally {wait(false);}
+  }
+  if(!view.table) return <details>
+    <summary>Leer como archivo de datos</summary>
+    <p>Descarga directa · UTF-8 · hasta 1 MiB. Elige el separador del archivo.</p>
+    <div className="runbar">
+      {[["csv","CSV con comas"],["semicolon","CSV con punto y coma"],["tsv","TSV"]].map(([value,label])=>
+        <button type="button" key={value} onClick={()=>openCapture(value)}>{label}</button>)}
+    </div>
+  </details>;
+  const w=windowData;
+  return <section>
+    <p>Tabla · {view.table.count} filas · {view.table.columns} columnas
+      {view.table.windows>0&&<> · {view.table.windows} vistas consecutivas</>}</p>
+    {view.file_sha256&&<small style={{overflowWrap:"anywhere"}}>SHA-256 · {view.file_sha256}</small>}
+    <div className="runbar">
+      <button disabled={busy} onClick={()=>load()}>{w?"Primera fila":"Ver filas"}</button>
+      {w?.next_row!=null&&<button disabled={busy} onClick={()=>load(w.next_row,w.column)}>Siguientes filas</button>}
+      {w?.next_column!=null&&<button disabled={busy} onClick={()=>load(w.row,w.next_column)}>Siguientes columnas</button>}
+      {w?.column>0&&<button disabled={busy} onClick={()=>load(w.row,0)}>Primera columna</button>}
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    {w&&<div className="matrix" style={{maxHeight:"50vh",overflow:"auto"}}>
+      <table><caption>Desde la columna {w.column+1} · posiciones en el texto tabulado</caption>
+        <tbody>{w.rows.map(r=><tr key={r.row}>
+          <th scope="row">Fila {r.row+1} <small>[{r.start}, {r.end})</small></th>
+          {r.cells.map((cell,j)=><td key={j} style={{whiteSpace:"pre-wrap"}}>{cell}
+            {r.truncated_columns?.includes(j+w.column)&&<small>… (abreviado)</small>}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </section>;
+}
+
 function DocumentPage({view,rules}) {
   const [result,setResult]=useState(null);
   const [error,setError]=useState("");
@@ -1268,6 +1310,10 @@ function App() {
                               </a>
                             )}
                             {view.error && <p>{view.error}</p>}
+                            {view.url?.startsWith("https://")&&(!view.table||view.snapshot)&&
+                              <TableReader key={view.url+"-"+view.snapshot} view={view} rules={sourceRules}
+                                openCapture={value=>run("Leyendo tabla",()=>api("table",{url:view.url,value,...sourceRules}),v=>read(v.capture))}/>}
+
                             {(view.added || view.removed) && (
                               <details open>
                                 <summary>

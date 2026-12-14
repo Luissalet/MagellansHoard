@@ -314,6 +314,9 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	if !r.Image {
 		p.Image = ""
 	}
+	if _, ok := separators[p.DocumentFormat]; ok {
+		p.tableSummary()
+	}
 	return p, nil
 }
 func (e *Engine) family(ctx context.Context, app, tool string, args M, out any) error {

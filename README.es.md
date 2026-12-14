@@ -78,6 +78,8 @@ Los pasajes son coincidencias de palabras. Comprueba el contexto antes de citar.
 
 ## Navegación en vivo
 
+Usa **Ver foco** para localizar el control activo del marco seleccionado. En **Gesto → Pulsar tecla**, elige control y tecla y pulsa **Aplicar**. Revisa el foco, las opciones activas, los valores de los deslizadores y los grupos desplegados tras cada paso. Una opción resaltada puede estar pendiente de confirmación. Para volver a ver los demás controles, vacía el filtro y pulsa **Buscar**.
+
 Desde una fuente HTTPS pulsa **Navegar**. La captura muestra la página y la lista contigua permite buscar controles, seguir enlaces, escribir en campos de búsqueda y pulsar Intro. El botón + abre otra pestaña. **Extraer datos** reúne encabezados, tablas y ofertas declaradas en JSON-LD. El texto y los datos estructurados proceden del sitio. Contrasta el precio, la disponibilidad y la fecha con la ficha. **Leer fuente** captura el texto visible y la imagen actual. **Comparar pestañas** localiza líneas por campo. **Guardar pestañas** conserva sus textos en un expediente. Se necesitan direcciones distintas.
 
 Activa **Numerar controles** para relacionar la lista con la captura. Usa **Dirección, marcos y gestos** para cambiar de marco, mover el cursor, pulsar teclas, hacer doble clic, arrastrar o imprimir la pestaña en PDF. **Pulsar en la imagen** acepta un punto de la captura si la página conserva la misma imagen. **Historial visual** conserva las últimas 32 observaciones públicas en memoria y permite comparar dos de la misma pestaña. La comparación resalta diferencias de los píxeles y muestra cambios en las ventanas de texto y controles. Al ceder el mando se pausa la grabación.

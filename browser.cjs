@@ -243,12 +243,42 @@ async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
 }
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({ query, offset, textOffset, protect, verifyControl }) {
+function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, keyAction }) {
   const clean = (s) =>
     String(s || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 160);
+  function roleOf(n) {
+    if(n.getAttribute("role")) return n.getAttribute("role");
+    if(n.localName==="td"&&n.closest('[role=grid],[role=treegrid]')) return "gridcell";
+    return n.tagName==="A"?"link":n.tagName==="INPUT"?n.type:n.localName;
+  }
+  function keyboardState(n) {
+    const role=roleOf(n);
+    const state={focused:n.getRootNode().activeElement===n||undefined};
+    if(role==="slider"||role==="spinbutton"||n.matches('input[type="range"]')){
+      for(const field of ["now","min","max"]) {
+        const value=n.matches('input[type="range"]')?(field==="now"?n.value:n[field]):n.getAttribute("aria-value"+field);
+        if(value&&value.length<=36&&Number.isFinite(Number(value))) state["value_"+field]=value;
+      }
+      const text=clean(n.getAttribute("aria-valuetext"));
+      if(text) state.value_text=text;
+    }
+    const token=n.getAttribute("aria-activedescendant");
+    if(token&&token.length<=256){
+      const root=n.getRootNode();
+      const entry=root.getElementById(token);
+      const owners=[n,...["aria-controls","aria-owns"].flatMap(key=>
+        (n.getAttribute(key)||"").split(/\s+/).slice(0,8).map(id=>id&&root.getElementById(id)))];
+      if(entry&&owners.some(parent=>parent&&parent.contains(entry))&&
+        entry.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!entry.closest('[aria-hidden=true]')){
+        const label=clean(entry.getAttribute("aria-label")||entry.innerText);
+        if(label) state.active_descendant=label;
+      }
+    }
+    return state;
+  }
   function describe(n) {
     const label = n.labels?.[0];
     const legacy = clean(n.getAttribute("aria-label") || label?.innerText ||
@@ -261,6 +291,11 @@ function scan({ query, offset, textOffset, protect, verifyControl }) {
       const copy = label.cloneNode(true);
       for (const field of copy.querySelectorAll("input,textarea,select,button")) field.remove();
       caption = copy.textContent.trim();
+    }
+    if(roleOf(n)==="treeitem"&&!labelled&&!n.getAttribute("aria-label")){
+      const parts=Array.from(n.childNodes).filter(el=>el.nodeType===3||
+        (el.nodeType===1&&!el.matches('[role=group],ul,ol,[aria-hidden=true]')&&el.checkVisibility({visibilityProperty:true,opacityProperty:true})));
+      caption=clean(parts.map(el=>el.nodeType===3?el.textContent:el.innerText).join(" "));
     }
     const name = clean(labelled || n.getAttribute("aria-label") || caption || legacy);
     const readOnly = !!n.readOnly || n.getAttribute("aria-readonly") === "true";
@@ -275,33 +310,31 @@ function scan({ query, offset, textOffset, protect, verifyControl }) {
   if (verifyControl) {
     const {node, item} = verifyControl;
     const current = describe(node);
-    return node.isConnected && !disabled(node) && current.name === item.name &&
+    const state=keyboardState(node);
+    return node.isConnected && roleOf(node)===item.role && !disabled(node) && current.name === item.name &&
+      (!keyAction||(!item.focused||state.focused===true)&&
+       state.active_descendant===item.active_descendant&&state.value_now===item.value_now) &&
       !!current.editable === !!item.editable && !!current.read_only === !!item.read_only &&
       (!item.href || node.href.slice(0, 450) === item.href);
   }
   const items = [],
     nodes = [];
   const selector =
-    "ul,ol,[role=list],a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[contenteditable=true]";
+    "ul,ol,[role=list],a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[role=slider],[role=spinbutton],[role=treeitem],[role=radio],[role=switch],[role=menuitemcheckbox],[role=menuitemradio],[role=listbox],[role=gridcell][tabindex],td[tabindex],th[tabindex],[contenteditable=true]";
   let total = 0;
   function collect(root) {
     for (const n of root.querySelectorAll("*")) {
       if (n.shadowRoot) collect(n.shadowRoot);
       if (
         !n.matches(selector) ||
+        (focusOnly&&root.activeElement!==n) ||
         disabled(n) ||
         !n.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       )
         continue;
       const rect = n.getBoundingClientRect();
       if (!rect.width || !rect.height) continue;
-      const role =
-        n.getAttribute("role") ||
-        (n.tagName === "A"
-          ? "link"
-          : n.tagName === "INPUT"
-            ? n.type
-            : n.localName);
+      const role = roleOf(n);
       const description = describe(n);
       const { name, legacy_name } = description;
       const href =
@@ -326,6 +359,7 @@ function scan({ query, offset, textOffset, protect, verifyControl }) {
       items.push({
         role,
         ...description,
+        ...keyboardState(n),
         href,
         options,
         box,
@@ -384,6 +418,7 @@ async function observe(r, expectedTable) {
   const frame = focused();
   const documentIdentity = { frame, epoch: epochs.get(page), url: page.url() };
   const group = await frame.evaluateHandle(scan, {
+    focusOnly: r.op==="observe"&&r.value==="focus",
     protect: r.op === "guide" || r.protect,
     query,
     offset,
@@ -818,12 +853,12 @@ async function privateAction(r) {
     height,
   };
 }
-async function control(id) {
+async function control(id,keyAction=false) {
   const ref = refs.get(id);
   if (!ref || ref.page !== page || ref.frame !== focused())
     throw Error("Stale reference. Observe the page first.");
   const { handle, item } = ref;
-  if (!(await ref.frame.evaluate(scan, { verifyControl: { node: handle, item } })))
+  if (!(await ref.frame.evaluate(scan, { verifyControl: { node: handle, item },keyAction })))
     throw Error("Control changed. Observe again.");
   if (!(await handle.isVisible()))
     throw Error("Control no longer visible. Observe again.");
@@ -1394,7 +1429,7 @@ async function act(r) {
     case "select":
     case "enter":
     case "click": {
-      const { handle, item } = await control(r.ref);
+      const { handle, item } = await control(r.ref,r.op==="key");
       if (r.op === "hover") await handle.hover();
       else if (r.op === "double") await handle.dblclick();
       else if (r.op === "reveal") await handle.scrollIntoViewIfNeeded();

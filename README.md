@@ -60,6 +60,8 @@ Local web research, source comparison and versioned reading lists. [Manual en es
 
 Search the web, news, images, scholarly works or code. Inspect the final address and readable body, follow matching links on the same host, save notes, monitor pages and export citations. Collections are grouped by the originating application. A collection is an organization aid within one local installation. Search responses share a ten-minute memory cache. Reading uses the family's public web and browser service. A successful read does not establish that a listing is available.
 
+Choose **Ver foco** to find the current keyboard target in the selected frame. In **Gesto → Pulsar tecla**, select a control and a key, then choose **Aplicar**. Inspect focus, active options, slider values and expanded groups after each step. A highlighted option may still need confirmation. To see the rest of the controls, clear the filter and choose **Buscar**.
+
 Choose **Navegar** on a public HTTPS source to work with a live screenshot, controls, tab groups, text changes and structured page data. Install Node 22, Chrome and run `npm ci` beside the executable for interactive navigation. Public browsing uses temporary profiles, public IPv4 HTTPS and GET or HEAD requests. Each session expires after eight idle minutes. Set `MAGELLAN_LIVE_BROWSER=1` for the optional external browser smoke test.
 
 **Contrastar** and **Explorar enlaces** locate up to one verbatim passage per query in the first 600,000 Unicode code points of a readable page. **Copiar pasaje** copies the quote, final address, offsets and SHA-256 of the reader text. Review the surrounding text before drawing conclusions. The MCP and HTTP tools also support focused reading of a known URL.

@@ -727,7 +727,7 @@ export function Voyage({
                         {state.items.map((i) => (
                           <option key={i.ref} value={i.ref}>
                             {i.label ? i.label + " · " : ""}
-                            {i.name || i.href || i.role}
+                            {i.focused?"Foco · ":""}{i.name || i.href || i.role}
                           </option>
                         ))}
                       </select>
@@ -1231,6 +1231,7 @@ export function Voyage({
                   onChange={(e) => filter(e.target.value)}
                 />
                 <button disabled={busy}>Buscar</button>
+                <button type="button" disabled={busy} onClick={()=>{filter("");run("observe",{value:"focus"});}}>Ver foco</button>
               </form>
               <small>
                 {state.total} {state.total === 1 ? "control" : "controles"} ·
@@ -1239,6 +1240,10 @@ export function Voyage({
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
                   {i.label && <b>{i.label}</b>}
+                  {i.focused&&<b>Foco</b>}
+                  {i.active_descendant&&<small>Opción activa · {i.active_descendant}</small>}
+                  {i.value_now!=null&&<small>Valor · {i.value_now}{i.value_min!=null&&i.value_max!=null?" ("+i.value_min+" – "+i.value_max+")":""}{i.value_text&&" · "+i.value_text}</small>}
+                  {i.expanded!=null&&<small>{i.expanded==="true"?"Desplegado":"Plegado"}</small>}
                   {i.read_only && <small>Solo lectura</small>}
                   {i.role === "file" ? (
                     <FileControl

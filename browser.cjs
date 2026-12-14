@@ -243,7 +243,7 @@ async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
 }
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, keyAction, rankControls }) {
+function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, keyAction, rankControls, goalRank }) {
   const clean = (s) =>
     String(s || "")
       .replace(/\s+/g, " ")
@@ -345,6 +345,20 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
     }
     return count*100+quality;
   }
+  const destinations = new Set();
+  function sectionLabel(n) {
+    if (!goalRank || n.localName!=="a" || typeof n.href!=="string" || !n.hash ||
+        n.href.split("#")[0]!==location.href.split("#")[0]) return;
+    let id;
+    try {id=decodeURIComponent(n.hash.slice(1));} catch {return;}
+    const target=document.getElementById(id)||document.getElementsByName(id)[0];
+    const headings="h1,h2,h3,h4,h5,h6,[role=heading]";
+    const heading=target?.closest(headings) ||
+      (target?.nextElementSibling?.matches(headings) ? target.nextElementSibling : null) ||
+      target?.querySelector(headings);
+    if(heading?.checkVisibility({opacityProperty:true,visibilityProperty:true}))
+      return clean(heading.innerText)||undefined;
+  }
   function collect(root) {
     for (const n of root.querySelectorAll("*")) {
       if (n.shadowRoot) collect(n.shadowRoot);
@@ -367,7 +381,16 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
           ? n.href.slice(0, 450)
           : undefined;
       if (rankControls) {
-        const score=scoreFor(name,href);
+        if(goalRank) {
+          if(["ul","ol","list"].includes(role))continue;
+          if(href) {
+            const key=JSON.stringify([name,n.href]);
+            if(n.href===location.href||destinations.has(key))continue;
+            destinations.add(key);
+          }
+        }
+        const label=sectionLabel(n);
+        const score=scoreFor(label?name+" "+label:name,goalRank&&n.hash?undefined:href);
         if(score) ranked.push({n,score:score-(["ul","ol","list"].includes(role)?1:0)});
         continue;
       }
@@ -393,6 +416,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
         ...description,
         ...keyboardState(n),
         control_score,
+        section_label:sectionLabel(n),
         href,
         options,
         multiple:n.localName==="select"&&n.multiple||undefined,
@@ -467,6 +491,7 @@ async function observe(r, expectedTable) {
     focusOnly: r.op==="observe"&&r.value==="focus",
     protect: r.op === "guide" || r.protect,
     rankControls:!!r.rank_controls,
+    goalRank:r.op==="guide"&&r.value==="goal"||!!r.goalRank,
     query,
     offset,
     textOffset: Math.max(0, r.text_offset || 0),
@@ -990,6 +1015,7 @@ async function guideControl(r, review = false) {
     op: "observe",
     query: previousView.intent.query,
     rank_controls: previousView.intent.rank_controls,
+    goalRank:previousView.intent.goalRank,
     offset: previousView.intent.offset,
     protect: true,
     delta: true,
@@ -1069,6 +1095,7 @@ async function act(r) {
       const view = await observe({ ...r, delta: false });
       previousView.intent = {
         rank_controls:r.rank_controls,
+        goalRank:r.value==="goal",
         query: r.query,
         offset: r.offset,
       };

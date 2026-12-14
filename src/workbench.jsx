@@ -104,7 +104,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
             placeholder="Filtrar controles (opcional)"
           />
           <label>
-            <input name="rank_controls" type="checkbox" /> Ordenar por términos del filtro
+            <input name="rank_controls" type="checkbox" /> Ordenar por el filtro o, si está vacío, por el objetivo
           </label>
           <label>
             <input name="vision" type="checkbox" /> Incluir captura
@@ -117,6 +117,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
           </label>
           <button disabled={busy}>Proponer acción</button>
         </form>
+        {state.suggestion&&state.control_terms&&<small>Palabras utilizadas · {state.control_terms}</small>}
         {(state.suggestions?.length ? state.suggestions : state.suggestion ? [state.suggestion] : []).map((suggestion,index)=>(
           <React.Fragment key={suggestion.ref || "none"}>
           {state.suggestions?.length>1 && <strong>Opción {index+1}</strong>}

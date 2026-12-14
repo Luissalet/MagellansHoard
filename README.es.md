@@ -116,6 +116,8 @@ En una pestaña pública, usa **Localizar texto en la página** para desplazarte
 
 En una pestaña pública, escribe hasta doce términos y pulsa **Por relevancia**. Aparecen primero los controles que coinciden con más términos. Las palabras de la etiqueta tienen prioridad sobre las coincidencias parciales y las rutas de los enlaces. Puedes elegir el mismo orden para los términos del filtro en **Navegar por objetivo**.
 
+En **Navegar por objetivo**, activa la ordenación y deja el filtro vacío para localizar controles a partir del objetivo. Comprueba el control propuesto y el destino antes de aplicar cada paso. Usa el filtro para elegir tus propios términos.
+
 En una pestaña pública, abre **Navegar por objetivo** y describe el próximo paso. Puedes filtrar controles e incluir una captura para el modelo del Hub. **Proponer acción** sugiere un control de la ventana observada. Comprueba el nombre y el destino antes de pulsar **Aplicar propuesta**. Para verificar el resultado, indica un texto completo que deba aparecer. Si la página cambia, pide una nueva propuesta. Ante un resultado incierto, comprueba la página antes de repetir.
 
 Usa **Buscar en el árbol de accesibilidad** para encontrar texto o una expresión regular dentro del marco activo. En **Dirección, marcos y gestos**, elige **Identificar control** para comprobar si tiene un localizador único. También puedes descargar una imagen del control o de la página completa. Sobre la captura, elige la acción y señala uno o dos puntos para mover el cursor, pulsar, desplazar, arrastrar o recortar. Si la imagen cambia, vuelve a observar antes de actuar.

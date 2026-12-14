@@ -68,3 +68,16 @@ func TestGuideAlternativeLabels(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestGuideTerms(t *testing.T) {
+	for input, want := range map[string]string{
+		"Open the Data Sources section of DATA.":    "data sources section",
+		"Abre en España y busca 日本語":                "españa 日本語",
+		"The de a !":                                "",
+		"aa bb cc dd ee ff gg hh ii jj kk ll mm nn": "aa bb cc dd ee ff ii jj kk ll mm nn",
+	} {
+		if got := guideTerms(input); got != want {
+			t.Errorf("%q => %q; want %q", input, got, want)
+		}
+	}
+}

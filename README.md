@@ -108,6 +108,8 @@ In a public tab, use **Localizar texto en la página** to scroll to a literal ph
 
 In a public tab, enter up to twelve terms and choose **Por relevancia**. Controls matching more terms come first, with priority for words in the label over substrings and link paths. The same ordering is available in **Navegar por objetivo** using explicit filter terms. Review the selected control and its destination before acting.
 
+In **Navegar por objetivo**, enable ordering and leave the filter empty to find controls using words from the goal. Review the proposed control and destination before applying each step. An explicit filter selects your own terms.
+
 In a public tab, **Navegar por objetivo** asks the Hub model to suggest a control. Optionally filter the control names or include a screenshot. Review the proposed action and destination, then use **Aplicar propuesta** with an optional new text to check. Inspect uncertain results before retrying.
 
 Use **Buscar en el árbol de accesibilidad** to find literal or regular expression matches in the focused frame. In **Dirección, marcos y gestos**, check a control for a unique locator or download an image. The viewport accepts point gestures, drag and region captures. **Soltar archivo sobre un control** shares a file with the site. Check its effect before retrying. **Preferencias de prueba** keeps one in-memory checkpoint of host cookies and local and session storage for one public tab. Restoring or clearing switches to test mode. Reload to see the effects.

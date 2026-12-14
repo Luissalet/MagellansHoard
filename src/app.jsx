@@ -214,6 +214,52 @@ function downloadSource(file) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+function RecallReadings({data,apply}){
+  const [terms,edit]=useState(""), [exact,match]=useState(false);
+  const [answer,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
+  const pages=data.pages.filter(x=>x.state==="readable"&&x.snapshot);
+  if(!pages.length) return null;
+  async function recall(){
+    const queries=terms.split("\n").map(q=>q.trim()).filter(Boolean);
+    warn("");set(null);
+    if(!queries.length||queries.length>5){warn("Escribe de una a cinco frases.");return;}
+    wait(true);
+    try {
+      const result=await api("recall",{
+        urls:pages.map(p=>p.url),revisions:pages.map(p=>p.snapshot),queries,exact,
+        published_from:data.publication_window?.from||"",published_through:data.publication_window?.through||"",
+        ...data.domainRules,
+      });
+      set({...result,domainRules:data.domainRules,search_queries:data.search_queries||data.queries});
+    } catch(e){warn(e.message);} finally {wait(false);}
+  }
+  return <details onKeyDown={e=>e.stopPropagation()} style={{overflowWrap:"anywhere"}}>
+    <summary>Buscar en estas capturas · {pages.length}</summary>
+    <p>Busca en el texto ya leído. Las frases no se envían a buscadores ni se vuelven a abrir las páginas.</p>
+    <label>Frases locales, una por línea
+      <textarea rows={2} maxLength={3000} disabled={busy} value={terms}
+        onChange={e=>{edit(e.target.value);set(null);warn("")}}/>
+    </label>
+    <label className="check"><input type="checkbox" checked={exact} disabled={busy}
+      onChange={e=>{match(e.target.checked);set(null);warn("")}}/>Solo frases exactas</label>
+    <button type="button" disabled={busy||!terms.trim()} onClick={recall}>Buscar sin descargar</button>
+    {error&&<p role="alert">{error}</p>}
+    {answer&&<section aria-live="polite">
+      {answer.pages.map((p,i)=><section key={i}>
+        <strong>{i+1} · {p.title||new URL(p.url).hostname}</strong>
+        {p.state!=="readable"?<p>Captura no disponible · {p.state}</p>:
+          !p.passages?.length?<p>Sin coincidencias</p>:p.passages.map(q=>
+            <div className="passage" key={q.query_index}>
+              <small>{answer.queries[q.query_index-1]} · {q.match==="partial"?"Parcial · ":""}
+                {q.page?"Página "+q.page+" · ":""}[{q.start}, {q.end})</small>
+              <blockquote>{q.text}</blockquote>
+            </div>)}
+      </section>)}
+      <FollowReading data={answer} apply={apply}/>
+    </section>}
+  </details>;
+}
+
 function FollowReading({data,apply}){
   const [picked,choose]=useState([]),[goal,edit]=useState("");
   const [draft,set]=useState(null),[busy,wait]=useState(false),[error,warn]=useState("");
@@ -837,6 +883,13 @@ function App() {
                         se buscan las demás líneas en esas páginas. Puedes incluir
                         enlaces de esas páginas hasta sumar doce fuentes. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      {data?.pages?.length>0&&<RecallReadings
+                        key={JSON.stringify([text,data.pages.map(p=>p.snapshot)])}
+                        data={data} apply={p=>{
+                          form.current.elements.passage_queries.value=(p.passage_queries||[]).join("\n");
+                          input(p.queries.join("\n"));
+                          warn("");
+                        }}/>}
                       {data?.pages?.length>0&&<FollowReading
                         key={JSON.stringify([text,data.pages.map(p=>[p.snapshot,p.passages?.map(q=>q.start)])])}
                         data={data} apply={p=>{

@@ -6,6 +6,8 @@ In a saved investigation, choose **Investigate from this edition** to draft a fo
 
 To check known sources alongside search results, add up to five public HTTPS URLs in **Referencias para leer antes de los resultados**. They share the reading budget and domain and publication filters. They remain candidates even if search engines are unavailable. The final selection depends on the passages found. To read links without public searches, paste them in the main box instead.
 
+In **Contrastar**, open **Buscar en estas capturas** to try up to five local phrases across the latest readable results. Choose **Solo frases exactas** to require literal matches. This uses the captured versions, including when a page has since changed. Expired snapshots remain unavailable until you explicitly repeat the reading.
+
 After a comparison, open **Investigar lo que falta**. Enter the outstanding question, select passages and choose **Proponer otra ronda**. The Hub model receives your question, previous searches and selected text. Check the quotes supporting its suggestions, then use **Editar nueva ronda** to replace the queries and local phrases. Check your filters and references before starting another search. Expired readings must be repeated.
 
 In **Contrastar**, enter one question and choose **Proponer búsquedas**. Review the public queries and the phrases suggested for locating passages within the sources. **Usar propuesta** replaces the two input fields. Edit the text and filters before starting research. Suggestions come from the family model and have not been verified.

@@ -51,6 +51,12 @@ func (e *Engine) planSearch(ctx context.Context, r Request) (any, error) {
 	if q == "" || utf8.RuneCountInString(q) > 600 {
 		return nil, fmt.Errorf("indica una pregunta de hasta 600 caracteres")
 	}
+	if r.Pinned != nil {
+		return e.pinnedRound(ctx, r, q)
+	}
+	if len(r.Queries) > 0 || r.IncludeDomains != nil || len(r.ExcludeDomains) > 0 {
+		return nil, fmt.Errorf("previous searches and source filters need pinned passages")
+	}
 	if r.ID != "" {
 		return e.nextRound(ctx, r, q)
 	}

@@ -8,12 +8,14 @@ import (
 )
 
 type nextQuestion struct {
+	Phrase string `json:"phrase,omitempty"`
 	Query  string `json:"query"`
 	Reason string `json:"reason"`
 	ID     int    `json:"id"`
 	Quote  string `json:"quote"`
 }
 type researchLead struct {
+	Phrase   string       `json:"phrase,omitempty"`
 	Query    string       `json:"query"`
 	Reason   string       `json:"reason"`
 	Evidence evidenceSpan `json:"evidence"`
@@ -58,35 +60,7 @@ func (e *Engine) nextRound(ctx context.Context, r Request, goal string) (any, er
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	for _, q := range c.Plan.Queries {
-		seen[strings.ToLower(clean(q))] = true
-	}
-	leads := []researchLead{}
-	queries := []string{}
-	for _, lead := range answer.Leads {
-		query, reason := clean(lead.Query), clean(lead.Reason)
-		k := strings.ToLower(query)
-		literal := strings.TrimSpace(lead.Quote)
-		if query == "" || len(query) > 500 || seen[k] || strings.ContainsAny(k, "@:/\\") || strings.HasPrefix(k, "!") ||
-			reason == "" || lead.ID < 1 || lead.ID > len(spans) || utf8.RuneCountInString(literal) < 6 || utf8.RuneCountInString(literal) > 400 {
-			continue
-		}
-		span := spans[lead.ID-1]
-		pos := strings.Index(span.Text, literal)
-		if pos < 0 || strings.Count(span.Text, literal) != 1 {
-			continue
-		}
-		span.Start += utf8.RuneCountInString(span.Text[:pos])
-		span.End = span.Start + utf8.RuneCountInString(literal)
-		span.Text = literal
-		leads = append(leads, researchLead{query, clip(reason, 350), span})
-		queries = append(queries, query)
-		seen[k] = true
-		if len(queries) == 5 {
-			break
-		}
-	}
+	leads, queries := verifiedLeads(c.Plan.Queries, spans, answer.Leads)
 	result := M{"id": c.ID, "version": c.Version, "scope": c.Scope, "model": model, "question": goal, "leads": leads, "considered": len(spans), "partial": review.Truncated, "discarded": len(answer.Leads) - len(leads), "from_direct": len(c.Plan.URLs) > 0}
 	if len(queries) == 0 {
 		return result, nil
@@ -112,4 +86,37 @@ func (e *Engine) nextRound(ctx context.Context, r Request, goal string) (any, er
 	}
 	result["plan"] = plan
 	return result, nil
+}
+
+func verifiedLeads(previous []string, spans []evidenceSpan, answers []nextQuestion) ([]researchLead, []string) {
+	seen := map[string]bool{}
+	for _, q := range previous {
+		seen[strings.ToLower(clean(q))] = true
+	}
+	leads := []researchLead{}
+	queries := []string{}
+	for _, lead := range answers {
+		query, reason := clean(lead.Query), clean(lead.Reason)
+		k := strings.ToLower(query)
+		literal := strings.TrimSpace(lead.Quote)
+		if query == "" || len(query) > 500 || seen[k] || strings.ContainsAny(k, "@:/\\") || strings.HasPrefix(k, "!") ||
+			reason == "" || lead.ID < 1 || lead.ID > len(spans) || utf8.RuneCountInString(literal) < 6 || utf8.RuneCountInString(literal) > 400 {
+			continue
+		}
+		span := spans[lead.ID-1]
+		pos := strings.Index(span.Text, literal)
+		if pos < 0 || strings.LastIndex(span.Text, literal) != pos {
+			continue
+		}
+		span.Start += utf8.RuneCountInString(span.Text[:pos])
+		span.End = span.Start + utf8.RuneCountInString(literal)
+		span.Text = literal
+		leads = append(leads, researchLead{Phrase: clean(lead.Phrase), Query: query, Reason: clip(reason, 350), Evidence: span})
+		queries = append(queries, query)
+		seen[k] = true
+		if len(queries) == 5 {
+			break
+		}
+	}
+	return leads, queries
 }

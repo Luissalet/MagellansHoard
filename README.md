@@ -6,6 +6,8 @@ In a saved investigation, choose **Investigate from this edition** to draft a fo
 
 To check known sources alongside search results, add up to five public HTTPS URLs in **Referencias para leer antes de los resultados**. They share the reading budget and domain and publication filters. They remain candidates even if search engines are unavailable. The final selection depends on the passages found. To read links without public searches, paste them in the main box instead.
 
+After a comparison, open **Investigar lo que falta**. Enter the outstanding question, select passages and choose **Proponer otra ronda**. The Hub model receives your question, previous searches and selected text. Check the quotes supporting its suggestions, then use **Editar nueva ronda** to replace the queries and local phrases. Check your filters and references before starting another search. Expired readings must be repeated.
+
 In **Contrastar**, enter one question and choose **Proponer búsquedas**. Review the public queries and the phrases suggested for locating passages within the sources. **Usar propuesta** replaces the two input fields. Edit the text and filters before starting research. Suggestions come from the family model and have not been verified.
 
 Open a direct public CSV or TSV address and choose **Leer como archivo de datos** with the correct separator. Use **Ver filas** to page through records and check the file hash. **Guardar en expediente** preserves the table. The first row is included in the count. The reader accepts rectangular UTF-8 files up to 1 MiB and 100,000 cells. Treat fields as untrusted text. Offsets refer to normalized tab-separated text.

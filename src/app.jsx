@@ -214,6 +214,61 @@ function downloadSource(file) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+function FollowReading({data,apply}){
+  const [picked,choose]=useState([]),[goal,edit]=useState("");
+  const [draft,set]=useState(null),[busy,wait]=useState(false),[error,warn]=useState("");
+  const choices=[];
+  for(const p of data.pages){
+    if(!p.snapshot||p.state!=="readable"||!p.text_sha256) continue;
+    for(const q of p.passages||[]){
+      if(choices.some(x=>x.snapshot===p.snapshot&&x.start===q.start&&x.end===q.end)) continue;
+      choices.push({url:p.url,snapshot:p.snapshot,text_sha256:p.text_sha256,start:q.start,end:q.end,text:q.text});
+    }
+  }
+  if(!choices.length) return null;
+  const previous=data.search_queries||data.queries||[];
+  async function propose(){
+    wait(true);set(null);warn("");
+    try {
+      const pinned=picked.map(i=>{
+        const {text,...entry}=choices[i];
+        return entry;
+      });
+      const result=await api("plan",{query:goal.trim(),queries:previous,pinned,...data.domainRules});
+      set(result);
+    } catch(e){warn(e.message);} finally {wait(false);}
+  }
+  return <details style={{overflowWrap:"anywhere"}}>
+    <summary>Investigar lo que falta</summary>
+    <p>Selecciona hasta doce pasajes. El modelo del Hub recibirá la pregunta, las consultas anteriores y el texto elegido. Revisa las posibles búsquedas públicas antes de usarlas.</p>
+    <fieldset disabled={busy} style={{minWidth:0}}>
+      <label>Pregunta pendiente
+        <textarea rows={2} maxLength={600} value={goal} onChange={e=>{edit(e.target.value);set(null);warn("");}}/>
+      </label>
+      {choices.map((x,i)=><label className="check" key={i}>
+        <input type="checkbox" checked={picked.includes(i)} disabled={!picked.includes(i)&&picked.length>=12}
+          onChange={e=>{choose(e.target.checked?[...picked,i]:picked.filter(n=>n!==i));set(null);warn("");}}/>
+        <span>{i+1} · {new URL(x.url).hostname} · [{x.start}, {x.end})<br/>{x.text}</span>
+      </label>)}
+      <button type="button" disabled={!picked.length||!goal.trim()} onClick={propose}>
+        {busy?"Preparando…":"Proponer otra ronda"}
+      </button>
+    </fieldset>
+    {error&&<p role="alert">{error}</p>}
+    {draft&&<div aria-live="polite">
+      {draft.leads.map(x=><section key={x.query} className="passage">
+        <strong>{x.query}</strong><p>{x.reason}</p>
+        <small>Pasaje {picked[x.evidence.source]+1} · [{x.evidence.start}, {x.evidence.end})</small>
+        <blockquote>{x.evidence.text}</blockquote>
+      </section>)}
+      {draft.plan?<><p>Frases locales · {draft.plan.passage_queries?.join(" · ")||"Se usarán las consultas"}</p>
+        <p>Se sustituirán las consultas y las frases. Comprueba los filtros y referencias antes de buscar.</p>
+        <button type="button" onClick={()=>{apply(draft.plan);set(null)}}>Editar nueva ronda</button>
+      </>:<p>No se pudo vincular otra consulta a las citas seleccionadas.</p>}
+    </div>}
+  </details>;
+}
+
 function ResearchPlan({question,apply}) {
   const [proposal,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
   const q=question.trim();
@@ -782,6 +837,13 @@ function App() {
                         se buscan las demás líneas en esas páginas. Puedes incluir
                         enlaces de esas páginas hasta sumar doce fuentes. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      {data?.pages?.length>0&&<FollowReading
+                        key={JSON.stringify([text,data.pages.map(p=>[p.snapshot,p.passages?.map(q=>q.start)])])}
+                        data={data} apply={p=>{
+                          form.current.elements.passage_queries.value=(p.passage_queries||[]).join("\n");
+                          input(p.queries.join("\n"));
+                          warn("");
+                        }}/>}
                       <ResearchPlan key={text} question={text} apply={p=>{
                         form.current.elements.passage_queries.value=(p.passage_queries||[]).join("\n");
                         input(p.queries.join("\n"));

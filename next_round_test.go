@@ -16,13 +16,13 @@ func TestFollowUpPlan(t *testing.T) {
 			t.Error("unexpected discovery", r.URL.Path)
 		}
 		leads := []nextQuestion{
-			{"nueva consulta", "Verificar condiciones", 1, "20 EUR con envío."},
-			{"NUEVA consulta", "Duplicado", 1, "20 EUR con envío."},
-			{"anterior", "Repetición", 1, "20 EUR con envío."},
-			{"otras tiendas", "Otro precio", 1, "35 EUR con envío."},
-			{"site:example.org", "No usar operadores", 2, "35 EUR con envío."},
-			{"extraviada", "Origen inventado", 99, "35 EUR con envío."},
-			{"otras condiciones", "Cita distinta", 2, "35 EUR con envío."},
+			{"", "nueva consulta", "Verificar condiciones", 1, "20 EUR con envío."},
+			{"", "NUEVA consulta", "Duplicado", 1, "20 EUR con envío."},
+			{"", "anterior", "Repetición", 1, "20 EUR con envío."},
+			{"", "otras tiendas", "Otro precio", 1, "35 EUR con envío."},
+			{"", "site:example.org", "No usar operadores", 2, "35 EUR con envío."},
+			{"", "extraviada", "Origen inventado", 99, "35 EUR con envío."},
+			{"", "otras condiciones", "Cita distinta", 2, "35 EUR con envío."},
 		}
 		if count.Load() > 1 {
 			leads = leads[3:6]

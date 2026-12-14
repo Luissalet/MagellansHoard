@@ -28,27 +28,28 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
-	SeedURLs         []string       `json:"seed_urls,omitempty"`
-	PassageQueries   []string       `json:"passage_queries,omitempty"`
-	ProductPaths     bool           `json:"product_paths,omitempty"`
-	FollowLinks      int            `json:"follow_links,omitempty"`
-	PreferPDF        bool           `json:"prefer_open_pdf,omitempty"`
-	PaperTitle       string         `json:"paper_title,omitempty"`
-	IncludeDomains   allowedDomains `json:"include_domains,omitempty"`
-	ExcludeDomains   []string       `json:"exclude_domains,omitempty"`
-	PublishedFrom    string         `json:"published_from,omitempty"`
-	CoverQueries     bool           `json:"cover_queries,omitempty"`
-	ResolveDOI       bool           `json:"resolve_doi,omitempty"`
-	ReadBudget       int            `json:"read_budget,omitempty"`
-	PublishedThrough string         `json:"published_through,omitempty"`
-	Country          string         `json:"country,omitempty"`
-	PlaceLanguage    string         `json:"place_language,omitempty"`
-	PlaceID          int            `json:"place_id,omitempty"`
-	ForecastDays     int            `json:"forecast_days,omitempty"`
-	Format           string         `json:"format,omitempty"`
-	ImageLicense     string         `json:"image_license,omitempty"`
-	MinWidth         int            `json:"min_width,omitempty"`
-	MinHeight        int            `json:"min_height,omitempty"`
+	Pinned           []pinnedPassage `json:"pinned,omitempty"`
+	SeedURLs         []string        `json:"seed_urls,omitempty"`
+	PassageQueries   []string        `json:"passage_queries,omitempty"`
+	ProductPaths     bool            `json:"product_paths,omitempty"`
+	FollowLinks      int             `json:"follow_links,omitempty"`
+	PreferPDF        bool            `json:"prefer_open_pdf,omitempty"`
+	PaperTitle       string          `json:"paper_title,omitempty"`
+	IncludeDomains   allowedDomains  `json:"include_domains,omitempty"`
+	ExcludeDomains   []string        `json:"exclude_domains,omitempty"`
+	PublishedFrom    string          `json:"published_from,omitempty"`
+	CoverQueries     bool            `json:"cover_queries,omitempty"`
+	ResolveDOI       bool            `json:"resolve_doi,omitempty"`
+	ReadBudget       int             `json:"read_budget,omitempty"`
+	PublishedThrough string          `json:"published_through,omitempty"`
+	Country          string          `json:"country,omitempty"`
+	PlaceLanguage    string          `json:"place_language,omitempty"`
+	PlaceID          int             `json:"place_id,omitempty"`
+	ForecastDays     int             `json:"forecast_days,omitempty"`
+	Format           string          `json:"format,omitempty"`
+	ImageLicense     string          `json:"image_license,omitempty"`
+	MinWidth         int             `json:"min_width,omitempty"`
+	MinHeight        int             `json:"min_height,omitempty"`
 	guest            bool
 	Postcode         string      `json:"postcode,omitempty"`
 	Province         string      `json:"province,omitempty"`

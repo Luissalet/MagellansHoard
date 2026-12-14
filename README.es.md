@@ -6,6 +6,8 @@ En un expediente, abre **Investigar a partir de esta edición**. Despliega cada 
 
 Para combinar fuentes conocidas con la búsqueda, añade hasta cinco URL HTTPS públicas en **Referencias para leer antes de los resultados**. Comparten el presupuesto de lectura y los filtros de dominio y publicación. Se comprueban aunque los buscadores fallen. La selección final depende de los pasajes encontrados. Para leer enlaces sin búsquedas públicas, pégalos en el campo principal.
 
+Tras contrastar fuentes, abre **Investigar lo que falta**. Escribe la pregunta pendiente, elige pasajes y pulsa **Proponer otra ronda**. El modelo del Hub recibe la pregunta, las búsquedas anteriores y el texto seleccionado. Revisa las citas que respaldan cada propuesta y pulsa **Editar nueva ronda** para sustituir las consultas y frases locales. Comprueba los filtros y referencias antes de buscar. Si una lectura ha caducado, vuelve a leerla.
+
 En **Contrastar**, escribe una pregunta y pulsa **Proponer búsquedas**. Revisa las consultas públicas y las frases sugeridas para localizar pasajes en las fuentes. **Usar propuesta** sustituye el contenido de ambos campos. Puedes editarlo y ajustar los filtros antes de investigar. Las sugerencias proceden del modelo de la familia y están pendientes de comprobación.
 
 Abre un enlace público directo a un CSV o TSV y elige su separador en **Leer como archivo de datos**. Pulsa **Ver filas** para recorrer los registros y comprobar la huella del archivo. **Guardar en expediente** conserva la tabla. El recuento incluye la primera fila. El lector admite archivos rectangulares UTF-8 de hasta 1 MiB y 100 000 celdas. Trata los campos como texto de terceros y evita ejecutar fórmulas. Las posiciones se refieren al texto normalizado con tabuladores.

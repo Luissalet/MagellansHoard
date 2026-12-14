@@ -98,3 +98,48 @@ func TestPolarNight(t *testing.T) {
 		t.Fatal("ambiguous times")
 	}
 }
+
+func TestPlaceFallback(t *testing.T) {
+	e := newEngine(Config{})
+	count := 0
+	e.client.Transport = placeTransport(func(r *http.Request) (*http.Response, error) {
+		count++
+		q := r.URL.Query()
+		if q.Get("countryCode") != "JP" || q.Get("count") != "3" {
+			t.Fatal(q)
+		}
+		data := "{}"
+		if q.Get("language") == "ja" && q.Get("name") == "京都市" {
+			data = `{"results":[{"id":42,"name":"京都市","country_code":"JP","timezone":"Asia/Tokyo","latitude":35,"longitude":135}]}`
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
+	})
+	req := Request{Query: "京都", Country: "JP", Limit: 3}
+	for _, tc := range []struct {
+		lang  string
+		count int
+		n     int
+	}{{"", 3, 1}, {"JA", 2, 1}, {"es", 1, 0}} {
+		count = 0
+		req.PlaceLanguage = tc.lang
+		raw, err := e.places(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := raw.(M)
+		attempts := v["attempts"].([]placeVariant)
+		if len(v["places"].([]place)) != tc.n || count != tc.count || len(attempts) != count || attempts[count-1].Language != v["place_language"] {
+			t.Fatal(tc, v)
+		}
+	}
+	if len(e.placeCalls.calls) != 6 {
+		t.Fatal(e.placeCalls.calls)
+	}
+	req.PlaceLanguage = "jp-JP"
+	if _, err := e.places(context.Background(), req); err == nil || count != 1 {
+		t.Fatal(err, count)
+	}
+	if len(placeVariants("서울", "KR", "")) != 5 || len(placeVariants("東京", "CN", "")) != 2 || len(placeVariants("Granada", "ES", "")) != 1 {
+		t.Fatal("unexpected attempts")
+	}
+}

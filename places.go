@@ -5,17 +5,22 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	_ "time/tzdata"
+	"unicode"
 )
 
 const geoRoot = "https://geocoding-api.open-meteo.com/v1/"
 const forecastRoot = "https://api.open-meteo.com/v1/forecast?"
 
 var publicName = regexp.MustCompile(`^[\pL\pM][\pL\pM .’'(),-]{1,89}$`)
+var japaneseTown = regexp.MustCompile(`^[\p{Han}\p{Hiragana}\p{Katakana}]+$`)
+var koreanTown = regexp.MustCompile(`^\p{Hangul}+$`)
+var isoLanguage = regexp.MustCompile(`^[a-zA-Z]{2}$`)
 var isoCountry = regexp.MustCompile(`^[A-Z]{2}$`)
 
 type place struct {
@@ -133,6 +138,84 @@ func (q *placeQuota) reserve(now time.Time, n int) bool {
 	}
 	return true
 }
+
+type placeVariant struct {
+	Name     string `json:"name"`
+	Language string `json:"language"`
+}
+
+// Try the original spelling first. Open-Meteo can index a local name only
+// in its own language, sometimes with the administrative suffix attached.
+func placeVariants(query, country, language string) []placeVariant {
+	var variants []placeVariant
+	add := func(name, lang string) {
+		v := placeVariant{name, lang}
+		if len(variants) < 5 && !slices.Contains(variants, v) && publicName.MatchString(name) {
+			variants = append(variants, v)
+		}
+	}
+	if language != "" {
+		add(query, language)
+	} else {
+		add(query, "es")
+		for _, c := range query {
+			switch {
+			case unicode.In(c, unicode.Hiragana, unicode.Katakana):
+				add(query, "ja")
+			case unicode.Is(unicode.Han, c):
+				if country != "JP" {
+					add(query, "zh")
+				}
+				if country == "" || country == "JP" {
+					add(query, "ja")
+				}
+			case unicode.Is(unicode.Hangul, c):
+				add(query, "ko")
+			case unicode.Is(unicode.Greek, c):
+				add(query, "el")
+			case unicode.Is(unicode.Cyrillic, c):
+				if country == "UA" || country == "" {
+					add(query, "uk")
+				}
+				add(query, "ru")
+			case unicode.Is(unicode.Arabic, c):
+				if country == "IR" {
+					add(query, "fa")
+				} else {
+					add(query, "ar")
+				}
+			case unicode.Is(unicode.Hebrew, c):
+				add(query, "he")
+			case unicode.Is(unicode.Thai, c):
+				add(query, "th")
+			case unicode.Is(unicode.Devanagari, c):
+				add(query, "hi")
+			default:
+				continue
+			}
+			break
+		}
+	}
+	for _, v := range variants {
+		switch v.Language {
+		case "ja":
+			if (country == "" || country == "JP") && japaneseTown.MatchString(query) && !strings.HasSuffix(query, "市") {
+				add(query+"市", "ja")
+				if !strings.HasSuffix(query, "都") {
+					add(query+"都", "ja")
+				}
+			}
+		case "ko":
+			if (country == "" || country == "KR") && koreanTown.MatchString(query) && !strings.HasSuffix(query, "시") {
+				for _, ending := range []string{"시", "특별시", "광역시"} {
+					add(query+ending, "ko")
+				}
+			}
+		}
+	}
+	return variants
+}
+
 func (e *Engine) places(ctx context.Context, r Request) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 14*time.Second)
 	defer cancel()
@@ -142,7 +225,16 @@ func (e *Engine) places(ctx context.Context, r Request) (any, error) {
 		return nil, fmt.Errorf("provide one public place name or place_id, optional two-letter country")
 	}
 	result := M{"attribution": "Open-Meteo and GeoNames (CC BY 4.0)", "source": "https://open-meteo.com/", "geodata": "https://www.geonames.org/", "license": "https://creativecommons.org/licenses/by/4.0/"}
+	language := strings.TrimSpace(r.PlaceLanguage)
+	if language != "" && !isoLanguage.MatchString(language) {
+		return nil, fmt.Errorf("use a two-letter place_language")
+	}
+	language = strings.ToLower(language)
 	params := url.Values{"language": {"es"}}
+	if language != "" {
+		params.Set("language", language)
+	}
+	result["place_language"] = params.Get("language")
 	if r.PlaceID == 0 {
 		if !publicName.MatchString(query) || r.Limit < 0 || r.Limit > 12 || r.ForecastDays != 0 {
 			return nil, fmt.Errorf("use a public town name and limit 1–12, then select an ID for forecasts")
@@ -150,34 +242,46 @@ func (e *Engine) places(ctx context.Context, r Request) (any, error) {
 		if r.Limit == 0 {
 			r.Limit = 8
 		}
-		params.Set("name", query)
+
 		params.Set("count", strconv.Itoa(r.Limit))
 		if country != "" {
 			params.Set("countryCode", country)
 		}
-		link := geoRoot + "search?" + params.Encode()
-		var data struct{ Results []place }
-		if !e.placeCalls.reserve(time.Now(), 1) {
-			return nil, fmt.Errorf("place lookup limit reached")
-		}
-		if err := e.json(ctx, link, "", "", &data); err != nil {
-			return nil, fmt.Errorf("place lookup unavailable: %w", err)
-		}
-		places := []place{}
-		seen := map[int]bool{}
-		for _, p := range data.Results {
-			if !p.valid() || seen[p.ID] || country != "" && p.Code != country {
-				continue
+		var attempts []placeVariant
+		for _, candidate := range placeVariants(query, country, language) {
+			params.Set("name", candidate.Name)
+			params.Set("language", candidate.Language)
+			attempts = append(attempts, candidate)
+			link := geoRoot + "search?" + params.Encode()
+			var data struct{ Results []place }
+			if !e.placeCalls.reserve(time.Now(), 1) {
+				return nil, fmt.Errorf("place lookup limit reached")
 			}
-			seen[p.ID] = true
-			places = append(places, p)
-			if len(places) == r.Limit {
+			if err := e.json(ctx, link, "", "", &data); err != nil {
+				return nil, fmt.Errorf("place lookup unavailable: %w", err)
+			}
+			places := []place{}
+			seen := map[int]bool{}
+			for _, p := range data.Results {
+				if !p.valid() || seen[p.ID] || country != "" && p.Code != country {
+					continue
+				}
+				seen[p.ID] = true
+				places = append(places, p)
+				if len(places) == r.Limit {
+					break
+				}
+			}
+			result["places"] = places
+			result["lookup_url"] = link
+			result["checked_at"] = time.Now().UTC().Format(time.RFC3339)
+
+			result["attempts"] = attempts
+			result["place_language"] = candidate.Language
+			if len(places) > 0 {
 				break
 			}
 		}
-		result["places"] = places
-		result["lookup_url"] = link
-		result["checked_at"] = time.Now().UTC().Format(time.RFC3339)
 		return result, nil
 	}
 	if r.ForecastDays == 0 {

@@ -39,6 +39,7 @@ type Request struct {
 	ReadBudget       int            `json:"read_budget,omitempty"`
 	PublishedThrough string         `json:"published_through,omitempty"`
 	Country          string         `json:"country,omitempty"`
+	PlaceLanguage    string         `json:"place_language,omitempty"`
 	PlaceID          int            `json:"place_id,omitempty"`
 	ForecastDays     int            `json:"forecast_days,omitempty"`
 	Format           string         `json:"format,omitempty"`

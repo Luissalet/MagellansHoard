@@ -58,13 +58,15 @@ export function Places({api}){
     <h1>Lugares y tiempo</h1>
     <p>Busca una localidad y elige el lugar para consultar su previsión. Usa solo nombres públicos.</p>
     <form onSubmit={e=>{ e.preventDefault();const f=new FormData(e.currentTarget);
-      lookup({query:f.get("query"),country:f.get("country")}); }}>
+      lookup({query:f.get("query"),country:f.get("country"),place_language:f.get("place_language")}); }}>
       <label>Localidad<input required disabled={busy} minLength="2" maxLength="90" name="query" placeholder="Lisboa"/></label>
       <label>País opcional<input name="country" disabled={busy} placeholder="PT" pattern="[a-zA-Z]{2}" maxLength="2"/></label>
+      <label>Idioma del nombre<input name="place_language" disabled={busy} placeholder="Auto (ja, en…)" pattern="[a-zA-Z]{2}" maxLength="2" size="14"/></label>
       <button className="primary" disabled={busy}>Buscar lugares</button>
     </form>
     {busy&&<p role="status">Consultando…</p>}
     {error&&<p role="alert">{error}</p>}
+    {results?.attempts?.length>0&&<p className="placeNote" style={{overflowWrap:"anywhere"}}>Consultas realizadas · {results.attempts.map(a=>a.name+" ("+a.language+")").join(" → ")}</p>}
     {results?.places.length===0&&<p role="status">Sin coincidencias. Comprueba el nombre y el país.</p>}
     {results?.places.length>0&&<div className="placeGrid">
       <div>
@@ -74,7 +76,7 @@ export function Places({api}){
           </select>
         </label>
         {results.places.map(p=><button type="button" className="placeChoice" key={p.id} disabled={busy}
-            aria-pressed={p.id===data?.place.id} onClick={()=>lookup({place_id:p.id,country:p.country_code,forecast_days:days})}>
+            aria-pressed={p.id===data?.place.id} onClick={()=>lookup({place_id:p.id,country:p.country_code,place_language:results.place_language,forecast_days:days})}>
           <MapPin/><span><strong>{p.name}</strong>
           <small>{[p.admin2,p.admin1,p.country].filter(Boolean).join(" · ")}</small>
           <small>{p.feature_code} · {p.latitude.toFixed(3)}, {p.longitude.toFixed(3)}</small></span>
@@ -83,6 +85,6 @@ export function Places({api}){
       {data && <Days data={data}/>}
     </div>}
     <footer><Source url="https://open-meteo.com/">Open-Meteo</Source> · <Source url="https://www.geonames.org/">GeoNames</Source> · <Source url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Source>
-    {results&&<> · <Source url={results.lookup_url}>Consulta original</Source></>}</footer>
+    {results&&<> · <Source url={results.lookup_url}>Consulta al proveedor</Source></>}</footer>
   </section>
 }

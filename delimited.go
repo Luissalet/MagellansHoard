@@ -92,7 +92,12 @@ func (e *Engine) fileTable(ctx context.Context, r Request) (Page, error) {
 		return p, fmt.Errorf("table file hash mismatch")
 	}
 	p = Page{URL: r.URL, Final: file.Final, Title: clip(file.Filename, 300), At: time.Now().Unix(), Status: file.Status}
-	if err = parseDelimited(raw, r.Value, &p); err != nil {
+	if r.Value == "json" {
+		err = parseJSONTable(raw, r.Target, &p)
+	} else {
+		err = parseDelimited(raw, r.Value, &p)
+	}
+	if err != nil {
 		return Page{}, err
 	}
 	e.remember(&p)
@@ -108,15 +113,18 @@ func (e *Engine) tableWindow(ctx context.Context, r Request) (any, error) {
 	}
 	var p Page
 	var err error
+	if r.Target != "" && (r.Value != "json" || r.Revision != "") {
+		return nil, fmt.Errorf("target requires a new JSON table")
+	}
 	if r.Revision != "" {
 		if r.Value != "" {
 			return nil, fmt.Errorf("omit value for a saved table")
 		}
 		p, err = e.snapshot(r.Revision, r.URL)
-	} else if _, ok := separators[r.Value]; ok {
+	} else if _, ok := separators[r.Value]; ok || r.Value == "json" {
 		p, err = e.fileTable(ctx, r)
 	} else {
-		return nil, fmt.Errorf("use value csv, tsv or semicolon, or revision for a captured table")
+		return nil, fmt.Errorf("use value csv, tsv, json or semicolon, or revision for a captured table")
 	}
 	if err != nil {
 		return nil, err

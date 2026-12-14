@@ -18,6 +18,8 @@ En **Contrastar**, escribe una pregunta y pulsa **Proponer búsquedas**. Revisa 
 
 Abre un enlace público directo a un CSV o TSV y elige su separador en **Leer como archivo de datos**. Pulsa **Ver filas** para recorrer los registros y comprobar la huella del archivo. **Guardar en expediente** conserva la tabla. El recuento incluye la primera fila. El lector admite archivos rectangulares UTF-8 de hasta 1 MiB y 100 000 celdas. Trata los campos como texto de terceros y evita ejecutar fórmulas. Las posiciones se refieren al texto normalizado con tabuladores.
 
+Para una lista pública de registros JSON, elige **Leer como archivo de datos** y **Leer registros JSON**. Deja la ruta vacía si la lista está en la raíz o escribe un JSON Pointer como `/items` o `/1`. La primera fila muestra los nombres de campo ordenados. Cada celda conserva el valor JSON compacto, incluidas las comillas de texto, las estructuras anidadas y null. Una celda vacía indica un campo ausente.
+
 En **Contrastar**, escribe las búsquedas en la caja principal y, si conviene, hasta cinco frases distintas para localizar en las fuentes. Estas frases se aplican localmente para seleccionar pasajes. Con enlaces directos, añade las frases en la caja principal. El archivo temporal conserva hasta 128 lecturas o 96 MiB de datos serializados. Las capturas con imagen salen del archivo como máximo tras 32 entradas nuevas. Guarda un expediente si quieres conservar pruebas.
 
 En una lectura PDF, abre **Ver página del PDF**, elige una página y pulsa **Mostrar página**. Coteja gráficas, tablas y notación matemática con la página original. El lector vuelve a descargar el documento público por HTTPS y verifica su SHA-256 antes de generar la imagen con Kafka.

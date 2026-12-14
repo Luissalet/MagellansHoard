@@ -16,6 +16,8 @@ In **Contrastar**, select **Desglosar los datos que comprobar** before planning 
 
 In **Contrastar**, enter one question and choose **Proponer búsquedas**. Review the public queries and the phrases suggested for locating passages within the sources. **Usar propuesta** replaces the two input fields. Edit the text and filters before starting research. Suggestions come from the family model and have not been verified.
 
+For a public JSON array of records, select **Leer como archivo de datos** and **Leer registros JSON**. Leave the path empty for the root array or enter a JSON Pointer such as `/items` or `/1`. The first row contains sorted field names. Cells retain compact JSON, including string quotes, nested values and null. Empty cells indicate missing fields.
+
 Open a direct public CSV or TSV address and choose **Leer como archivo de datos** with the correct separator. Use **Ver filas** to page through records and check the file hash. **Guardar en expediente** preserves the table. The first row is included in the count. The reader accepts rectangular UTF-8 files up to 1 MiB and 100,000 cells. Treat fields as untrusted text. Offsets refer to normalized tab-separated text.
 
 In **Contrastar**, enter search queries in the main box and optionally specify up to five different phrases to find within the sources. The phrases are used locally to select passages. With direct URLs, include the phrases in the main box instead. The temporary archive holds up to 128 readings or 96 MiB of serialized data. Images leave this archive after 32 newer entries at the latest. Save a case to keep evidence.

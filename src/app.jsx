@@ -361,6 +361,7 @@ function ResearchPlan({question,apply}) {
 }
 
 function TableReader({view,rules,openCapture}) {
+  const [pointer,choose]=useState("");
   const [windowData,show]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
   async function load(row=0,column=0) {
     wait(true);warn("");
@@ -372,7 +373,12 @@ function TableReader({view,rules,openCapture}) {
   }
   if(!view.table) return <details>
     <summary>Leer como archivo de datos</summary>
-    <p>Descarga directa · UTF-8 · hasta 1 MiB. Elige el separador del archivo.</p>
+    <p>Descarga directa · UTF-8 · hasta 1 MiB. Elige el formato.</p>
+    <label>Ruta JSON Pointer (opcional)
+      <input maxLength={512} placeholder="/items o /1" value={pointer} onChange={e=>choose(e.target.value)}/>
+    </label>
+    <button type="button" onClick={()=>openCapture("json",pointer)}>Leer registros JSON</button>
+    <p>La ruta debe apuntar a una lista de objetos. Déjala vacía si el archivo empieza por la lista.</p>
     <div className="runbar">
       {[["csv","CSV con comas"],["semicolon","CSV con punto y coma"],["tsv","TSV"]].map(([value,label])=>
         <button type="button" key={value} onClick={()=>openCapture(value)}>{label}</button>)}
@@ -380,6 +386,7 @@ function TableReader({view,rules,openCapture}) {
   </details>;
   const w=windowData;
   return <section>
+    {view.document_format==="json"&&<p style={{overflowWrap:"anywhere"}}>JSON · {view.table.json_pointer||"raíz"} · La primera fila contiene los campos ordenados. Los textos conservan las comillas. Una celda vacía indica un campo ausente.</p>}
     <p>Tabla · {view.table.count} filas · {view.table.columns} columnas
       {view.table.windows>0&&<> · {view.table.windows} vistas consecutivas</>}</p>
     {view.file_sha256&&<small style={{overflowWrap:"anywhere"}}>SHA-256 · {view.file_sha256}</small>}
@@ -1464,7 +1471,7 @@ function App() {
                             {view.error && <p>{view.error}</p>}
                             {view.url?.startsWith("https://")&&(!view.table||view.snapshot)&&
                               <TableReader key={view.url+"-"+view.snapshot} view={view} rules={sourceRules}
-                                openCapture={value=>run("Leyendo tabla",()=>api("table",{url:view.url,value,...sourceRules}),v=>read(v.capture))}/>}
+                                openCapture={(value,target)=>run("Leyendo tabla",()=>api("table",{url:view.url,value,target,...sourceRules}),v=>read(v.capture))}/>}
 
                             {(view.added || view.removed) && (
                               <details open>

@@ -14,6 +14,7 @@ type CellSpan struct {
 	Down   int `json:"down"`
 }
 type TableData struct {
+	JSONPointer     string     `json:"json_pointer,omitempty"`
 	Windows         int        `json:"windows,omitempty"`
 	Role            string     `json:"role,omitempty"`
 	DeclaredColumns int        `json:"declared_columns,omitempty"`

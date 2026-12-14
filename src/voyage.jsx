@@ -251,7 +251,8 @@ export function Voyage({
           });
       }
       set(next);
-      if (op !== "observe") filter("");
+      if (next.control_terms) filter(next.control_terms);
+      else if (op !== "observe") filter("");
     } catch (e) {
       warn(
         op === "resume" || op === "inspect"
@@ -1231,10 +1232,11 @@ export function Voyage({
                   onChange={(e) => filter(e.target.value)}
                 />
                 <button disabled={busy}>Buscar</button>
+                <button type="button" disabled={busy||!controls.trim()} onClick={()=>run("observe",{query:controls,rank_controls:true})}>Por relevancia</button>
                 <button type="button" disabled={busy} onClick={()=>{filter("");run("observe",{value:"focus"});}}>Ver foco</button>
               </form>
               <small>
-                {state.total} {state.total === 1 ? "control" : "controles"} ·
+                {state.total} {state.total === 1 ? "control" : "controles"} · {state.control_terms && "Por relevancia · "}
                 Sesión temporal
               </small>
               {state.items.map((i) => (
@@ -1340,7 +1342,8 @@ export function Voyage({
                   disabled={busy}
                   onClick={() =>
                     run("observe", {
-                      query: controls,
+                      query: state.control_terms||controls,
+                      rank_controls:!!state.control_terms,
                       offset: state.offset - 45,
                     })
                   }
@@ -1353,7 +1356,8 @@ export function Voyage({
                   disabled={busy}
                   onClick={() =>
                     run("observe", {
-                      query: controls,
+                      query: state.control_terms||controls,
+                      rank_controls:!!state.control_terms,
                       offset: state.offset + 45,
                     })
                   }

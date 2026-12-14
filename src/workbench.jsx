@@ -85,6 +85,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
               limit: Number(f.get("alternatives")),
               query: f.get("goal"),
               value: f.get("filter"),
+              rank_controls: f.has("rank_controls"),
               target: f.has("vision") ? "vision" : "",
             });
           }}
@@ -102,6 +103,9 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
             aria-label="Filtrar controles del objetivo"
             placeholder="Filtrar controles (opcional)"
           />
+          <label>
+            <input name="rank_controls" type="checkbox" /> Ordenar por términos del filtro
+          </label>
           <label>
             <input name="vision" type="checkbox" /> Incluir captura
           </label>

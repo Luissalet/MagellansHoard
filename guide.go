@@ -26,7 +26,7 @@ func (e *Engine) guide(ctx context.Context, r Request) (any, error) {
 	vision := r.Target == "vision"
 	// This operation is distinct from observe so a shared account reading
 	// grant cannot send page data to a model.
-	view, err := e.browsers.run(ctx, Request{Op: "guide", Session: r.Session, Image: vision || r.Image, Query: r.Value, Offset: r.Offset, Target: r.Target})
+	view, err := e.browsers.run(ctx, Request{Op: "guide", Session: r.Session, Image: vision || r.Image, Query: r.Value, Offset: r.Offset, Target: r.Target, RankControls: r.RankControls})
 	if err != nil {
 		return nil, err
 	}

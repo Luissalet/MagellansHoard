@@ -337,6 +337,12 @@ func (f *fleet) run(ctx context.Context, r Request) (M, error) {
 }
 
 func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
+	if r.RankControls && r.Op != "guide" && r.Op != "observe" {
+		return nil, fmt.Errorf("rank_controls requires observe or guide")
+	}
+	if r.RankControls && (r.Offset < 0 || (r.Op == "observe" && (len(r.Query) > 300 || r.Value == "focus"))) {
+		return nil, fmt.Errorf("provide up to 300 bytes of control terms without focus mode")
+	}
 	if r.Op == "guide_check" {
 		return nil, fmt.Errorf("internal browser operation")
 	}

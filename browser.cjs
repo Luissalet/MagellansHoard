@@ -243,7 +243,7 @@ async function screenshot() {
   return page.screenshot({ type: "jpeg", quality: 76, timeout: 6000 });
 }
 // Keep exact node identities outside of markup. No selector or code from a caller.
-function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, keyAction }) {
+function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, keyAction, rankControls }) {
   const clean = (s) =>
     String(s || "")
       .replace(/\s+/g, " ")
@@ -329,6 +329,22 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
   const selector =
     "ul,ol,[role=list],a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=menuitem],[role=combobox],[role=option],[role=slider],[role=spinbutton],[role=treeitem],[role=radio],[role=switch],[role=menuitemcheckbox],[role=menuitemradio],[role=listbox],[role=gridcell][tabindex],td[tabindex],th[tabindex],[contenteditable=true]";
   let total = 0;
+  // Match terms locally, before paging. Preserve DOM order on a tie.
+  const fold = s => s.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+  const terms = rankControls ? [...new Set(fold(query).match(/[\p{L}\p{N}]+/gu)||[])] : [];
+  if (rankControls && (!terms.length || terms.length>12))
+    throw Error("Escribe de uno a doce términos para ordenar controles.");
+  const ranked = [];
+  function scoreFor(name, href) {
+    const label=fold(name), path=fold((href||"").split(/[?#]/)[0].replace(/^https:\/\/[^/]+/,""));
+    const words=new Set(label.match(/[\p{L}\p{N}]+/gu)||[]);
+    let count=0, quality=0;
+    for(const word of terms) {
+      const match=words.has(word)?4:label.includes(word)?2:path.includes(word)?1:0;
+      if(match){ count++; quality+=match; }
+    }
+    return count*100+quality;
+  }
   function collect(root) {
     for (const n of root.querySelectorAll("*")) {
       if (n.shadowRoot) collect(n.shadowRoot);
@@ -350,12 +366,21 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
         n.href.startsWith("https://")
           ? n.href.slice(0, 450)
           : undefined;
+      if (rankControls) {
+        const score=scoreFor(name,href);
+        if(score) ranked.push({n,score:score-(["ul","ol","list"].includes(role)?1:0)});
+        continue;
+      }
       if (
         query &&
         !(name + " " + (legacy_name || "") + " " + role + " " + (href || "")).toLowerCase().includes(query)
       )
         continue;
       if (total++ < offset || nodes.length >= 45) continue;
+      push(n, description, role, rect, href);
+    }
+  }
+  function push(n,description,role,rect,href,control_score) {
       const options =
         n.localName === "select"
           ? Array.from(n.options)
@@ -367,6 +392,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
         role,
         ...description,
         ...keyboardState(n),
+        control_score,
         href,
         options,
         box,
@@ -383,9 +409,17 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
           rect.left < innerWidth,
       });
       nodes.push(n);
-    }
   }
   collect(document);
+  if (rankControls) {
+    total=ranked.length;
+    ranked.sort((a,b)=>b.score-a.score);
+    for(const {n,score} of ranked.slice(offset,offset+45)){
+      const href=n.localName==="a" && typeof n.href==="string" && n.href.startsWith("https://")
+        ? n.href.slice(0,450) : undefined;
+      push(n,describe(n),roleOf(n),n.getBoundingClientRect(),href,score);
+    }
+  }
   const raw = document.body?.innerText || "";
   const lines = raw
     .slice(0, 1000000)
@@ -393,6 +427,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
     .map((x) => x.trim())
     .filter(Boolean);
   const full = (
+    rankControls ? lines.filter(s=>{const line=fold(s);return terms.some(term=>line.includes(term))}) :
     query ? lines.filter((s) => s.toLowerCase().includes(query)) : lines
   ).join("\n");
   let end = textOffset + 4600;
@@ -401,6 +436,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
     nodes,
     activeNodes:Object.fromEntries(nodes.map((n,i)=>[i,activeNode(n)]).filter(([,v])=>v)),
     summary: {
+      control_terms: rankControls ? query : undefined,
       contextText: protect ? raw.slice(0, 1000000) : undefined,
       total,
       items,
@@ -428,6 +464,7 @@ async function observe(r, expectedTable) {
   const group = await frame.evaluateHandle(scan, {
     focusOnly: r.op==="observe"&&r.value==="focus",
     protect: r.op === "guide" || r.protect,
+    rankControls:!!r.rank_controls,
     query,
     offset,
     textOffset: Math.max(0, r.text_offset || 0),
@@ -950,6 +987,7 @@ async function guideControl(r, review = false) {
   const current = await observe({
     op: "observe",
     query: previousView.intent.query,
+    rank_controls: previousView.intent.rank_controls,
     offset: previousView.intent.offset,
     protect: true,
     delta: true,
@@ -1021,6 +1059,7 @@ async function act(r) {
     case "guide": {
       const view = await observe({ ...r, delta: false });
       previousView.intent = {
+        rank_controls:r.rank_controls,
         query: r.query,
         offset: r.offset,
       };

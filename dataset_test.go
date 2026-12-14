@@ -58,3 +58,15 @@ func TestTimelineRetention(t *testing.T) {
 		t.Fatal("mixed tabs")
 	}
 }
+
+func TestVirtualGrid(t *testing.T) {
+	var p Page
+	d := TableData{Role: "grid", Revision: "v1", Count: 1, Columns: 1, Rows: [][]string{{"Paris"}}, RowIndices: []int{46}, ColumnIndices: [][]int{{4}}, Partial: true}
+	if err := attachTable(&p, d); err != nil || !p.Trimmed || p.Table.RowIndices[0] != 46 || p.Warning == "" {
+		t.Fatal(p, err)
+	}
+	d.ColumnIndices = [][]int{{2, 4}}
+	if err := attachTable(&p, d); err == nil {
+		t.Fatal("mismatched columns")
+	}
+}

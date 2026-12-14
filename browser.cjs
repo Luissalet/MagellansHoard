@@ -1,3 +1,4 @@
+const {extractTables}=require("./tables.cjs");
 const {structuredPage}=require("./structured.cjs");
 const metrics = require("./metrics.cjs");
 const bench = require("./workbench.cjs");
@@ -543,107 +544,7 @@ async function observe(r) {
     throw Error("Extract the public table and provide its revision first");
   if (r.op === "extract" || r.op === "table" || r.op === "dataset") {
     const data = await frame.evaluate(
-      async ({ table, row, column, single, archive }) => {
-        let dataset;
-        const all = [...document.querySelectorAll("table")];
-        if (single && !all[table]) throw Error("Table not found");
-        const descriptions = [],
-          tables = [];
-        const headers = [...document.querySelectorAll("h1,h2,h3")];
-        const headings = headers
-          .slice(0, 80)
-          .map((n) => n.innerText.slice(0, 240));
-        const revisions = [];
-        for (const [index, t] of all.entries()) {
-          if (single ? index !== table : index >= 3) continue;
-          const rows = Array.from(t.rows);
-          const cols = rows.reduce((n, r) => Math.max(n, r.cells.length), 0);
-          const start = single ? row : 0,
-            col = single ? column : 0;
-          const end = Math.min(rows.length, start + (single ? 50 : 40)),
-            right = Math.min(cols, col + 12);
-          const shortened = [];
-          const values = rows.slice(start, end).map((tr, i) =>
-            Array.from(tr.cells)
-              .slice(col, right)
-              .map((cell, j) => {
-                const text = cell.innerText.trim();
-                if (text.length > 500) shortened.push([i + start, j + col]);
-                return text.slice(0, 500);
-              }),
-          );
-          descriptions.push({
-            index,
-            caption: t.caption?.innerText.slice(0, 200) || "",
-            rows: rows.length,
-            columns: cols,
-            declared_rows: t.getAttribute("aria-rowcount"),
-            row: start,
-            column: col,
-            next_row: end < rows.length ? end : null,
-            next_column: right < cols ? right : null,
-            truncated_cells: shortened,
-            spans: !!t.querySelector("[rowspan],[colspan]"),
-            headers: Array.from(t.rows[0]?.cells || [])
-              .slice(col, right)
-              .map((c) => c.innerText.slice(0, 200)),
-          });
-          tables.push(values);
-          const cells = rows.map((r) =>
-            Array.from(r.cells, (c) => c.innerText),
-          );
-          const spans = [];
-          rows.forEach((tr, row) =>
-            Array.from(tr.cells).forEach((cell, column) => {
-              if (cell.colSpan !== 1 || cell.rowSpan !== 1)
-                spans.push({
-                  row,
-                  column,
-                  across: cell.colSpan,
-                  down: cell.rowSpan,
-                });
-            }),
-          );
-          const record = {
-            index,
-            caption: t.caption?.innerText || "",
-            count: rows.length,
-            columns: cols,
-            header_rows:
-              t.tHead?.rows.length ||
-              (rows[0]?.cells.length &&
-              Array.from(rows[0].cells).every((c) => c.tagName === "TH")
-                ? 1
-                : 0),
-            foot_rows: t.tFoot?.rows.length || 0,
-            declared: Number(t.getAttribute("aria-rowcount")) || 0,
-            spans,
-            rows: cells,
-          };
-          const bytes = new TextEncoder().encode(
-            JSON.stringify([location.href, record]),
-          );
-          if (archive) {
-            if (bytes.length > 1048576 || rows.length * cols > 100000)
-              throw Error("Use table windows for a large table");
-            dataset = record;
-          }
-          revisions.push(crypto.subtle.digest("SHA-256", bytes));
-        }
-        for (const [i, raw] of (await Promise.all(revisions)).entries()) {
-          descriptions[i].revision = Array.from(new Uint8Array(raw), (v) =>
-            v.toString(16).padStart(2, "0"),
-          ).join("");
-        }
-        return {
-          headings,
-          heading_count: headers.length,
-          tables,
-          dataset,
-          table_info: descriptions,
-          table_count: all.length,
-        };
-      },
+      extractTables,
       {
         table: Math.max(0, r.table || 0),
         row: Math.max(0, r.row || 0),

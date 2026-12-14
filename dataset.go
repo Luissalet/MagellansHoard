@@ -14,16 +14,21 @@ type CellSpan struct {
 	Down   int `json:"down"`
 }
 type TableData struct {
-	Index      int        `json:"index"`
-	Caption    string     `json:"caption"`
-	Revision   string     `json:"revision"`
-	Count      int        `json:"count"`
-	Columns    int        `json:"columns"`
-	HeaderRows int        `json:"header_rows"`
-	FootRows   int        `json:"foot_rows"`
-	Declared   int        `json:"declared"`
-	Spans      []CellSpan `json:"spans,omitempty"`
-	Rows       [][]string `json:"rows,omitempty"`
+	Role            string     `json:"role,omitempty"`
+	DeclaredColumns int        `json:"declared_columns,omitempty"`
+	RowIndices      []int      `json:"row_indices,omitempty"`
+	ColumnIndices   [][]int    `json:"column_indices,omitempty"`
+	Partial         bool       `json:"partial,omitempty"`
+	Index           int        `json:"index"`
+	Caption         string     `json:"caption"`
+	Revision        string     `json:"revision"`
+	Count           int        `json:"count"`
+	Columns         int        `json:"columns"`
+	HeaderRows      int        `json:"header_rows"`
+	FootRows        int        `json:"foot_rows"`
+	Declared        int        `json:"declared"`
+	Spans           []CellSpan `json:"spans,omitempty"`
+	Rows            [][]string `json:"rows,omitempty"`
 }
 
 func (p *Page) tableSummary() {
@@ -32,6 +37,8 @@ func (p *Page) tableSummary() {
 	}
 	summary := *p.Table
 	summary.Rows = nil
+	summary.RowIndices = nil
+	summary.ColumnIndices = nil
 	summary.Spans = nil
 	p.Table = &summary
 }
@@ -47,7 +54,13 @@ func attachTable(p *Page, raw any) error {
 	if t.Columns < 1 || t.Columns > 100000/len(t.Rows) || t.HeaderRows < 0 || t.FootRows < 0 || t.HeaderRows+t.FootRows > t.Count {
 		return fmt.Errorf("invalid table dimensions")
 	}
-	for _, row := range t.Rows {
+	if len(t.RowIndices) > 0 && len(t.RowIndices) != t.Count || len(t.ColumnIndices) > 0 && len(t.ColumnIndices) != t.Count {
+		return fmt.Errorf("invalid logical row count")
+	}
+	for i, row := range t.Rows {
+		if len(t.ColumnIndices) > 0 && len(t.ColumnIndices[i]) != len(row) {
+			return fmt.Errorf("invalid logical column count")
+		}
 		if len(row) > t.Columns {
 			return fmt.Errorf("invalid row width")
 		}
@@ -68,9 +81,9 @@ func attachTable(p *Page, raw any) error {
 	if t.Caption != "" {
 		p.Title = t.Caption
 	}
-	if t.Declared > t.Count || t.Declared < 0 {
+	if t.Partial || t.Declared > t.Count || t.Declared < 0 || t.DeclaredColumns > t.Columns || t.DeclaredColumns < 0 {
 		p.Trimmed = true
-		p.Warning = "El sitio puede tener más filas que las presentes en el documento."
+		p.Warning = "La tabla puede tener filas o columnas ausentes en esta vista."
 	}
 	return nil
 }
@@ -100,7 +113,19 @@ func (e *Engine) tableTransfer(c *dossier, r Request) (transfer, error) {
 			role = "footer"
 		}
 		row := M{"source_url": s.Final, "table_index": t.Index, "table_sha256": t.Revision, "row_index": i, "row_role": role, "caption": t.Caption}
+		if t.Role != "" {
+			row["table_role"] = t.Role
+		}
+		if len(t.RowIndices) > i && t.RowIndices[i] > 0 {
+			row["aria_rowindex"] = t.RowIndices[i]
+		}
+		if check.Trimmed {
+			row["partial_table"] = true
+		}
 		for j := 0; j < t.Columns; j++ {
+			if len(t.ColumnIndices) > i && len(t.ColumnIndices[i]) > j && t.ColumnIndices[i][j] > 0 {
+				row[fmt.Sprintf("aria_colindex_%d", j+1)] = t.ColumnIndices[i][j]
+			}
 			key := fmt.Sprintf("column_%d", j+1)
 			row[key] = nil
 			if j < len(line) {

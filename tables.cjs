@@ -1,0 +1,93 @@
+// Runs in the selected document. Preserve native table indices and append
+// non-native ARIA grids. Window addresses always use DOM order, never a
+// provider's logical index, which may have gaps in virtualized views.
+async function extractTables({table,row,column,single,archive}) {
+  const selector='table,[role="grid"],[role="treegrid"],[role="table"]';
+  const native=[...document.querySelectorAll("table")];
+  const all=native.concat([...document.querySelectorAll(selector)].filter(t=>t.tagName!=="TABLE"));
+  if(single && !all[table]) throw Error("Table not found");
+  const headers=[...document.querySelectorAll("h1,h2,h3")];
+  const data={headings:headers.slice(0,80).map(n=>n.innerText.slice(0,240)),heading_count:headers.length,
+    tables:[],table_info:[],table_count:all.length};
+  const positive=(node,name)=>{
+    const value=Number(node.getAttribute(name));
+    return Number.isSafeInteger(value)&&value>0&&value<=2147483647?value:0;
+  };
+  const declared=(node,name)=>node.getAttribute(name)==="-1"?-1:positive(node,name);
+  const ownRows=t=>[...t.querySelectorAll('[role="row"]')].filter(tr=>tr.closest(selector)===t);
+  const ownCells=(t,tr)=>[...tr.querySelectorAll('[role="cell"],[role="gridcell"],[role="columnheader"],[role="rowheader"]')]
+    .filter(c=>c.closest('[role="row"]')===tr && c.closest(selector)===t);
+  const text=c=>c.innerText??c.textContent??"";
+  for(const [index,t] of all.entries()){
+    if(single?index!==table:index>=3) continue;
+    const nativeTable=index<native.length;
+    const role=t.getAttribute("role");
+    const kind=["table","grid","treegrid"].includes(role)?role:"";
+    const rows=nativeTable?Array.from(t.rows):ownRows(t);
+    const cells=rows.map(tr=>nativeTable?Array.from(tr.cells):ownCells(t,tr));
+    const cols=cells.reduce((max,line)=>Math.max(max,line.length),0);
+    const start=single?row:0, col=single?column:0;
+    const end=Math.min(rows.length,start+(single?50:40)), right=Math.min(cols,col+12);
+    const spans=[],shortened=[];
+    const rowIndices=rows.map(tr=>positive(tr,"aria-rowindex"));
+    const columnIndices=[];
+    let partial=!!t.getAttribute("aria-owns");
+    const declaredRows=declared(t,"aria-rowcount"), declaredCols=declared(t,"aria-colcount");
+    if((declaredRows && declaredRows!==rows.length)||(declaredCols && declaredCols!==cols)) partial=true;
+    const rowNumbers=rowIndices.some(Boolean);
+    const values=cells.map((line,i)=>{
+      const tr=rows[i];
+      if((rowNumbers&&rowIndices[i]!==i+1)||tr.hasAttribute("aria-owns")) partial=true;
+      const first=positive(tr,"aria-colindex");
+      let expected=1;
+      const indices=[];
+      const values=line.map((c,j)=>{
+        const across=nativeTable?c.colSpan:positive(c,"aria-colspan")||1;
+        const down=nativeTable?c.rowSpan:positive(c,"aria-rowspan")||1;
+        if(across!==1 || down!==1) spans.push({row:i,column:j,across,down});
+        const logical=positive(c,"aria-colindex")||(first?first+expected-1:0);
+        if(logical&&logical!==expected) partial=true;
+        indices.push(logical);
+        expected+=across;
+        return text(c);
+      });
+      if(indices.some(Boolean)&&indices.some(n=>!n)) partial=true;
+      if(declaredCols>0&&expected-1<declaredCols) partial=true;
+      columnIndices.push(indices);
+      return values;
+    });
+    const caption=t.caption?.innerText || (t.getAttribute("aria-label")||"").slice(0,500) ||
+      (t.getAttribute("aria-labelledby")||"").split(/\s+/).slice(0,8)
+        .map(id=>id&&document.getElementById(id)?.innerText||"").join(" ").trim().slice(0,500);
+    const meta={};
+    if(kind) meta.role=kind;
+    if(declaredCols) meta.declared_columns=declaredCols;
+    if(rowNumbers) meta.row_indices=rowIndices;
+    if(columnIndices.some(line=>line.some(Boolean))) meta.column_indices=columnIndices;
+    if(partial) meta.partial=true;
+    const header=cells[0]?.length&&cells[0].every(c=>c.tagName==="TH"||c.getAttribute("role")==="columnheader");
+    const record={index,caption,count:rows.length,columns:cols,header_rows:t.tHead?.rows.length||(header?1:0),
+      foot_rows:t.tFoot?.rows.length||0,declared:declaredRows,spans,rows:values,...meta};
+    const bytes=new TextEncoder().encode(JSON.stringify([location.href,record]));
+    if(archive){
+      if(bytes.length>1048576||rows.length*cols>100000) throw Error("Use table windows for a large table");
+      data.dataset=record;
+    }
+    const window=values.slice(start,end).map((line,i)=>line.slice(col,right).map((raw,j)=>{
+      const value=raw.trim();
+      if(value.length>500) shortened.push([i+start,j+col]);
+      return value.slice(0,500);
+    }));
+    if(meta.row_indices) meta.row_indices=rowIndices.slice(start,end);
+    if(meta.column_indices) meta.column_indices=columnIndices.slice(start,end).map(line=>line.slice(col,right));
+    data.tables.push(window);
+    data.table_info.push({index,caption:caption.slice(0,200),rows:rows.length,columns:cols,
+      declared_rows:t.getAttribute("aria-rowcount"),row:start,column:col,
+      next_row:end<rows.length?end:null,next_column:right<cols?right:null,
+      truncated_cells:shortened,spans:spans.length>0,headers:(values[0]||[]).slice(col,right).map(v=>v.slice(0,200)),
+      ...meta,revision:crypto.subtle.digest("SHA-256",bytes)});
+  }
+  for(const info of data.table_info) info.revision=Array.from(new Uint8Array(await info.revision),v=>v.toString(16).padStart(2,"0")).join("");
+  return data;
+}
+module.exports={extractTables};

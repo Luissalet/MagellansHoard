@@ -1067,6 +1067,7 @@ export function Voyage({
                       <section key={i}>
                         <h3>{t.caption || "Tabla " + (t.index + 1)}</h3>
                         <small>
+                          {t.role && "ARIA "+t.role+" · "}
                           {t.rows} filas en el documento · {t.columns} columnas
                           · Desde fila {t.row + 1}, columna {t.column + 1}
                           {t.spans ? " · Celdas combinadas" : ""}
@@ -1074,11 +1075,11 @@ export function Voyage({
                             ? " · Celdas abreviadas"
                             : ""}
                           {t.declared_rows
-                            ? " · Filas declaradas " + t.declared_rows
+                            ? " · Filas declaradas " + (t.declared_rows==="-1"?"desconocidas":t.declared_rows)
                             : ""}
                         </small>
                         <button
-                          disabled={busy || !t.rows}
+                          disabled={busy || !t.rows || !t.columns}
                           onClick={() =>
                             run("dataset", {
                               table: t.index,
@@ -1088,13 +1089,19 @@ export function Voyage({
                         >
                           Guardar tabla
                         </button>
+                        {t.partial && <p role="status">Vista parcial · Pueden faltar filas o columnas.</p>}
+                        {t.declared_columns && <small>Columnas declaradas {t.declared_columns===-1?"desconocidas":t.declared_columns}</small>}
                         <div className="matrix">
                           <table>
                             <tbody>
                               {state.data.tables[i].map((row, j) => (
                                 <tr key={j}>
                                   {row.map((v, k) => (
-                                    <td key={k}>{v}</td>
+                                    <td key={k}>
+                                      {k===0 && !!t.row_indices?.[j] && <small>Fila {t.row_indices[j]} · </small>}
+                                      {!!t.column_indices?.[j]?.[k] && <small>Col. {t.column_indices[j][k]} · </small>}
+                                      {v}
+                                    </td>
                                   ))}
                                 </tr>
                               ))}

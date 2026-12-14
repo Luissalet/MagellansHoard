@@ -1282,12 +1282,25 @@ async function act(r) {
         const current=()=>{
           if(page!==tab||frame!==focused()||frame.url()!==url) throw Error("Page changed. Extract again.");
         };
-        let latest="", same=0;
+        const reached=({top,maximum})=>value==="last"?Math.abs(maximum-top)<0.5:
+          value!=="first"||Math.abs(top)<0.5;
+        let latest="", same=0, corrections=0;
         for(let i=0;i<10;i++){
           await new Promise(resolve=>setTimeout(resolve,200));
           current();
           const sample=await frame.evaluate(extractTables,{single:true,table:r.table??0,row:0,column:0,expected:target});
-          const version=sample.table_info[0].revision;
+          const {revision:version,scroll}=sample.table_info[0];
+          // A virtual grid may revise its estimated extent as rows load.
+          if(!reached(scroll)&&corrections<3){
+            await target.evaluate(({port,element},last)=>{
+              if(!port.isConnected||!element.isConnected) throw Error("Table changed. Extract again.");
+              port.scrollTo({top:last?port.scrollHeight-port.clientHeight:0,behavior:"instant"});
+            },value==="last");
+            corrections++;
+            latest="";
+            same=0;
+            continue;
+          }
           same=version===latest?same+1:0;
           latest=version;
           if(i>=3&&same>=2) break;
@@ -1296,7 +1309,7 @@ async function act(r) {
         const result=await observe({...r,op:"table",revision:"",row:0,column:0,delta:false},target);
         current();
         const info=result.data.table_info[0];
-        info.settled=same>=2&&latest===info.revision;
+        info.settled=same>=2&&latest===info.revision&&reached(info.scroll);
         info.moved=info.scroll.top!==(await target.evaluate(t=>t.scroll.top));
         return result;
       } finally {await target.dispose().catch(()=>{});}

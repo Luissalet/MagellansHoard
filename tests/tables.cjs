@@ -124,6 +124,24 @@ async function run(){
  const first=(await move("first",up.revision)).data.table_info[0];
  assert.equal(first.scroll.top,0);
  assert.equal(first.revision,initial.revision);
+ const growing=virtual.replace(/<script>[\s\S]*$/, `<script>
+ const g=document.querySelector('[role=grid]');
+ g.onscroll=()=>setTimeout(()=>{
+   if(location.pathname==="/continuous"||g.scrollHeight===2000)
+     g.firstElementChild.style.height=(g.scrollHeight+1000)+"px";
+   g.querySelector('[role=row]').setAttribute('aria-rowindex',1+Math.round(g.scrollTop*99/(g.scrollHeight-g.clientHeight)));
+ },150);
+ </script>`);
+ await ctx.route("https://growing.example.org/**",r=>r.fulfill({contentType:"text/html",body:growing}));
+ for(const path of ["once","continuous"]){
+   await act({op:"navigate",url:"https://growing.example.org/"+path});
+   const start=(await act({op:"extract"})).data.table_info[0];
+   const end=(await move("last",start.revision)).data.table_info[0];
+   assert(end.moved);
+   if(path==="once"){
+     assert(end.settled&&end.scroll.top===2880&&end.scroll.maximum===2880&&end.row_indices[0]===100);
+   } else assert(!end.settled&&end.scroll.top<end.scroll.maximum);
+ }
  console.log("Virtual scrolling, end of range and stale revisions OK");
  console.log("Open shadow roots, slots, nested grid and stale revisions OK");
 }

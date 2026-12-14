@@ -351,11 +351,12 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
         n.href.split("#")[0]!==location.href.split("#")[0]) return;
     let id;
     try {id=decodeURIComponent(n.hash.slice(1));} catch {return;}
-    const target=document.getElementById(id)||document.getElementsByName(id)[0];
+    const target=document.getElementById(id)||[...document.getElementsByName(id)].find(e=>e.localName==="a");
+    if (!target) return;
     const headings="h1,h2,h3,h4,h5,h6,[role=heading]";
-    const heading=target?.closest(headings) ||
-      (target?.nextElementSibling?.matches(headings) ? target.nextElementSibling : null) ||
-      target?.querySelector(headings);
+    const marker=target.localName==="a" && !target.children.length && !clean(target.textContent);
+    const heading=target.closest(headings) || target.querySelector(headings) ||
+      (marker && target.nextElementSibling?.matches(headings) ? target.nextElementSibling : null);
     if(heading?.checkVisibility({opacityProperty:true,visibilityProperty:true}))
       return clean(heading.innerText)||undefined;
   }

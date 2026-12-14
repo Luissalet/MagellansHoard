@@ -28,7 +28,7 @@ async function run(){
  await ctx.pages()[0].locator('a[href="/reference"]').evaluate(a=>a.href="/changed");
  await assert.rejects(act(check));
  const page=ctx.pages()[0];
- await page.setContent('<ul><li><a href="/">Data sources</a></li><li><a href="#details">More</a></li><li><a href="#details">More</a></li></ul><section id="details"><h2>Data sources</h2></section>');
+ await page.setContent('<ul><li><a href="/">Data sources</a></li><li><a href="#details">More</a></li><li><a href="#details">More</a></li></ul><section id="details"><h2>Data sources</h2></section><h2>Unrelated chapter</h2>');
  const params={op:"guide",query:"data sources",rank_controls:true};
  assert.equal((await act(params)).items.some(i=>i.name==="More"),false);
  const auto=await act({...params,value:"goal"});
@@ -36,8 +36,13 @@ async function run(){
  assert.equal(auto.items[0].section_label,"Data sources");
  const local={...check,revision:auto.revision,ref:auto.items[0].ref};
  assert.deepEqual((await act(local)).destinations,["https://rank.example.org/#details"]);
- await page.locator("h2").evaluate(h=>h.innerText="Other data");
+ await page.locator("h2").first().evaluate(h=>h.innerText="Other data");
  await assert.rejects(act(local));
+ assert.equal((await act({...params,value:"goal",query:"unrelated"})).total,0);
+ await page.setContent('<a href="#marker">More</a><a href="#other">Other</a><a name="marker"></a><h2>Data sources</h2><p id="other">Info</p><h2>Data sources</h2>');
+ const marker=await act({...params,value:"goal"});
+ assert.equal(marker.total,1);
+ assert.equal(marker.items[0].section_label,"Data sources");
  console.log("Control ranking, shadow DOM, pagination and stale destination passed");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(stop);

@@ -1441,7 +1441,7 @@ async function act(r) {
     case "select":
     case "enter":
     case "click": {
-      const { handle, item } = await control(r.ref,r.op==="key");
+      const { handle, item } = await control(r.ref,r.op==="key"||r.op==="enter");
       if (r.op === "hover") await handle.hover();
       else if (r.op === "double") await handle.dblclick();
       else if (r.op === "reveal") await handle.scrollIntoViewIfNeeded();

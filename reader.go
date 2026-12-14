@@ -221,6 +221,9 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	if len(r.Query) > 3000 || r.TextOffset < 0 {
 		return p, fmt.Errorf("invalid query or offset")
 	}
+	if r.Occurrence != nil && (!r.Exact || *r.Occurrence < 1 || strings.TrimSpace(r.Query) == "" || utf8.RuneCountInString(strings.TrimSpace(r.Query)) > 480 || r.TextOffset != 0) {
+		return p, fmt.Errorf("occurrence needs a positive index, exact=true, query of 1–480 characters and no text_offset")
+	}
 	if r.Revision != "" {
 		p, err = e.snapshot(r.Revision, r.URL)
 		if err == nil {
@@ -241,7 +244,11 @@ func (e *Engine) readWindow(ctx context.Context, r Request) (Page, error) {
 	}
 	r.checkSource(&p)
 	if strings.TrimSpace(r.Query) != "" {
-		p.find([]string{r.Query}, r.Exact)
+		if r.Occurrence != nil {
+			p.occurrence(r.Query, *r.Occurrence)
+		} else {
+			p.find([]string{r.Query}, r.Exact)
+		}
 		p.Text = ""
 		p.Links = nil
 		p.Cues = nil

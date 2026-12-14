@@ -92,6 +92,7 @@ type Request struct {
 	mapping        bool
 	exploring      bool
 	collectAnchors bool
+	Occurrence     *int     `json:"occurrence,omitempty"`
 	TextOffset     int      `json:"text_offset"`
 	Op             string   `json:"op"`
 	Session        string   `json:"session"`

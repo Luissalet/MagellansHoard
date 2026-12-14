@@ -485,6 +485,22 @@ function App() {
   }
   const view = version ? saved?.versions[version] : page;
   const state = view?.state;
+  const occurrence=view?.occurrence;
+  function locatePhrase(query,exact,index=1) {
+    const ordinal=exact && Array.from(query).length<=480 ? index : undefined;
+    run("Buscando en el texto",
+      ()=>api("read",{url:view.url,revision:view.snapshot,...sourceRules,query,exact,occurrence:ordinal}),
+      v=>{
+        copied(false);
+        read({...view,query,passages:v.passages,coverage:v.coverage,occurrence:v.occurrence});
+      });
+  }
+  function highlightedText(passage) {
+    if(!occurrence?.index) return passage.text;
+    const chars=Array.from(passage.text);
+    const start=occurrence.start-passage.start, end=occurrence.end-passage.start;
+    return <>{chars.slice(0,start).join("")}<mark>{chars.slice(start,end).join("")}</mark>{chars.slice(end).join("")}</>;
+  }
   const alert = library.filter((x) => x.unread).length;
   const home = tab === "search" && !data;
   return (
@@ -1229,26 +1245,7 @@ function App() {
                                 e.preventDefault();
                                 const f = new FormData(e.target),
                                   q = f.get("phrase").trim();
-                                if (q)
-                                  run(
-                                    "Buscando en el texto",
-                                    () =>
-                                      api("read", {
-                                        url: view.url,
-                                        revision: view.snapshot, ...sourceRules,
-                                        query: q,
-                                        exact: f.has("exact"),
-                                      }),
-                                    (v) => {
-                                      copied(false);
-                                      read({
-                                        ...view,
-                                        query: q,
-                                        passages: v.passages,
-                                        coverage: v.coverage,
-                                      });
-                                    },
-                                  );
+                                if (q) locatePhrase(q,f.has("exact"));
                               }}
                             >
                               <input
@@ -1263,6 +1260,13 @@ function App() {
                               </label>
                               <button disabled={!!busy}>Localizar</button>
                             </form>
+                            {occurrence?.index>0 && <div className="runbar">
+                              <button disabled={!!busy||occurrence.index<=1}
+                                onClick={()=>locatePhrase(view.query,true,occurrence.index-1)}>Anterior</button>
+                              <span role="status">Aparición {occurrence.index} de {occurrence.total}{view.source_truncated?" · lectura parcial":""}</span>
+                              <button disabled={!!busy||occurrence.index>=occurrence.total}
+                                onClick={()=>locatePhrase(view.query,true,occurrence.index+1)}>Siguiente</button>
+                            </div>}
                             {view.coverage
                               ?.filter((c) => c.match === "none")
                               .map((c) => (
@@ -1299,7 +1303,7 @@ function App() {
                                         ...p,
                                         coverage: view.coverage,
                                         passages: view.passages,
-                                        query: view.query,
+                                        query: view.query, occurrence:view.occurrence,
                                       }),
                                   )
                                 }
@@ -1330,7 +1334,7 @@ function App() {
                               {view.query ||
                                 data?.queries?.[passage.query_index - 1]}
                             </strong>
-                            <blockquote>{passage.text}</blockquote>
+                            <blockquote>{highlightedText(passage)}</blockquote>
                             <footer>
                               <small>
                                 {passage.match === "partial"
@@ -1405,7 +1409,7 @@ function App() {
                                     ...v,
                                     passages: view.passages,
                                     coverage: view.coverage,
-                                    query: view.query,
+                                    query: view.query, occurrence:view.occurrence,
                                   });
                                   requestAnimationFrame(() =>
                                     document

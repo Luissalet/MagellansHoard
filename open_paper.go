@@ -108,6 +108,8 @@ func (r Request) paperOptions() error {
 
 var paperSection = regexp.MustCompile("^(?:[0-9]+ )?(?:abstract|resumen|résumé|resume|introduction|introduccion|keywords|palabras clave|references|bibliography|bibliografia)(?: |$)")
 
+var titleLead = regexp.MustCompile("^(?:introduction to|introduccion a|introducción a|abstract interpretation|abstract algebra)(?: |$)")
+
 // Require complete consecutive title lines. A phrase embedded in an
 // abstract, author paragraph or citation is insufficient.
 func openingTitle(opening, key string) bool {
@@ -118,7 +120,7 @@ func openingTitle(opening, key string) bool {
 		if part == "" {
 			continue
 		}
-		if paperSection.MatchString(part) {
+		if paperSection.MatchString(part) && !(titleLead.MatchString(part) && strings.HasPrefix(key+" ", part+" ")) {
 			return false
 		}
 		if candidate != "" {

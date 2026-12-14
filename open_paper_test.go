@@ -68,3 +68,11 @@ func TestAbstractIsNotATitle(t *testing.T) {
 		t.Fatal(opening)
 	}
 }
+
+func TestTitleStartingWithSectionWord(t *testing.T) {
+	for _, name := range []string{"Introduction to\nQuantum Computing", "Abstract Interpretation of Loops"} {
+		if !openingTitle(name+"\nAuthors\nAbstract", titleKey(name)) || openingTitle("Abstract\n"+name, titleKey(name)) || openingTitle("1 Introduction\n"+name, titleKey(name)) {
+			t.Fatal(name)
+		}
+	}
+}

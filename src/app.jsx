@@ -1408,6 +1408,11 @@ function App() {
                               </span>{" "}
                               {view.status || ""} {view.tier} · {stamp(view.at)}
                             </div>
+                            {view.reader==="figure"&&view.image&&<>
+                              <img src={"data:image/jpeg;base64,"+view.image} style={{maxWidth:"100%"}} alt={view.title||"Figura capturada"}/>
+                              <small style={{overflowWrap:"anywhere"}}>Captura · SHA-256 {view.image_sha256}</small>
+                              <p>Comprueba la imagen y las etiquetas del documento. Puedes guardarla en un expediente para analizar el gráfico.</p>
+                            </>}
                             {view.resolved_doi && <p>DOI declarado por el destino · {view.resolved_doi}</p>}
                             {state === "redirect" && (
                               <p className="caution">

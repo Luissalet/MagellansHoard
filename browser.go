@@ -364,6 +364,10 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 			return nil, fmt.Errorf("session under human control")
 		}
 	}
+	if r.Op == "figure" {
+		r.Image = true
+		r.Annotate = false
+	}
 	if r.Annotate {
 		r.Image = true
 	}
@@ -419,7 +423,7 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		}
 		result["captures"] = pages
 	}
-	if r.Op == "capture" || r.Op == "dataset" || r.Op == "table_collect" {
+	if r.Op == "capture" || r.Op == "figure" || r.Op == "dataset" || r.Op == "table_collect" {
 		data, ok := result["capture"].(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("capture unavailable")
@@ -435,6 +439,10 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		}
 		page.Image, _ = result["image"].(string)
 		page.ImageSHA, _ = result["image_sha256"].(string)
+		if r.Op == "figure" {
+			page.Tier = "figure"
+			page.Reader = "figure"
+		}
 		if page.State == "empty" && page.Image != "" {
 			page.State = "visual"
 		}

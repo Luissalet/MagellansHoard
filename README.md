@@ -68,6 +68,8 @@ In **Dirección, marcos y gestos** select a frame, hover, double-click, press a 
 
 Use **Bajar** and **Subir** to move a scrollable table by part of its viewport, or **Arriba** and **Abajo** to reach the ends. Check the row numbers at each position. Saving a table includes only rows present in the document at that moment.
 
+Open **Extraer datos → Figuras e imágenes** in a public session. Select **Capturar figura** to scroll to a diagram and inspect its image and available labels. Check for overlays and partial labels before using **Guardar en expediente**. An estimated chart value can differ from a value in the document.
+
 **Extraer datos** includes headings and tables from open shadow roots. Expand **Tablas dentro de componentes** to open one of the first forty component tables. Cells include text projected through slots. Virtual grids can contain only the loaded rows.
 
 **Extraer datos** lists native tables first, then ARIA tables and grids in the selected document. A grid can represent navigation. Check the declared dimensions and logical positions. A partial view may omit rows or columns outside the document.

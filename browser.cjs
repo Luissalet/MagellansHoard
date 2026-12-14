@@ -1,4 +1,6 @@
 const {extractTables,collectTable}=require("./tables.cjs");
+const {inventory,captureFigure}=require("./graphics.cjs");
+let figures;
 const {structuredPage}=require("./structured.cjs");
 const metrics = require("./metrics.cjs");
 const bench = require("./workbench.cjs");
@@ -576,7 +578,14 @@ async function observe(r, expectedTable) {
       const current = frame.url();
       const structured = await frame.evaluate(structuredPage);
       if (frame.url() !== current) throw Error("Page changed. Extract again.");
-      if (r.op === "extract") Object.assign(data, structured);
+      if (r.op === "extract") {
+        Object.assign(data, structured);
+        if(figures) await figures.list.dispose().catch(()=>{});
+        figures=await inventory(frame);
+        figures.revision=result.revision;
+        if(!currentDocument(previousView)||current!==frame.url()) throw Error("Page changed. Extract again.");
+        Object.assign(data,figures.preview);
+      }
       else data.products = structured.products;
     }
     result.data = data;
@@ -953,6 +962,7 @@ async function act(r) {
       "bundle",
       "dataset",
       "table_collect",
+      "figure",
       "download",
       "pdf",
       "screenshot",
@@ -1268,6 +1278,15 @@ async function act(r) {
     case "compare":
     case "diagnose":
       break;
+    case "figure": {
+      if(!figures||r.revision!==figures.revision||r.revision!==previousView?.key)
+        throw Error("Use the latest extraction revision and figure index.");
+      const valid=()=>currentDocument(previousView)&&focused()===figures.frame;
+      const result=await captureFigure(figures,r.index??0,valid);
+      if(!valid()) throw Error("Page changed. Extract again.");
+      log(history,{op:r.op,origin:new URL(page.url()).origin});
+      return result;
+    }
     case "table_collect": {
       const frame=focused(), tab=page;
       log(history,{op:r.op,origin:new URL(page.url()).origin});

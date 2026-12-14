@@ -82,6 +82,8 @@ Activa **Numerar controles** para relacionar la lista con la captura. Usa **Dire
 
 En una tabla con desplazamiento interno, pulsa **Bajar** o **Subir** para avanzar por tramos, o **Arriba** y **Abajo** para ir a los extremos. Comprueba los números de fila en cada posición. Al guardar se incluyen solo las filas presentes en el documento en ese momento.
 
+Abre **Extraer datos → Figuras e imágenes** en una sesión pública. Elige **Capturar figura** para desplazarte al gráfico y ver su imagen y las etiquetas disponibles. Revisa si hay superposiciones o etiquetas incompletas antes de usar **Guardar en expediente**. Una estimación visual puede diferir del valor publicado.
+
 **Extraer datos** lee también encabezados y tablas en raíces abiertas del DOM de sombra. Despliega **Tablas dentro de componentes** para abrir una de las primeras cuarenta tablas de componentes. Las celdas incluyen el texto proyectado mediante ranuras. Las cuadrículas virtuales pueden contener solo las filas cargadas.
 
 **Extraer datos** incluye las tablas HTML y después las tablas y cuadrículas ARIA. Algunas cuadrículas sirven para navegar. Comprueba las dimensiones declaradas y los índices lógicos. Una vista parcial puede omitir filas o columnas que no estén en el documento.

@@ -35,6 +35,29 @@ type observation struct {
 	Unit  string `json:"unit"`
 	Basis string `json:"basis"`
 }
+
+// Vision providers may encode a chart value as a number. Preserve its
+// decimal representation, including trailing zeros, without float conversion.
+func (o *observation) UnmarshalJSON(data []byte) error {
+	type plain observation
+	var row struct {
+		plain
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &row); err != nil {
+		return err
+	}
+	*o = observation(row.plain)
+	if len(row.Value) == 0 {
+		return nil
+	}
+	if row.Value[0] == '-' || (row.Value[0] >= '0' && row.Value[0] <= '9') {
+		o.Value = string(row.Value)
+		return nil
+	}
+	return json.Unmarshal(row.Value, &o.Value)
+}
+
 type verdict struct {
 	Rows        []matrixRow    `json:"rows,omitempty"`
 	Pending     int            `json:"pending,omitempty"`

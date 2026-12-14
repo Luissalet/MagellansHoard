@@ -215,7 +215,7 @@ export function Voyage({
         return;
       }
       if (next.capture) {
-        keep({ ...next.capture, query: args.query });
+        keep({ ...next.capture, ...(op==="figure"?{image:next.image}:{}), query: args.query });
         return;
       }
       if (recipe && ["recipe", "inspect", "resume"].includes(op))
@@ -1054,6 +1054,17 @@ export function Voyage({
               )}
               {state.data && (
                 <>
+                  {!!state.data.figures?.length&&<details>
+                    <summary>Figuras e imágenes · {state.data.figures.length}{state.data.figures_truncated?" o más":""}</summary>
+                    <p>La captura desplaza la página. Comprueba que otros elementos no oculten la figura. Las etiquetas proceden del documento.</p>
+                    {state.data.figures.map(g=><section key={g.index} style={{overflowWrap:"anywhere"}}>
+                      <strong>{g.title||g.caption||g.kind}</strong>
+                      <p>{g.kind} · {g.width} × {g.height} · {g.label_count} etiquetas{g.truncated?" · Parcial":""}</p>
+                      <button type="button" disabled={busy} onClick={()=>run("figure",{index:g.index,revision:state.revision,annotate:false})}>
+                        Capturar figura {g.index+1}
+                      </button>
+                    </section>)}
+                  </details>}
                   <strong>{state.data.table_count} tablas en la página</strong>
                   {state.data.component_tables?.length>0 && <details>
                     <summary>Tablas dentro de componentes</summary>

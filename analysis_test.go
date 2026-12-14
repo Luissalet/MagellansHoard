@@ -131,3 +131,14 @@ func TestAnalysisChecksQuotes(t *testing.T) {
 		t.Fatal("archive")
 	}
 }
+
+func TestObservedNumber(t *testing.T) {
+	var rows []observation
+	err := json.Unmarshal([]byte(`[{"label":"A","value":-2.50,"basis":"estimated"},{"value":"<3"},{"value":null}]`), &rows)
+	if err != nil || len(rows) != 3 || rows[0].Label != "A" || rows[0].Value != "-2.50" || rows[0].Basis != "estimated" || rows[1].Value != "<3" || rows[2].Value != "" {
+		t.Fatal(rows, err)
+	}
+	if json.Unmarshal([]byte(`[{"value":false}]`), &rows) == nil {
+		t.Fatal("boolean reading")
+	}
+}

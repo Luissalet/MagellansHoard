@@ -1,6 +1,6 @@
 const assert=require("node:assert/strict");
 const {start,act,stop}=require("../browser.cjs");
-const {advertisedOffer}=require("../quote.cjs");
+const {advertisedOffer,amazonFields}=require("../quote.cjs");
 const ad={price:"1.234,56€",seller:"Shop",stock:"En stock",destination:"Enviar a 28001",charge:"GRATIS",delivery:"Entrega GRATIS el viernes, 3 de abril. Ver detalles",quantity:"1"};
 const listing=(patch={})=>advertisedOffer({...ad,...patch},"28001");
 assert.equal(listing().advertised.subtotal,1234.56);
@@ -42,6 +42,31 @@ async function run(){
  assert.equal(d.forms[1].fields.length,2);
  assert(d.structured.truncated);
  assert(!JSON.stringify(d.forms).includes("SENSITIVE"));
+ const page=ctx.pages()[0];
+ const row=(id,label,p,open)=>`<div class="a-accordion-row-container">
+  <div class="accordion-header" aria-expanded="${open}" aria-controls="${id}">${label}
+   <div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">${p}€</span></span></div>
+  </div>
+  <div id="${id}"><select id="quantity"><option>1</option></select>
+   <div id="availability">En stock</div>
+   <div id="offer-display-features">Vendedor<br>${id}</div>
+   <div id="mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE">${ad.delivery}</div></div></div>`;
+ const buy=row("normal","Compra única","23,11",true);
+ const sub=row("sns","Suscríbete y ahorra","18,00",false);
+ async function readRows(content){
+   await page.setContent(`<div id="desktop_buybox"><p id="contextualIngressPtLabel_deliveryShortLine">Madrid 28001</p><div id="buyBoxAccordion">${content}</div></div>`);
+   return page.locator("#desktop_buybox").evaluate(amazonFields);
+ }
+ const fields=await readRows(sub+buy);
+ assert.equal(fields.price,"23,11€");
+ assert.equal(fields.seller,"normal");
+ assert.equal(listing(fields).advertised.purchase_mode,"one_time");
+ for(const bad of [sub,sub.replace("false","true"),sub.replace("false","true")+buy,
+     buy.replace("normal","sns")+sub,buy.replace("Compra única","Suscripción")])
+   assert((await readRows(bad)).ambiguous);
+ assert.deepEqual(listing(await readRows(sub+buy.replace('id="quantity"','id="absent"'))).missing,["one_unit"]);
+ assert.deepEqual(listing(await readRows(sub+buy.replace("offer-display-features","absent"))).missing,["seller"]);
+ assert.deepEqual(listing(await readRows(sub+buy.replace("corePrice_feature_div","absent"))).missing,["price"]);
  console.log("structured extraction and seller messages OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

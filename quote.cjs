@@ -171,12 +171,16 @@ function advertisedOffer(data,postcode){
   };
   if(!/^[0-9]{5}$/.test(postcode)||!new RegExp("\\b"+postcode+"\\b").test(data.destination||""))
     return unavailable("postcode_not_confirmed");
-  if(!/^en stock\b/i.test(data.stock)||data.quantity!=="1"||!data.seller)
-    return unavailable("check_seller_shipping");
+  const missing=[];
+  if(!/^en stock\b/i.test(data.stock))missing.push("stock");
+  if(data.quantity!=="1")missing.push("one_unit");
+  if(!data.seller)missing.push("seller");
   const price=money(data.price);
-  if(!euros(price)||!price)return unavailable("check_seller_shipping");
+  if(!euros(price)||!price)missing.push("price");
+  if(missing.length)return {...unavailable("check_seller_shipping"),missing};
   const advertised={postcode,currency:"EUR",price:price/100,seller:data.seller.slice(0,140),
     availability:data.stock.slice(0,100),delivery:data.delivery.slice(0,240)};
+  if(data.singlePurchase)advertised.purchase_mode="one_time";
   const shipping=data.charge==="GRATIS"?0:money(data.charge);
   const primary=data.delivery.trim();
   const amountText=primary.match(/^Entrega\s+(GRATIS|(?:\d{1,3}(?:\.\d{3})*|\d+),\d{2}\s*€)(?:\s|$)/i);
@@ -196,15 +200,29 @@ function amazonFields(root){
     return els.length===1?els[0]:null;
   };
   const txt=n=>n?.innerText.trim()||"";
+  const destination=txt(one("#contextualIngressPtLabel_deliveryShortLine"));
+  const headers=[...root.querySelectorAll("#buyBoxAccordion .accordion-header")].filter(visible);
+  let singlePurchase=false;
+  if(headers.length){
+    const active=headers.filter(n=>n.getAttribute("aria-expanded")==="true");
+    const header=active[0];
+    const panel=root.ownerDocument.getElementById(header?.getAttribute("aria-controls")||"");
+    const row=header?.closest(".a-accordion-row-container");
+    if(active.length!==1||!row||!panel||!visible(panel)||!row.contains(panel)||
+        !/^Compra única(?:\n|$)/i.test(txt(header))||row.querySelectorAll(".accordion-header").length!==1)
+      return {destination,ambiguous:true};
+    root=row;
+    singlePurchase=true;
+  }
   const primary=one("#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE");
   const charge=primary && one("[data-csa-c-delivery-price]",primary);
   const price=one("#corePrice_feature_div .a-price:not(.a-text-price)");
   const prices=price?.querySelectorAll(".a-offscreen");
   const seller=txt(one("#offer-display-features")).match(/(?:^|\n)(?:Remitente\s*\/\s*Vendedor|Vendido por|Vendedor)\s*\n([^\n]+)/i);
   const quantity=one("#quantity");
-  return {price:prices?.length===1?prices[0].textContent:"",stock:txt(one("#availability")),
-    seller:seller?.[1]?.trim()||"",destination:txt(one("#contextualIngressPtLabel_deliveryShortLine")),
-    quantity:quantity?.value??root.querySelector("#quantity")?.value??"1",
+  return {price:prices?.length===1&&!price.closest("#subscriptionPrice,#sns-base-price")?prices[0].textContent:"",stock:txt(one("#availability")),
+    seller:seller?.[1]?.trim()||"",destination,singlePurchase,
+    quantity:quantity?.value??"",
     delivery:txt(primary),charge:charge?.getAttribute("data-csa-c-delivery-price")?.trim()||""};
 }
 
@@ -225,7 +243,9 @@ async function amazon(page,r,info){
   const box=await target.innerText();
   if(!box.includes(r.postcode))return unavailable("postcode_not_confirmed");
   if(/no puede enviarse|no se puede enviar|cannot be shipped/i.test(box))return blocked("no_delivery");
-  return advertisedOffer(await target.evaluate(amazonFields),r.postcode);
+  const fields=await target.evaluate(amazonFields);
+  if(fields.ambiguous)return unavailable("purchase_mode_unconfirmed");
+  return advertisedOffer(fields,r.postcode);
 }
 async function quote(context,r){
   let origin=new URL(r.url).origin;

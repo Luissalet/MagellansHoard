@@ -73,6 +73,7 @@ export function Commerce({ api }) {
           {result.product_paths?.[h.url]&&<small>{new URL(h.url).hostname} · {result.product_paths[h.url]} </small>}<a href={h.url} target="_blank" rel="noreferrer">{h.title||h.url}</a></li>)}</ol></>}
       {result?.title && <strong>{result.title} · {result.postcode}</strong>}
         {result?.advertised && <section>
+          {result.advertised.purchase_mode==="one_time"&&<p>Compra única seleccionada</p>}
           <strong>{result.advertised.seller} · {result.advertised.price.toFixed(2)} € · {result.advertised.availability}</strong>
           <p>{result.advertised.delivery}</p>
           {result.advertised.subtotal!=null && <p>Precio con envío anunciado a {result.advertised.postcode} · {result.advertised.subtotal.toFixed(2)} €</p>}
@@ -80,6 +81,8 @@ export function Commerce({ api }) {
         </section>}
       {result?.state==="quoted" && <p>{result.method} · Artículo {result.price} € + envío {result.shipping} € + cargos {result.fees} € · <b>{result.total.toFixed(2)} €</b></p>}
       {result?.reason && !result.advertised && <p>{result.state==="unavailable"?"No disponible":"Sin total confirmado"} · {result.reason}</p>}
+      {result?.missing?.length>0 && result.reason==="check_seller_shipping" && <p>Falta confirmar {result.missing.map(k=>({price:"precio",one_unit:"una unidad",seller:"vendedor",stock:"disponibilidad"}[k]||k)).join(", ")}.</p>}
+      {result?.reason==="purchase_mode_unconfirmed"&&<p>No se pudo identificar una compra única seleccionada.</p>}
       {result?.variants?.length>1 && result.variants.map(v=><div key={v.id}>{v.name} · {v.id} {!v.available && "· Agotado"}</div>)}
     </div>
   </details>;

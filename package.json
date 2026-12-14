@@ -1,6 +1,6 @@
 {
   "name": "magellan",
-  "version": "1.44.0",
+  "version": "1.45.0",
   "scripts": {
     "test": "go test ./...",
     "build": "esbuild src/app.jsx --bundle --minify --legal-comments=external --loader:.woff2=file --asset-names=[name] --outfile=ui/app.js"

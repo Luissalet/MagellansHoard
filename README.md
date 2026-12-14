@@ -4,6 +4,8 @@ In **Navigate by goal**, choose up to five alternatives from the same observatio
 
 In a saved investigation, choose **Investigate from this edition** to draft a follow-up. Expand a suggestion to compare its rationale with the cited passage. Review the public queries and page budget before starting a separate investigation with the same filters. This can search beyond the original URLs.
 
+In **Contrastar**, enter one question and choose **Proponer búsquedas**. Review the public queries and the phrases suggested for locating passages within the sources. **Usar propuesta** replaces the two input fields. Edit the text and filters before starting research. Suggestions come from the family model and have not been verified.
+
 In **Contrastar**, enter search queries in the main box and optionally specify up to five different phrases to find within the sources. The phrases are used locally to select passages. With direct URLs, include the phrases in the main box instead. The temporary archive holds up to 128 readings or 96 MiB of serialized data. Images leave this archive after 32 newer entries at the latest. Save a case to keep evidence.
 
 For a PDF reading, open **Ver página del PDF**, choose a page and select **Mostrar página**. Inspect charts, tables and mathematical notation against the original. The reader downloads the public HTTPS document again and checks its SHA-256 before rendering a page with Kafka.

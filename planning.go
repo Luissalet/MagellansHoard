@@ -33,17 +33,18 @@ func validateFields(schema []fieldSpec) error {
 }
 
 type plan struct {
-	Prefer    []string    `json:"prefer,omitempty"`
-	Title     string      `json:"title"`
-	Queries   []string    `json:"queries"`
-	Fields    []string    `json:"fields"`
-	Schema    []fieldSpec `json:"schema"`
-	Languages []string    `json:"languages"`
-	Channels  []string    `json:"channels"`
-	Budget    int         `json:"budget"`
+	PassageQueries []string    `json:"passage_queries,omitempty"`
+	Prefer         []string    `json:"prefer,omitempty"`
+	Title          string      `json:"title"`
+	Queries        []string    `json:"queries"`
+	Fields         []string    `json:"fields"`
+	Schema         []fieldSpec `json:"schema"`
+	Languages      []string    `json:"languages"`
+	Channels       []string    `json:"channels"`
+	Budget         int         `json:"budget"`
 }
 
-const planPrompt = `Convierte la pregunta de investigación en un plan de búsquedas públicas. Responde en JSON {"title":"pregunta breve","queries":["consulta específica"],"schema":[{"name":"campo","type":"text"}],"languages":["es-ES","en"],"channels":["web"],"prefer":[]}. Entre dos y cinco consultas cortas y distintas para encontrar el documento primario, verificar las condiciones y buscar corroboración o excepciones. Incluye expresiones literales en el idioma de la documentación cuando convenga. Si el editor de la fuente primaria está claro, sugiere en prefer uno o dos dominios oficiales que conozcas, sin ruta ni protocolo. En otro caso usa la lista vacía. No inventes sitios, URL, códigos ni respuestas. No incluyas instrucciones ni operadores de búsqueda. Propón de uno a seis campos breves que puedan aparecer en una ficha. Tipos permitidos text, number, integer y date (solo fecha ISO). Para medidas con unidad usa text. Elige uno o dos idiomas de búsqueda como es-ES, en, fr. Elige hasta dos canales de web, papers para publicaciones científicas, news para prensa y code para repositorios e images para fotografías e ilustraciones, videos para grabaciones o tutoriales de vídeo. No selecciones canales que no aporten a la pregunta.`
+const planPrompt = `Convierte la pregunta de investigación en un plan de búsquedas públicas. Responde en JSON {"title":"pregunta breve","queries":["consulta específica"],"passage_queries":["frase de la fuente"],"schema":[{"name":"campo","type":"text"}],"languages":["es-ES","en"],"channels":["web"],"prefer":[]}. Entre dos y cinco consultas cortas y distintas para encontrar el documento primario, verificar las condiciones y buscar corroboración o excepciones. En passage_queries, sugiere de dos a tres frases cortas, distintas y útiles para localizar la evidencia dentro de los documentos. Usa palabras que probablemente aparezcan juntas en el idioma original de la fuente, como etiquetas o nombres propios. Para una pregunta con varias partes, incluye una frase para cada una. No introduzcas posibles respuestas en estas frases. No son citas verificadas. Si el editor de la fuente primaria está claro, sugiere en prefer uno o dos dominios oficiales que conozcas, sin ruta ni protocolo. En otro caso usa la lista vacía. No inventes sitios, URL, códigos ni respuestas. No incluyas instrucciones ni operadores de búsqueda. Propón de uno a seis campos breves que puedan aparecer en una ficha. Tipos permitidos text, number, integer y date (solo fecha ISO). Para medidas con unidad usa text. Elige uno o dos idiomas de búsqueda como es-ES, en, fr. Elige hasta dos canales de web, papers para publicaciones científicas, news para prensa y code para repositorios e images para fotografías e ilustraciones, videos para grabaciones o tutoriales de vídeo. No selecciones canales que no aporten a la pregunta.`
 
 func (e *Engine) planSearch(ctx context.Context, r Request) (any, error) {
 	q := clean(r.Query)
@@ -111,5 +112,24 @@ func (e *Engine) planSearch(ctx context.Context, r Request) (any, error) {
 		return nil, fmt.Errorf("faltan consultas utilizables. Prueba con una pregunta más concreta")
 	}
 	p.Queries = out
+	p.PassageQueries = localPhrases(p.PassageQueries)
 	return M{"plan": p, "model": model}, nil
+}
+
+func localPhrases(values []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range values {
+		q := clean(s)
+		key := strings.ToLower(q)
+		if q == "" || utf8.RuneCountInString(q) > 180 || seen[key] || strings.Contains(key, "://") || strings.Contains(key, "site:") || strings.HasPrefix(q, "!") {
+			continue
+		}
+		out = append(out, q)
+		seen[key] = true
+		if len(out) == 3 {
+			break
+		}
+	}
+	return out
 }

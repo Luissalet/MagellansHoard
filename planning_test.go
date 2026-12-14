@@ -160,3 +160,23 @@ func TestMissingPublisher(t *testing.T) {
 		t.Fatal(v, err)
 	}
 }
+
+func TestPlanPassages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		send(w, 200, M{"ok": true, "model": "test", "json": M{
+			"title": "Title", "queries": []string{"public search"}, "schema": []fieldSpec{{"field", "text"}},
+			"passage_queries": []string{" ", " local   phrase ", "Local phrase", "!x", "https://example.org", "site:a.example", strings.Repeat("á", 181), "開業", "初日", "extra"},
+		}})
+	}))
+	defer srv.Close()
+	e := newEngine(Config{Hub: srv.URL})
+	e.token = "test"
+	v, err := e.planSearch(t.Context(), Request{Query: "Question"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := v.(M)["plan"].(plan)
+	if strings.Join(p.PassageQueries, "/") != "local phrase/開業/初日" || strings.Join(p.Queries, "/") != "public search" || localPhrases(nil) != nil {
+		t.Fatal(p)
+	}
+}

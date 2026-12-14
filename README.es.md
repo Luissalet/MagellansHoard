@@ -4,6 +4,8 @@ En **Navegar por objetivo**, elige hasta cinco alternativas de la misma vista. R
 
 En un expediente, abre **Investigar a partir de esta edición**. Despliega cada propuesta para revisar el motivo y la cita en la fuente archivada. Edita las consultas públicas y el límite de páginas antes de abrir otro expediente con los mismos filtros. La búsqueda puede incluir páginas distintas de las direcciones originales.
 
+En **Contrastar**, escribe una pregunta y pulsa **Proponer búsquedas**. Revisa las consultas públicas y las frases sugeridas para localizar pasajes en las fuentes. **Usar propuesta** sustituye el contenido de ambos campos. Puedes editarlo y ajustar los filtros antes de investigar. Las sugerencias proceden del modelo de la familia y están pendientes de comprobación.
+
 En **Contrastar**, escribe las búsquedas en la caja principal y, si conviene, hasta cinco frases distintas para localizar en las fuentes. Estas frases se aplican localmente para seleccionar pasajes. Con enlaces directos, añade las frases en la caja principal. El archivo temporal conserva hasta 128 lecturas o 96 MiB de datos serializados. Las capturas con imagen salen del archivo como máximo tras 32 entradas nuevas. Guarda un expediente si quieres conservar pruebas.
 
 En una lectura PDF, abre **Ver página del PDF**, elige una página y pulsa **Mostrar página**. Coteja gráficas, tablas y notación matemática con la página original. El lector vuelve a descargar el documento público por HTTPS y verifica su SHA-256 antes de generar la imagen con Kafka.

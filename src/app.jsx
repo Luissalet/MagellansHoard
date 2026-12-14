@@ -214,6 +214,34 @@ function downloadSource(file) {
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+function ResearchPlan({question,apply}) {
+  const [proposal,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
+  const q=question.trim();
+  if(!q||q.includes("\n")||/^https?:/i.test(q)||Array.from(q).length>600) return null;
+  async function propose(){
+    wait(true);warn("");set(null);
+    try {
+      const result=await api("plan",{query:q});
+      set(result.plan);
+    } catch (e) {warn(e.message);}
+    finally {wait(false);}
+  }
+  return <div style={{overflowWrap:"anywhere"}}>
+    <button type="button" disabled={busy} onClick={propose}>{busy?"Preparando propuesta…":"Proponer búsquedas"}</button>
+    {error&&<p role="alert">{error}</p>}
+    {proposal&&<div aria-live="polite">
+      <strong>Consultas públicas propuestas</strong>
+      <ol>{proposal.queries.map(v=><li key={v}>{v}</li>)}</ol>
+      {!!proposal.passage_queries?.length&&<>
+        <strong>Frases para localizar en el texto</strong>
+        <ul>{proposal.passage_queries.map(v=><li key={v}>{v}</li>)}</ul>
+      </>}
+      <p>Revisa las sugerencias del modelo. Al aceptarlas se sustituyen los dos campos. Puedes editarlos antes de investigar.</p>
+      <button type="button" onClick={()=>{apply(proposal);set(null);}}>Usar propuesta</button>
+    </div>}
+  </div>;
+}
+
 function DocumentPage({view,rules}) {
   const [result,setResult]=useState(null);
   const [error,setError]=useState("");
@@ -706,6 +734,11 @@ function App() {
                         se buscan las demás líneas en esas páginas. Puedes incluir
                         enlaces de esas páginas hasta sumar doce fuentes. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      <ResearchPlan key={text} question={text} apply={p=>{
+                        form.current.elements.passage_queries.value=(p.passage_queries||[]).join("\n");
+                        input(p.queries.join("\n"));
+                        warn("");
+                      }}/>
                       <label>Frases para localizar en las fuentes (opcional)
                         <textarea name="passage_queries" rows={2} placeholder="Hasta cinco, una por línea. Se buscan solo en el texto leído."/>
                       </label>

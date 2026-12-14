@@ -147,18 +147,21 @@ async function run(){
  const table=document.querySelector('[role=grid]');
  function draw(){
    const i=Math.round(table.scrollTop/90);
-   table.firstElementChild.innerHTML=[1+i,2+i,3+i,4+i].filter(n=>location.pathname!=="/gap"||n!==3)
-    .map(n=>'<div role="row" aria-rowindex="'+n+'"><span role="gridcell">'+(n===2&&i&&location.pathname==="/changed"?"Altered":"Line "+n)+'</span></div>').join("");
+   const nums=location.pathname==="/overlap"?[[1,2,3],[3,4,5],[1,6]][i]:[1+i,2+i,3+i,4+i];
+   table.firstElementChild.innerHTML=nums.filter(n=>location.pathname!=="/gap"||n!==3)
+    .map(n=>'<div role="row" '+(location.pathname==="/hidden"&&n===3?'hidden ':'')+
+     (location.pathname==="/column"?'aria-colindex="2" ':'')+'aria-rowindex="'+n+'"><span role="gridcell" aria-colindex="1">'+(n===2&&i&&location.pathname==="/changed"?"Altered":"Line "+n)+'</span></div>').join("");
  }
  table.onscroll=draw;draw();
  </script>`;
  await ctx.route("https://scrolling.example.org/**",r=>r.fulfill({contentType:"text/html",body:scrolling}));
- for(const path of ["valid","gap","changed"]){
+ const errors={gap:/missing/i,changed:/conflicting/i,hidden:/missing/i,column:/inconsistent/i,overlap:/no matching/i};
+ for(const path of ["valid",...Object.keys(errors)]){
    await act({op:"navigate",url:"https://scrolling.example.org/"+path});
    const start=(await act({op:"extract"})).data.table_info[0];
    const collect=revision=>act({op:"table_collect",revision,table:0});
    await assert.rejects(collect("stale"),/changed/);
-   if(path!=="valid") await assert.rejects(collect(start.revision),path==="gap"?/missing/i:/conflicting/i);
+   if(path!=="valid") await assert.rejects(collect(start.revision),errors[path]);
    else {
      const {capture:{table:t}}=await collect(start.revision);
      assert.equal(t.windows,3);

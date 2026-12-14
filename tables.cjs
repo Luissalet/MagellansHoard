@@ -130,7 +130,12 @@ async function extractTables({table,row,column,single,archive,move,revision,expe
     const header=cells[0]?.length&&cells[0].every(c=>c.tagName==="TH"||c.getAttribute("role")==="columnheader");
     const record={index,caption,count:rows.length,columns:cols,header_rows:t.tHead?.rows.length||(header?1:0),
       foot_rows:t.tFoot?.rows.length||0,declared:declaredRows,spans,rows:values,...meta};
+    const hidden=el=>!!el.closest('[hidden],[aria-hidden="true"]')||
+      ["hidden","collapse"].includes(getComputedStyle(el).visibility)||!el.getClientRects().length;
+    const visibility=scroll&&rowNumbers?rows.map((tr,i)=>hidden(tr)?2:cells[i].some(hidden)?1:0):[];
+    const firstColumns=rows.map(tr=>positive(tr,"aria-colindex"));
     const signature=[location.href,record];
+    if(visibility.length) signature.push(visibility,firstColumns);
     if(rootName(t)) signature.push(rootName(t));
     if(scroll) signature.push(scroll);
     if(hasCellRows) signature.push(explicitRows,cellRows);
@@ -140,8 +145,8 @@ async function extractTables({table,row,column,single,archive,move,revision,expe
       if(collect){
         record.external=t.hasAttribute("aria-owns")||rows.some(tr=>tr.hasAttribute("aria-owns"));
         record.footer=!!t.tFoot&&[...t.tFoot.rows].some(tr=>!tr.hidden);
-        record.ignorable=rows.map(tr=>tr.hidden||(!tr.hasAttribute("aria-rowindex")&&
-          !tr.hasAttribute("role")&&tr.getClientRects().length===0));
+        record.visibility=visibility;
+        record.first_columns=firstColumns;
       }
       data.dataset=record;
     }
@@ -187,7 +192,7 @@ async function collectTable(frame,table,revision,current){
   const expected=await frame.evaluateHandle(extractTables,{...options,move:"first",revision});
   try {
     const rows=new Map();
-    let schema,signature,windows=0,bytes=0;
+    let schema,signature,previous=new Set(),windows=0,bytes=0;
     for(;windows<36;windows++){
       let sample,latest="",same=0;
       for(let i=0;i<10;i++){
@@ -213,7 +218,9 @@ async function collectTable(frame,table,revision,current){
       const seen=new Set();
       for(const [i,line] of t.rows.entries()){
         const n=t.row_indices[i];
-        if(!line.some(s=>s.trim())&&t.ignorable[i]) continue;
+        if(t.visibility[i]===2) continue;
+        if(t.visibility[i]||t.first_columns[i]>1)
+          throw Error("Hidden cells or inconsistent logical columns.");
         if(!n||n>t.declared||seen.has(n)||line.length!==t.columns||
            !line.some(s=>s.trim())||t.header_rows&&((n===1)!==(i===0))||
            (t.column_indices?.[i].some(Boolean)&&t.column_indices[i].some((v,j)=>v!==j+1)))
@@ -222,13 +229,14 @@ async function collectTable(frame,table,revision,current){
         const encoded=JSON.stringify(line);
         if(rows.has(n)){
           if(rows.get(n)!==encoded) throw Error("Conflicting values for a logical row. Extract again.");
-          if(n>t.header_rows) overlap=true;
+          if(n>t.header_rows&&previous.has(n)) overlap=true;
         }else{
           bytes+=Buffer.byteLength(encoded);
           if(bytes>1048576) throw Error("Grid exceeds 1 MiB. Use individual windows.");
           rows.set(n,encoded);
         }
       }
+      previous=seen;
       if(windows&&!overlap) throw Error("No matching rows between windows. Use individual windows.");
       if(rows.size===t.declared&&scroll.maximum-scroll.top<0.5){
         const row_indices=Array.from({length:t.declared},(_,i)=>i+1);

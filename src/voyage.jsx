@@ -15,6 +15,31 @@ import {
 } from "@phosphor-icons/react";
 import "./voyage.css";
 
+function LocateText({run,busy,result}) {
+  const [query,edit]=useState(""), [exact,match]=useState(false);
+  const current=result&&result.query===query.trim()&&result.exact===exact?result:null;
+  function locate(index,revision){
+    run("locate_text",{query:query.trim(),exact,index,revision});
+  }
+  return <details className="voyageWait" style={{overflowWrap:"anywhere"}}>
+    <summary>Localizar texto en la página</summary>
+    <form onSubmit={e=>{e.preventDefault();locate(1);}}>
+      <input type="search" aria-label="Frase de la página" placeholder="Palabra o frase" maxLength={480}
+        value={query} disabled={busy} onChange={e=>edit(e.target.value)} required/>
+      <label><input type="checkbox" checked={exact} disabled={busy} onChange={e=>match(e.target.checked)}/> Distinguir mayúsculas</label>
+      <button disabled={busy||!query.trim()}>Ir al texto</button>
+    </form>
+    {current&&<div role="status">
+      {current.found?<><p>{current.index} de {current.total} · {current.visible?"Visible en el marco":"Fuera de vista u oculto"}</p>
+        <p>{current.before}<mark>{current.match}</mark>{current.after}</p>
+        <div className="runbar">
+          <button type="button" disabled={busy||current.index<=1} onClick={()=>locate(current.index-1,current.revision)}>Anterior</button>
+          <button type="button" disabled={busy||current.index>=current.total} onClick={()=>locate(current.index+1,current.revision)}>Siguiente</button>
+        </div></>:<p>Sin coincidencias en el texto examinado.</p>}
+    </div>}
+  </details>;
+}
+
 function WaitFor({ run, busy, result }) {
   const [condition, choose] = useState("text");
   const needsRole = ["visible","hidden","enabled"].includes(condition);
@@ -1217,6 +1242,7 @@ export function Voyage({
               )}
             </div>
             <div className="voyageTools">
+              <LocateText run={run} busy={busy} result={state.text_match}/>
               <WaitFor run={run} busy={busy} result={state.wait_result}/>
               <form
                 onSubmit={(e) => {

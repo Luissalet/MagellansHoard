@@ -100,6 +100,8 @@ In **Expedientes**, open **Extraer datos con citas**, choose **Comparar varias f
 
 In **Historial visual**, start recording, then select **Compartir vista**. The temporary read-only code shows the latest recorded screenshot and subsequent steps across active tabs in **Expedientes → Seguir una sesión**. Share only with authorized viewers. Revoke the view, pause, erase, hand off or close the session to invalidate it. Compare two **Accesibilidad** observations of the same tab, frame and tree offset to inspect line differences.
 
+In a public tab, use **Localizar texto en la página** to scroll to a literal phrase. Move through matches with **Anterior** and **Siguiente**. A change to the text requires a new search. The tool searches text nodes within a block in the selected frame, including inline formatting. It skips editable content, hidden sections and drawing surfaces. Check the screenshot for clipping or overlays.
+
 In a public tab, enter up to twelve terms and choose **Por relevancia**. Controls matching more terms come first, with priority for words in the label over substrings and link paths. The same ordering is available in **Navegar por objetivo** using explicit filter terms. Review the selected control and its destination before acting.
 
 In a public tab, **Navegar por objetivo** asks the Hub model to suggest a control. Optionally filter the control names or include a screenshot. Review the proposed action and destination, then use **Aplicar propuesta** with an optional new text to check. Inspect uncertain results before retrying.

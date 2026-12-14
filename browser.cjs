@@ -1056,6 +1056,13 @@ async function act(r) {
     throw Error("Test session. Open a new session to collect evidence.");
   denied = 0;
   switch (r.op) {
+    case "locate_text": {
+      const frame=focused();
+      if(!r.revision)await frame.waitForLoadState("load",{timeout:1800}).catch(()=>{});
+      const key=data=>hash(JSON.stringify([[...tabs].find(([,tab])=>tab===page)?.[0],
+        page.url(),frameID(frame),epochs.get(page),generation.get(page),data]));
+      return require("./locate.cjs").locateText(r,frame,key,observe);
+    }
     case "guide": {
       const view = await observe({ ...r, delta: false });
       previousView.intent = {

@@ -799,6 +799,10 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               />
             )}
             {c.status !== "running" && c.sources.some(s=>s.state==="readable") && (
+              <ArchiveSearch key={scope+"-"+c.id+"-"+c.version+"-"+c.sources.length}
+                c={c} call={call} busy={busy} run={run} open={showChange}/>
+            )}
+            {c.status !== "running" && c.sources.some(s=>s.state==="readable") && (
               <NextRound key={c.id+"-"+c.version+"-"+c.sources.length}
                 c={c} api={api} scope={scope} busy={busy} run={run} showSource={showSource}
                 start={plan=>run(async()=>{
@@ -1299,4 +1303,39 @@ function Reading({ page, close, more }) {
       {page.next_text > 0 && <button onClick={more}>Seguir leyendo</button>}
     </dialog>
   );
+}
+
+function ArchiveSearch({c,call,busy,run,open}) {
+  const [results,setResults]=useState(null);
+  function search(event) {
+    event.preventDefault();
+    const form=new FormData(event.currentTarget);
+    const queries=form.get("phrases").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const exact=form.has("literal");
+    setResults(null);
+    run(async()=>{
+      if (!queries.length || queries.length>5) throw Error("Escribe entre una y cinco búsquedas.");
+      setResults(await call("recall",{id:c.id,version:c.version,queries,exact,limit:exact?3:1,context_chars:12000}));
+    });
+  }
+  return <details>
+    <summary>Buscar en la edición guardada</summary>
+    <form onSubmit={search} onChange={()=>setResults(null)}>
+      <label>Hasta cinco búsquedas, una por línea
+        <textarea required disabled={busy} name="phrases" rows="2" maxLength={3000} />
+      </label>
+      <label><input disabled={busy} name="literal" type="checkbox" /> Frase exacta · hasta tres pasajes por fuente</label>
+      <div className="runbar"><button disabled={busy}>Buscar sin conexión</button></div>
+    </form>
+    {results && <>
+      <p>Edición {results.version} · {results.context.selected} pasajes · {results.context.omitted} omitidos por espacio · {results.pages.length-(results.states.readable||0)} fuentes sin texto disponible</p>
+      {results.pages.map((source,i)=>(source.passages||[]).map((p,j)=>
+        <section className="passage" key={i+"-"+j}>
+          <strong>{results.queries[p.query_index-1]} · {source.title||source.url}</strong>
+          <blockquote>{p.text}</blockquote>
+          <small>{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
+          <div className="runbar"><button disabled={busy} onClick={()=>open(p.ref,source.snapshot,results.version)}>Abrir cita guardada</button></div>
+        </section>))}
+    </>}
+  </details>;
 }

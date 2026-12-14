@@ -132,6 +132,8 @@ En **Contrastar**, elige **Contexto de lectura** para recibir solo citas complet
 
 ## Expedientes
 
+En **Buscar en la edición guardada** escribe hasta cinco búsquedas, una por línea. La búsqueda exacta muestra hasta tres pasajes por frase y fuente. **Abrir cita guardada** resalta el texto de esa edición sin volver a visitar la web. La vista reserva 12.000 caracteres para citas e indica cuántas se omiten.
+
 En un expediente guardado, elige **Citas del informe** y pulsa **Informe PDF** cuando termine la lectura. El PDF recoge las preguntas, citas, números de fuente, referencias locales, cambios y avisos de esa edición. Puedes abrir las fuentes HTTPS y consultar las referencias en la colección original. Chrome imprime en local sin volver a visitar las páginas. Mantén report-pdf.cjs junto al ejecutable.
 
 Para partir de una pregunta abre **Planificar con el modelo del Hub** en un expediente nuevo. **Proponer plan** prepara consultas, dominios sugeridos, canales y campos editables. Comprueba los dominios y los términos antes de iniciar la investigación. Podrás ajustar la búsqueda en **Idiomas, dominios y fuentes**.

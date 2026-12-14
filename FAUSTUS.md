@@ -60,6 +60,8 @@ To see more rows or columns, pass the same URL with `revision=capture.snapshot` 
 
 For multiple passages per phrase in `magellan_recall`, pass `exact=true` and `limit` from 2 to 5. The reader samples separated windows per query and document. The one-based occurrence_index counts the match used as the focus of a passage. The occurrence_total counts all non-overlapping matches within document units, before applying any context budget.
 
+For a saved investigation use `magellan_case` with `op=recall`, explicit scope, id, version and one to five queries. Optional exact, limit, context_chars, include_domains, exclude_domains, published_from and published_through apply to that edition. Pages follow the saved source order. Check each state and resolve a passage's ref with `magellan_evidence` in the same scope. This reads the archived text even after temporary snapshots expire. A hash mismatch makes the source unavailable.
+
 Use `magellan_recall` to locate alternative phrases in up to twelve recent readable captures at once. Pass matching lists of `urls` and distinct `revisions` (the snapshots), one to five `queries`, optionally `exact`, `context_chars` and the original domain and publication filters. It can compare two versions of the same URL. It never searches or downloads. Check `local`, each page's state and the original hash. Expired and mismatched versions are unavailable. Quote offsets are unchanged.
 
 ## Verifying a quotation

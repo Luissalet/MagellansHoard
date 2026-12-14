@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -127,5 +128,88 @@ func TestAdjacentCueSample(t *testing.T) {
 	p.samplePhrases([]string{"dato"}, 5)
 	if len(p.Passages) != 2 || p.Passages[0].Text != "uno 🌐 dato" || p.Passages[1].Text != "otro dato" || p.Passages[1].Ordinal != 2 || p.Passages[1].Time.Start != 7000 {
 		t.Fatal(p.Passages)
+	}
+}
+
+func TestRecallCaseEdition(t *testing.T) {
+	e := newEngine(Config{})
+	e.dir = t.TempDir()
+	c := dossier{ID: randomID(), Scope: "saved", Version: 1, Status: "done"}
+	url := "https://example.org/doc"
+	p := Page{URL: url, Final: "https://example.com/doc", Text: "🌍 東京 " + strings.Repeat("x ", 800) + "東京", State: "readable"}
+	if err := e.addSource(&c, candidate{URL: url}, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store("history", versionKey(c.ID, 1), c); err != nil {
+		t.Fatal(err)
+	}
+	current := c
+	current.Sources = nil
+	current.Version++
+	if err := e.saveCase(&current); err != nil {
+		t.Fatal(err)
+	}
+	r := Request{Op: "recall", Scope: c.Scope, ID: c.ID, Version: 1, Exact: true, Limit: 3, Queries: []string{"東京"}}
+	get := func(r Request) Page {
+		t.Helper()
+		result, err := e.caseAction(context.Background(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.(M)["pages"].([]Page)[0]
+	}
+	a := get(r)
+	if len(a.Passages) != 2 || a.Text != "" || a.Snapshot == "" {
+		t.Fatal(a)
+	}
+	for _, v := range a.Passages {
+		result, err := e.resolveEvidence(Request{Scope: c.Scope, Ref: v.Ref, Revision: a.TextSHA})
+		if err != nil || result.(M)["quote"] != v.Text || result.(M)["version"] != 1 {
+			t.Fatal(result, err)
+		}
+	}
+	for _, key := range []string{"scope", "version", "missing", "invalid", "queries"} {
+		x := r
+		switch key {
+		case "scope":
+			x.Scope = "elsewhere"
+		case "version":
+			x.Version = 0
+		case "missing":
+			x.Version = 3
+		case "invalid":
+			x.Exact = false
+		case "queries":
+			x.Queries = nil
+		}
+		if _, err := e.caseAction(context.Background(), x); err == nil {
+			t.Fatal(key)
+		}
+	}
+	x := r
+	x.ContextChars = 480
+	if len(get(x).Passages) != 1 {
+		t.Fatal("budget")
+	}
+	x = r
+	x.PublishedFrom = "2024-01-01"
+	if p := get(x); p.State != "date_unconfirmed" || len(p.Passages) != 0 || p.Snapshot != "" {
+		t.Fatal(p)
+	}
+	for _, host := range []string{"example.org", "example.com"} {
+		x = r
+		x.ExcludeDomains = []string{host}
+		if p := get(x); p.State != "outside_domains" || len(p.Passages) != 0 || p.Snapshot != "" || p.URL != "" {
+			t.Fatal(p)
+		}
+	}
+	p.Snapshot = a.Snapshot
+	p.TextSHA = a.TextSHA
+	p.Text = "changed"
+	if err := e.store("evidence", p.Snapshot, p); err != nil {
+		t.Fatal(err)
+	}
+	if p := get(r); p.State != "unavailable" || p.Snapshot != "" || len(p.Passages) > 0 {
+		t.Fatal(p)
 	}
 }

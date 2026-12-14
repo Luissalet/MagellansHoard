@@ -112,6 +112,8 @@ Under **Contrastar**, choose **Contexto de lectura** to receive whole passages w
 
 ## Investigations
 
+Open **Buscar en la edición guardada** to search the selected edition without revisiting its sources. Enter up to five lines. Exact search samples up to three passages per phrase and source. **Abrir cita guardada** highlights the original text. The view limits quotes to 12,000 characters and counts omitted passages.
+
 In a saved investigation, set **Citas del informe** and choose **Informe PDF** after the reading stops. The PDF contains the selected edition’s questions, quotations, source numbers, local evidence references, recorded changes and notices. Only public HTTPS source links are clickable. Look up evidence references in the original collection. Chrome prints the report locally without revisiting the sources. Keep report-pdf.cjs next to the executable.
 
 In a new investigation, select **Planificar con el modelo del Hub** to prepare editable search queries and fields. Review the proposed domains and channels before starting. Use **Extraer datos con citas** on a saved edition to extract typed fields. Verify the context of each literal match, then download the analysis as JSON. Unsupported fields are null.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -10,26 +11,45 @@ import (
 // Re-run passage selection against exactly the requested temporary versions.
 // Keep this path separate from discovery and fresh reads, including on errors.
 func (e *Engine) recall(r Request) (any, error) {
-	if err := r.domainRules(); err != nil {
+	if err := r.validateRecall(); err != nil {
 		return nil, err
+	}
+	if len(r.URLs) == 0 || len(r.URLs) > 12 || len(r.Revisions) != len(r.URLs) {
+		return nil, fmt.Errorf("use 1–12 URLs with matching snapshot revisions")
+	}
+	return e.recallRecent(r)
+}
+func (r Request) validateRecall() error {
+	if err := r.domainRules(); err != nil {
+		return err
 	}
 	if err := r.dateLimits(); err != nil {
-		return nil, err
+		return err
 	}
 	if err := validateContext(r.ContextChars); err != nil {
-		return nil, err
+		return err
 	}
-	if len(r.URLs) == 0 || len(r.URLs) > 12 || len(r.Revisions) != len(r.URLs) || len(r.Queries) == 0 || len(r.Queries) > 5 {
-		return nil, fmt.Errorf("use 1–12 URLs with matching snapshot revisions and 1–5 local queries")
+	if len(r.Queries) == 0 || len(r.Queries) > 5 {
+		return fmt.Errorf("use 1–5 local queries")
 	}
 	for _, q := range r.Queries {
 		if clean(q) == "" || len(q) > 3000 {
-			return nil, fmt.Errorf("invalid local query")
+			return fmt.Errorf("invalid local query")
 		}
 	}
 	if r.Limit < 0 || r.Limit > 5 || r.Limit > 1 && !r.Exact {
-		return nil, fmt.Errorf("use exact with a passage limit of 2 to 5")
+		return fmt.Errorf("use exact with a passage limit of 2 to 5")
 	}
+	return nil
+}
+func (p *Page) recallPassages(r Request) {
+	if r.Limit > 1 {
+		p.samplePhrases(r.Queries, r.Limit)
+	} else {
+		p.find(r.Queries, r.Exact)
+	}
+}
+func (e *Engine) recallRecent(r Request) (any, error) {
 	seen := map[string]bool{}
 	for i, u := range r.URLs {
 		if _, ok := valid(u); !ok || !r.allowsSource(u) || r.Revisions[i] == "" || seen[r.Revisions[i]] {
@@ -49,11 +69,7 @@ func (e *Engine) recall(r Request) (any, error) {
 		}
 		r.checkSource(&p)
 		r.checkDate(&p)
-		if r.Limit > 1 {
-			p.samplePhrases(r.Queries, r.Limit)
-		} else {
-			p.find(r.Queries, r.Exact)
-		}
+		p.recallPassages(r)
 		p.Links = nil
 		p.Image = ""
 		p.Occurrence = nil
@@ -141,4 +157,61 @@ func (p *Page) samplePhrases(queries []string, limit int) {
 		}
 		p.Coverage = append(p.Coverage, c)
 	}
+}
+
+// Search one saved edition. Read each full archived page separately, keeping
+// only its matches. No temporary snapshots, live reads or edited source text.
+func (e *Engine) recallCase(ctx context.Context, r Request) (any, error) {
+	if err := r.validateRecall(); err != nil {
+		return nil, err
+	}
+	if !alias.MatchString(r.Scope) || r.Version < 1 {
+		return nil, fmt.Errorf("provide scope, id and version")
+	}
+	var c dossier
+	if e.loadRecord("cases", r.ID, &c) != nil || c.Scope != r.Scope || c.ID != r.ID || r.Version > c.Version {
+		return nil, fmt.Errorf("edition unavailable")
+	}
+	if r.Version < c.Version {
+		var old dossier
+		if e.loadRecord("history", versionKey(r.ID, r.Version), &old) != nil || old.Scope != r.Scope || old.ID != r.ID || old.Version != r.Version {
+			return nil, fmt.Errorf("edition unavailable")
+		}
+		c = old
+	}
+	if c.Status == "running" {
+		return nil, fmt.Errorf("wait for a checkpoint")
+	}
+	pages := make([]Page, len(c.Sources))
+	states := map[string]int{}
+	for i, s := range c.Sources {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var p Page
+		switch {
+		case !r.allowsSource(s.URL) || s.Final != "" && !r.allowsSource(s.Final):
+			p.State = "outside_domains"
+		case s.State != "readable":
+			p.State = s.State
+		case s.Snapshot == "" || e.loadRecord("evidence", s.Snapshot, &p) != nil || p.Snapshot != s.Snapshot || p.URL != s.URL || p.Final != s.Final || p.State != "readable" || p.TextSHA != s.TextSHA || digest(p.Text) != s.TextSHA:
+			p = Page{State: "unavailable"}
+		default:
+			r.checkDate(&p)
+			if p.State == "readable" {
+				p.recallPassages(r)
+				for j, v := range p.Passages {
+					p.Passages[j].Ref = c.reference(p.Snapshot, v.Start, v.End)
+				}
+				pages[i] = Page{URL: p.URL, Final: p.Final, Title: p.Title, TextSHA: p.TextSHA, Snapshot: p.Snapshot, Passages: p.Passages, Coverage: p.Coverage, Trimmed: p.Trimmed, TextLength: p.TextLength, FileSHA: p.FileSHA, CaptionSHA: p.CaptionSHA, At: p.At, Status: p.Status, Tier: p.Tier, Publication: p.Publication}
+			}
+		}
+		pages[i].State = p.State
+		states[p.State]++
+	}
+	result := M{"scope": r.Scope, "id": r.ID, "version": r.Version, "queries": r.Queries, "local": true, "states": states, "pages": pages}
+	if r.ContextChars > 0 {
+		result["context"] = compactResearch(pages, make([]Hit, len(pages)), len(r.Queries), r.ContextChars)
+	}
+	return result, nil
 }

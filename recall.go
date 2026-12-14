@@ -95,7 +95,7 @@ func (p *Page) samplePhrases(queries []string, limit int) {
 			continue
 		}
 		var candidates []Passage
-		count, after := 0, 0
+		count, after, cueIndex := 0, 0, 0
 		for _, unit := range units {
 			if unit.Start < 0 || unit.End > len(text) || unit.Start >= unit.End {
 				continue
@@ -113,6 +113,15 @@ func (p *Page) samplePhrases(queries []string, limit int) {
 				if first >= after {
 					start := max(unit.Start, after, first-(480-size)/2)
 					end := min(unit.End, start+480)
+					// The displayed passage ends at the last matching cue.
+					// Advance once across ordered cue offsets so a later
+					// subtitle inside this raw window can still be sampled.
+					for cueIndex < len(p.Cues) && p.Cues[cueIndex].End < last {
+						cueIndex++
+					}
+					if cueIndex < len(p.Cues) && p.Cues[cueIndex].Start < last {
+						end = min(end, p.Cues[cueIndex].End)
+					}
 					candidates = append(candidates, Passage{focusStart: first, focusEnd: last, Page: unit.Number, Start: start, End: end, Query: i + 1, Kind: "phrase", Ordinal: count})
 					after = end
 				}

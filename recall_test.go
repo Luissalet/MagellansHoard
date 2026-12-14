@@ -118,3 +118,14 @@ func TestSampleUnitBoundaries(t *testing.T) {
 		t.Fatal(p.Passages)
 	}
 }
+
+func TestAdjacentCueSample(t *testing.T) {
+	p := Page{State: "readable"}
+	if !webVTT("WEBVTT\n\n00:01.000 --> 00:02.000\nuno 🌐 dato\n\n00:07.000 --> 00:08.000\notro dato\n", false, &p) {
+		t.Fatal("track")
+	}
+	p.samplePhrases([]string{"dato"}, 5)
+	if len(p.Passages) != 2 || p.Passages[0].Text != "uno 🌐 dato" || p.Passages[1].Text != "otro dato" || p.Passages[1].Ordinal != 2 || p.Passages[1].Time.Start != 7000 {
+		t.Fatal(p.Passages)
+	}
+}

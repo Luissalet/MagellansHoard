@@ -62,11 +62,12 @@ async function run(){
  assert(c.partial);
  const shadow=`<!doctype html><meta charset="utf-8"><h2 id="name">Outside</h2><table><tr><td>A</td></tr></table>
  <div role="grid"></div>
- <x-outer><span slot="amount" id="amount">42<span hidden>private</span></span></x-outer>
+ <x-outer><span id="label" slot="name">Inside</span><span slot="amount" id="amount">42<span hidden>private</span></span></x-outer>
  <button onclick="document.getElementById('amount').textContent='43'">Update</button>
+ <button onclick="document.getElementById('label').textContent='Price'">Rename</button>
  <script>
  const root=document.querySelector("x-outer").attachShadow({mode:"open"});
- root.innerHTML='<h3 id="name">Inside</h3><table aria-labelledby="name"><tr><th>Quantity</th></tr><tr><td>€ <slot name="amount">empty</slot></td></tr><tr><td><slot name="other">Fallback</slot></td></tr></table><x-child></x-child><x-private></x-private>';
+ root.innerHTML='<h3 id="name"><slot name="name"></slot></h3><table aria-labelledby="name"><tr><th>Quantity</th></tr><tr><td>€ <slot name="amount">empty</slot></td></tr><tr><td><slot name="other">Fallback</slot><div>45</div>67</td></tr></table><x-child></x-child><x-private></x-private>';
  root.querySelector("x-child").attachShadow({mode:"open"}).innerHTML='<div role="treegrid" aria-rowcount="10"><div role="row" aria-rowindex="5"><span role="gridcell">Nested</span></div></div>';
  root.querySelector("x-private").attachShadow({mode:"closed"}).innerHTML='<table><tr><td>Closed</td></tr></table>';
  </script>`;
@@ -78,15 +79,28 @@ async function run(){
  assert.deepEqual(view.component_tables,[{index:2,host:"x-outer"},{index:3,host:"x-child"}]);
  assert.deepEqual(view.headings,["Outside","Inside"]);
  assert.equal(view.table_info[2].caption,"Inside");
- assert.deepEqual(view.tables[2],[["Quantity"],["€ 42"],["Fallback"]]);
+ assert.deepEqual(view.tables[2],[["Quantity"],["€ 42"],["Fallback 45 67"]]);
  const rev=view.table_info[2].revision;
  const stored=await act({op:"dataset",table:2,revision:rev});
  assert.deepEqual(stored.capture.table.rows,view.tables[2]);
  const last=(await act({op:"table",table:3})).data;
  assert.deepEqual(last.tables[0],[["Nested"]]);
  assert(last.table_info[0].partial);
+ await click("Rename");
+ await assert.rejects(act({op:"table",table:2,revision:rev}),/changed/);
+ const renamed=(await act({op:"table",table:2})).data.table_info[0];
+ assert.equal(renamed.caption,"Price");
  await click("Update");
- await assert.rejects(act({op:"dataset",table:2,revision:rev}),/changed/);
+ await assert.rejects(act({op:"dataset",table:2,revision:renamed.revision}),/changed/);
+ const caption=`<!doctype html><meta charset="utf-8"><sales-table><span slot="caption" id="amount">Budget</span></sales-table>
+ <button onclick="document.getElementById('amount').textContent='Revenue'">Rename</button>
+ <script>document.querySelector("sales-table").attachShadow({mode:"open"}).innerHTML='<table><caption><slot name="caption"></slot></caption><tr><td>12</td></tr></table>';</script>`;
+ await ctx.route("https://title.example.org/**",r=>r.fulfill({contentType:"text/html",body:caption}));
+ await act({op:"navigate",url:"https://title.example.org/"});
+ const title=(await act({op:"extract"})).data.table_info[0];
+ assert.equal(title.caption,"Budget");
+ await click("Rename");
+ await assert.rejects(act({op:"table",table:0,revision:title.revision}),/changed/);
  console.log("Open shadow roots, slots, nested grid and stale revisions OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

@@ -18,15 +18,21 @@ async function extractTables({table,row,column,single,archive}) {
   // innerText on a shadow cell can omit all assigned nodes. Read slot
   // assignments in place, keeping fallback content only for empty slots.
   const text=c=>{
+    if(!c) return "";
     if(!rootName(c)&&!c.shadowRoot) return c.innerText??c.textContent??"";
     const parts=[], stack=[c];
     while(stack.length){
       const n=stack.pop();
+      if(n===null){parts.push(" ");continue;}
       if(n.nodeType===3){parts.push(n.nodeValue);continue;}
       if(n.nodeType!==1||n.matches('script,style,noscript,input,textarea,select,[hidden],[contenteditable],[aria-hidden="true"]')) continue;
       const style=getComputedStyle(n);
       if(style.display==="none"||style.visibility==="hidden"||style.visibility==="collapse") continue;
-      if(n.tagName==="BR"||style.display==="block") parts.push(" ");
+      if(n.tagName==="BR") parts.push(" ");
+      if(["block","flex","grid","list-item","table","table-row","table-cell"].includes(style.display)){
+        parts.push(" ");
+        stack.push(null);
+      }
       let children=n.shadowRoot?.childNodes??n.childNodes;
       if(n.tagName==="SLOT"){
         const assigned=n.assignedNodes({flatten:true});
@@ -98,9 +104,9 @@ async function extractTables({table,row,column,single,archive}) {
       columnIndices.push(indices);
       return values;
     });
-    const caption=t.caption?.innerText || (t.getAttribute("aria-label")||"").slice(0,500) ||
+    const caption=text(t.caption) || (t.getAttribute("aria-label")||"").slice(0,500) ||
       (t.getAttribute("aria-labelledby")||"").split(/\s+/).slice(0,8)
-        .map(id=>id&&t.getRootNode().getElementById(id)?.innerText||"").join(" ").trim().slice(0,500);
+        .map(id=>id&&text(t.getRootNode().getElementById(id))||"").join(" ").trim().slice(0,500);
     const meta={};
     if(kind) meta.role=kind;
     if(declaredCols) meta.declared_columns=declaredCols;

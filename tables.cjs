@@ -1,7 +1,7 @@
 // Runs in the selected document. Preserve native table indices and append
 // non-native ARIA grids. Window addresses always use DOM order, never a
 // provider's logical index, which may have gaps in virtualized views.
-async function extractTables({table,row,column,single,archive,move,revision,expected}) {
+async function extractTables({table,row,column,single,archive,move,revision,expected,collect}) {
   const selector='table,[role="grid"],[role="treegrid"],[role="table"]';
   // Keep old indices in the main tree. Append open roots breadth first.
   const roots=[document], all=[], headers=[];
@@ -137,6 +137,12 @@ async function extractTables({table,row,column,single,archive,move,revision,expe
     const bytes=new TextEncoder().encode(JSON.stringify(signature));
     if(archive){
       if(bytes.length>1048576||rows.length*cols>100000) throw Error("Use table windows for a large table");
+      if(collect){
+        record.external=t.hasAttribute("aria-owns")||rows.some(tr=>tr.hasAttribute("aria-owns"));
+        record.footer=!!t.tFoot&&[...t.tFoot.rows].some(tr=>!tr.hidden);
+        record.ignorable=rows.map(tr=>tr.hidden||(!tr.hasAttribute("aria-rowindex")&&
+          !tr.hasAttribute("role")&&tr.getClientRects().length===0));
+      }
       data.dataset=record;
     }
     const window=values.slice(start,end).map((line,i)=>line.slice(col,right).map((raw,j)=>{
@@ -167,4 +173,84 @@ async function extractTables({table,row,column,single,archive,move,revision,expe
   }
   return data;
 }
-module.exports={extractTables};
+// Join full, stable windows of a rectangular virtual grid by logical index.
+// The result describes a traversal, not an atomic page snapshot.
+async function collectTable(frame,table,revision,current){
+  const url=frame.url(), options={single:true,table,row:0,column:0};
+  if(!url.startsWith("https://")||!Number.isInteger(table)||table<0||!revision)
+    throw Error("Extract a public grid and supply its latest revision.");
+  const deadline=Date.now()+30000;
+  const guard=()=>{
+    if(!current()||frame.url()!==url) throw Error("Page changed. Extract again.");
+    if(Date.now()>deadline) throw Error("Traversal time limit. Use individual windows.");
+  };
+  const expected=await frame.evaluateHandle(extractTables,{...options,move:"first",revision});
+  try {
+    const rows=new Map();
+    let schema,signature,windows=0,bytes=0;
+    for(;windows<36;windows++){
+      let sample,latest="",same=0;
+      for(let i=0;i<10;i++){
+        await new Promise(resolve=>setTimeout(resolve,160));
+        guard();
+        sample=await frame.evaluate(extractTables,{...options,expected,archive:true,collect:true});
+        const rev=sample.table_info[0].revision;
+        same=rev===latest?same+1:0;
+        latest=rev;
+        if(i>=3&&same>=2) break;
+      }
+      guard();
+      if(same<2) throw Error("Grid is still changing. Extract again.");
+      const t=sample.dataset, {scroll}=sample.table_info[0];
+      if(!t.row_indices||t.spans.length||t.declared<1||t.declared>10000||!t.columns||
+         t.columns*t.declared>100000||t.declared_columns!==t.columns||t.footer||
+         t.header_rows>1||t.external||!scroll||(!windows&&scroll.top>0.5))
+        throw Error("Use a rectangular grid with declared dimensions and logical row numbers.");
+      const shape=JSON.stringify([t.role,t.caption,t.declared,t.columns,t.header_rows]);
+      if(!windows){schema=t;signature=shape;}
+      if(signature!==shape) throw Error("Grid dimensions or headings changed.");
+      let overlap=false;
+      const seen=new Set();
+      for(const [i,line] of t.rows.entries()){
+        const n=t.row_indices[i];
+        if(!line.some(s=>s.trim())&&t.ignorable[i]) continue;
+        if(!n||n>t.declared||seen.has(n)||line.length!==t.columns||
+           !line.some(s=>s.trim())||t.header_rows&&((n===1)!==(i===0))||
+           (t.column_indices?.[i].some(Boolean)&&t.column_indices[i].some((v,j)=>v!==j+1)))
+          throw Error("Missing or inconsistent logical grid positions.");
+        seen.add(n);
+        const encoded=JSON.stringify(line);
+        if(rows.has(n)){
+          if(rows.get(n)!==encoded) throw Error("Conflicting values for a logical row. Extract again.");
+          if(n>t.header_rows) overlap=true;
+        }else{
+          bytes+=Buffer.byteLength(encoded);
+          if(bytes>1048576) throw Error("Grid exceeds 1 MiB. Use individual windows.");
+          rows.set(n,encoded);
+        }
+      }
+      if(windows&&!overlap) throw Error("No matching rows between windows. Use individual windows.");
+      if(rows.size===t.declared&&scroll.maximum-scroll.top<0.5){
+        const row_indices=Array.from({length:t.declared},(_,i)=>i+1);
+        const record={index:table,caption:schema.caption,role:schema.role,columns:t.columns,
+          count:t.declared,declared:t.declared,declared_columns:t.columns,header_rows:t.header_rows,
+          foot_rows:0,windows:windows+1,row_indices,rows:row_indices.map(n=>JSON.parse(rows.get(n)))};
+        const {createHash}=require("node:crypto");
+        record.revision=createHash("sha256").update(JSON.stringify([url,record])).digest("hex");
+        return {url,table:record};
+      }
+      if(scroll.maximum-scroll.top<0.5) throw Error("Some declared rows are missing. Use individual windows.");
+      // Recheck identity, scroll position and revision before advancing.
+      const step=await frame.evaluateHandle(extractTables,{...options,expected,move:"next",revision:latest});
+      await step.dispose();
+    }
+    throw Error("Grid exceeds the window limit. Use individual windows.");
+  } finally {
+    if(current()&&frame.url()===url)
+      await expected.evaluate(({element,port,scroll})=>{
+        if(element.isConnected&&port.isConnected) port.scrollTo({top:scroll.top,behavior:"instant"});
+      }).catch(()=>{});
+    await expected.dispose().catch(()=>{});
+  }
+}
+module.exports={extractTables,collectTable};

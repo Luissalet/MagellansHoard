@@ -1,4 +1,4 @@
-const {extractTables}=require("./tables.cjs");
+const {extractTables,collectTable}=require("./tables.cjs");
 const {structuredPage}=require("./structured.cjs");
 const metrics = require("./metrics.cjs");
 const bench = require("./workbench.cjs");
@@ -952,6 +952,7 @@ async function act(r) {
       "capture",
       "bundle",
       "dataset",
+      "table_collect",
       "download",
       "pdf",
       "screenshot",
@@ -1267,6 +1268,12 @@ async function act(r) {
     case "compare":
     case "diagnose":
       break;
+    case "table_collect": {
+      const frame=focused(), tab=page;
+      log(history,{op:r.op,origin:new URL(page.url()).origin});
+      const capture=await collectTable(frame,r.table??0,r.revision,()=>page===tab&&frame===focused());
+      return {capture,url:capture.url,title:await frame.title()};
+    }
     case "table_scroll": {
       if(!r.revision || !["first","previous","next","last"].includes(value) ||
          !Number.isInteger(r.table??0) || (r.table??0)<0)

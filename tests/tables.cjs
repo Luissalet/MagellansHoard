@@ -142,6 +142,33 @@ async function run(){
      assert(end.settled&&end.scroll.top===2880&&end.scroll.maximum===2880&&end.row_indices[0]===100);
    } else assert(!end.settled&&end.scroll.top<end.scroll.maximum);
  }
+ const scrolling=`<!doctype html><meta charset="utf-8"><div role="grid" aria-rowcount="6" aria-colcount="1" style="height:120px;overflow:auto"><div style="height:300px"></div></div>
+ <script>
+ const table=document.querySelector('[role=grid]');
+ function draw(){
+   const i=Math.round(table.scrollTop/90);
+   table.firstElementChild.innerHTML=[1+i,2+i,3+i,4+i].filter(n=>location.pathname!=="/gap"||n!==3)
+    .map(n=>'<div role="row" aria-rowindex="'+n+'"><span role="gridcell">'+(n===2&&i&&location.pathname==="/changed"?"Altered":"Line "+n)+'</span></div>').join("");
+ }
+ table.onscroll=draw;draw();
+ </script>`;
+ await ctx.route("https://scrolling.example.org/**",r=>r.fulfill({contentType:"text/html",body:scrolling}));
+ for(const path of ["valid","gap","changed"]){
+   await act({op:"navigate",url:"https://scrolling.example.org/"+path});
+   const start=(await act({op:"extract"})).data.table_info[0];
+   const collect=revision=>act({op:"table_collect",revision,table:0});
+   await assert.rejects(collect("stale"),/changed/);
+   if(path!=="valid") await assert.rejects(collect(start.revision),path==="gap"?/missing/i:/conflicting/i);
+   else {
+     const {capture:{table:t}}=await collect(start.revision);
+     assert.equal(t.windows,3);
+     assert.equal(t.count,6);
+     assert.deepEqual(t.row_indices,[1,2,3,4,5,6]);
+     assert.deepEqual(t.rows,t.row_indices.map(n=>["Line "+n]));
+   }
+   assert.equal((await act({op:"extract"})).data.table_info[0].scroll.top,0);
+ }
+ console.log("Virtual collection, gaps, conflict and restoration OK");
  console.log("Virtual scrolling, end of range and stale revisions OK");
  console.log("Open shadow roots, slots, nested grid and stale revisions OK");
 }

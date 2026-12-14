@@ -977,6 +977,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     <p>
                       Tabla guardada · {s.table.count} filas · {s.table.columns}{" "}
                       columnas
+                      {s.table.windows>0&&<> · {s.table.windows} vistas consecutivas</>}
                     </p>
                     <div className="runbar">
                       <button

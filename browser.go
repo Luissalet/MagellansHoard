@@ -419,7 +419,7 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		}
 		result["captures"] = pages
 	}
-	if r.Op == "capture" || r.Op == "dataset" {
+	if r.Op == "capture" || r.Op == "dataset" || r.Op == "table_collect" {
 		data, ok := result["capture"].(map[string]any)
 		if !ok {
 			return nil, fmt.Errorf("capture unavailable")
@@ -438,7 +438,7 @@ func (e *Engine) browse(ctx context.Context, r Request) (any, error) {
 		if page.State == "empty" && page.Image != "" {
 			page.State = "visual"
 		}
-		if r.Op == "dataset" {
+		if r.Op == "dataset" || r.Op == "table_collect" {
 			if err := attachTable(&page, data["table"]); err != nil {
 				return nil, err
 			}

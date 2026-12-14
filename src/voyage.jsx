@@ -1097,6 +1097,11 @@ export function Voyage({
                           Guardar tabla
                         </button>
                         {t.scroll&&<div className="runbar">
+                          {t.declared_rows>0&&t.declared_columns>0&&t.row_indices&&<>
+                            <button type="button" disabled={busy||t.settled===false}
+                              onClick={()=>run("table_collect",{table:t.index,revision:t.revision})}>Reunir todas las filas</button>
+                            <small>Recorre hasta 36 vistas consecutivas. Solo guarda si coinciden las filas compartidas y no hay huecos.</small>
+                          </>}
                           {t.settled===false&&<p role="status">La tabla sigue cambiando. Vuelve a leerla antes de continuar.</p>}
                           <button type="button" disabled={busy} onClick={()=>run("table",{table:t.index})}>Releer tabla</button>
                           <small>Desplazamiento vertical · {Math.round(t.scroll.top)} / {t.scroll.maximum} px</small>

@@ -68,6 +68,8 @@ Use **Bajar** and **Subir** to move a scrollable table by part of its viewport, 
 
 In **Contrastar búsquedas y calcular envío**, enter one product name and select **Buscar fichas de tienda**. Four additional web searches look for product URLs, including Spanish domains. The path labels suggest where to check an item. Verify the seller, edition and delivery before comparing.
 
+Use **Reunir todas las filas** for a scrolling grid with declared dimensions and numbered rows. The reader moves through up to 36 overlapping views and tries to restore the original scroll position. Missing rows, merged cells or conflicting values stop collection. Saved tables show how many views contributed. Changes outside the visible rows can go undetected.
+
 Choose **Extraer datos → Guardar tabla → Guardar en expediente** to archive rows present in the DOM. JSON exports retain merged-cell metadata. Preview the rows for Nightingale with their original cell order, row indices and source revision. Virtualized tables may have unloaded rows. **Copiar enlace** opens a quotation at the saved edition and text range.
 
 **Filtros** supports multiple search channels, web languages, result pages and preferred publishers. Merged hits retain their individual ranks. A preferred publisher can appear through an additional domain query. Multiple rankings do not constitute independent evidence.

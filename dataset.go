@@ -14,6 +14,7 @@ type CellSpan struct {
 	Down   int `json:"down"`
 }
 type TableData struct {
+	Windows         int        `json:"windows,omitempty"`
 	Role            string     `json:"role,omitempty"`
 	DeclaredColumns int        `json:"declared_columns,omitempty"`
 	RowIndices      []int      `json:"row_indices,omitempty"`
@@ -113,6 +114,9 @@ func (e *Engine) tableTransfer(c *dossier, r Request) (transfer, error) {
 			role = "footer"
 		}
 		row := M{"source_url": s.Final, "table_index": t.Index, "table_sha256": t.Revision, "row_index": i, "row_role": role, "caption": t.Caption}
+		if t.Windows > 0 {
+			row["table_windows"] = t.Windows
+		}
 		if t.Role != "" {
 			row["table_role"] = t.Role
 		}

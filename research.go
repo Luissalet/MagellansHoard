@@ -343,6 +343,75 @@ func (e *Engine) explore(ctx context.Context, r Request) (any, error) {
 	return M{"hits": picks[:len(pages)], "pages": pages, "parent": p.Final, "queries": []string{r.Query}}, nil
 }
 
+// Promote distinct indexed pages in rounds across the requested domains.
+// Supplied links stay first. One other host gets the next turn if available.
+func (r Request) readingOrder(hits []Hit) []Hit {
+	if r.PreferredReads == 0 {
+		return hits
+	}
+	out := make([]Hit, 0, len(hits))
+	used := make([]bool, len(hits))
+	for i, h := range hits {
+		if h.SeedIndex > 0 {
+			out = append(out, h)
+			used[i] = true
+		}
+	}
+	count := 0
+	for count < r.PreferredReads {
+		before := count
+		for _, d := range r.Prefer {
+			for i, h := range hits {
+				if used[i] || !preferred(h.Host, []string{d}) || newsHit(r, h) && fromNewsIndex(h.URL) {
+					continue
+				}
+				h.Preferred = true
+				h.PreferredPick = count + 1
+				out = append(out, h)
+				used[i] = true
+				count++
+				break
+			}
+			if count == r.PreferredReads {
+				break
+			}
+		}
+		if count == before {
+			break
+		}
+	}
+	for i, h := range hits {
+		if !used[i] && !preferred(h.Host, r.Prefer) && !(newsHit(r, h) && fromNewsIndex(h.URL)) {
+			out = append(out, h)
+			used[i] = true
+			break
+		}
+	}
+	for i, h := range hits {
+		if !used[i] {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+func (r Request) validateReadingOrder() error {
+	if r.PreferredReads == 0 {
+		return nil
+	}
+	if r.PreferredReads < 2 || r.PreferredReads > 3 || r.ReadBudget == 0 || r.URLs != nil ||
+		len(r.Prefer) == 0 || len(r.Prefer) > 2 || len(r.SeedURLs)+r.PreferredReads >= r.Limit {
+		return fmt.Errorf("preferred_reads requires discovery, read_budget, one or two preferred domains and room for 2 or 3 reads plus another result after seeds")
+	}
+	for i, d := range r.Prefer {
+		if !validDomain(d) || domainMatches(sourceDomain(d), r.ExcludeDomains) ||
+			i > 0 && (domainMatches(sourceDomain(d), r.Prefer[:i]) || domainMatches(sourceDomain(r.Prefer[0]), r.Prefer[i:])) {
+			return fmt.Errorf("use distinct non-overlapping preferred hosts within scope")
+		}
+	}
+	return nil
+}
+
 func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if _, err := routes(r); err != nil {
 		return nil, err
@@ -375,6 +444,14 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	if err := r.paperOptions(); err != nil {
 		return nil, err
+	}
+	if r.PreferredReads != 0 {
+		if r.Limit < 1 {
+			r.Limit = 5
+		}
+		if err := r.validateReadingOrder(); err != nil {
+			return nil, err
+		}
 	}
 	if r.PaperTitle != "" && len(r.URLs) != 1 {
 		return nil, fmt.Errorf("paper_title requires one direct URL")
@@ -482,7 +559,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 			r.Domain = ""
 		}
 	}
-	picks, pages, selection := e.selectSources(ctx, r, queries, picks)
+	picks, pages, selection := e.selectSources(ctx, r, queries, r.readingOrder(picks))
 	for i := range picks {
 		picks[i].Rank = i + 1
 		if picks[i].SeedIndex > 0 && pages[i].State == "readable" && pages[i].Title != "" {

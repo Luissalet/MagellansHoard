@@ -181,3 +181,80 @@ func TestSeedSources(t *testing.T) {
 		}
 	}
 }
+
+func TestPreferredReadingOrder(t *testing.T) {
+	r := Request{Prefer: []string{"a.example", "b.example"}, PreferredReads: 3, ReadBudget: 7, Limit: 5}
+	hits := []Hit{
+		{URL: "https://first.example/", Host: "first.example", SeedIndex: 1},
+		{Host: "extra.example", URL: "https://extra.example/"},
+		{Host: "a.example", URL: "https://a.example/one"},
+		{Host: "a.example", URL: "https://a.example/two"},
+		{Host: "a.example", URL: "https://a.example/three"},
+		{Host: "press.b.example", URL: "https://press.b.example/"}}
+	if err := r.validateReadingOrder(); err != nil {
+		t.Fatal(err)
+	}
+	ordered := r.readingOrder(hits)
+	if len(ordered) != len(hits) {
+		t.Fatal(ordered)
+	}
+	for i, index := range []int{0, 2, 5, 3, 1, 4} {
+		if ordered[i].URL != hits[index].URL || hits[index].PreferredPick != 0 {
+			t.Fatal(i, ordered)
+		}
+		if i > 0 && i < 4 && (!ordered[i].Preferred || ordered[i].PreferredPick != i) {
+			t.Fatal(i, ordered[i])
+		}
+	}
+	r.PreferredReads = 0
+	if r.readingOrder(hits)[1].URL != hits[1].URL {
+		t.Fatal("default changed")
+	}
+}
+
+func TestPreferredReadingLimits(t *testing.T) {
+	for _, r := range []Request{
+		{PreferredReads: 2, Limit: 3, ReadBudget: 4},
+		{PreferredReads: 1, Limit: 4, ReadBudget: 4, Prefer: []string{"a.example"}},
+		{PreferredReads: 2, Limit: 4, ReadBudget: 4, Prefer: []string{"a.example", "sub.a.example"}},
+		{PreferredReads: 2, Limit: 3, ReadBudget: 4, Prefer: []string{"a.example"}, SeedURLs: []string{"https://first.example/"}},
+		{PreferredReads: 2, Limit: 4, ReadBudget: 4, Prefer: []string{"a.example"}, ExcludeDomains: []string{"a.example"}},
+		{PreferredReads: 3, Limit: 5, ReadBudget: 5, Prefer: []string{"a.example"}, URLs: []string{"https://first.example/"}},
+		{PreferredReads: 2, Limit: 4, Prefer: []string{"a.example"}},
+	} {
+		if r.validateReadingOrder() == nil {
+			t.Fatal(r)
+		}
+	}
+}
+
+func TestPreferredBudgetAndExcludedHost(t *testing.T) {
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/search" {
+			rows := []M{}
+			for _, path := range []string{"p.example/a", "skip.p.example/omit", "outside.example/a", "p.example/b", "outside.example/b"} {
+				rows = append(rows, M{"title": "demo", "url": "https://" + path, "content": "migration report"})
+			}
+			send(w, 200, M{"results": rows})
+			return
+		}
+		var query Request
+		if json.NewDecoder(req.Body).Decode(&query) != nil || strings.Contains(query.URL, "skip.p.example") {
+			t.Error("wrong request", query.URL)
+		}
+		count.Add(1)
+		send(w, 200, M{"ok": true, "status": 200, "text": "migration report", "extract": M{"text": "migration report", "title": "demo"}})
+	}))
+	defer srv.Close()
+	e := newEngine(Config{Hub: srv.URL, Searx: srv.URL})
+	v, err := e.research(t.Context(), Request{Query: "migration", Limit: 3, ReadBudget: 3, Prefer: []string{"p.example"}, PreferredReads: 2, ExcludeDomains: []string{"skip.p.example"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := v.(M)["selection"].(*researchSelection).Attempts
+	if count.Load() != 3 || len(attempts) != 3 || attempts[0].PreferredPick != 1 || attempts[1].PreferredPick != 2 ||
+		attempts[2].PreferredPick != 0 || !strings.HasPrefix(attempts[2].URL, "https://outside.example/") {
+		t.Fatal(attempts, count.Load())
+	}
+}

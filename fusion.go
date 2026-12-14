@@ -151,16 +151,15 @@ func (e *Engine) search(ctx context.Context, r Request) (Results, error) {
 					continue
 				}
 				checked[d] = true
-				found := false
+				found := map[string]bool{}
 				for _, v := range rows {
 					for _, h := range v.Hits {
 						if preferred(h.Host, []string{d}) {
-							found = true
-							break
+							found[identity(h.URL)] = true
 						}
 					}
 				}
-				if found {
+				if len(found) >= max(1, r.PreferredReads) {
 					continue
 				}
 				sub := r

@@ -7,12 +7,13 @@ import (
 )
 
 type researchAttempt struct {
-	SeedIndex int    `json:"seed_index,omitempty"`
-	URL       string `json:"url"`
-	State     string `json:"state"`
-	Partial   []int  `json:"partial_indices,omitempty"`
-	Queries   []int  `json:"query_indices"`
-	Rank      int    `json:"selected_rank,omitempty"`
+	PreferredPick int    `json:"preferred_pick,omitempty"`
+	SeedIndex     int    `json:"seed_index,omitempty"`
+	URL           string `json:"url"`
+	State         string `json:"state"`
+	Partial       []int  `json:"partial_indices,omitempty"`
+	Queries       []int  `json:"query_indices"`
+	Rank          int    `json:"selected_rank,omitempty"`
 }
 
 type researchSelection struct {
@@ -53,7 +54,7 @@ func (e *Engine) selectSources(ctx context.Context, r Request, queries []string,
 		to := min(from+max(1, report.Target-report.Matched), len(hits), report.Budget)
 		batch := e.readRound(ctx, r, queries, hits[from:to])
 		for i, p := range batch {
-			a := researchAttempt{SeedIndex: hits[from+i].SeedIndex, URL: hits[from+i].URL, State: p.State, Queries: []int{}}
+			a := researchAttempt{PreferredPick: hits[from+i].PreferredPick, SeedIndex: hits[from+i].SeedIndex, URL: hits[from+i].URL, State: p.State, Queries: []int{}}
 			group := 3
 			if p.State == "readable" {
 				group = 2

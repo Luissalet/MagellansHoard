@@ -33,6 +33,7 @@ type Request struct {
 	PassageQueries   []string        `json:"passage_queries,omitempty"`
 	ProductPaths     bool            `json:"product_paths,omitempty"`
 	FollowLinks      int             `json:"follow_links,omitempty"`
+	PreferredReads   int             `json:"preferred_reads,omitempty"`
 	PreferPDF        bool            `json:"prefer_open_pdf,omitempty"`
 	PaperTitle       string          `json:"paper_title,omitempty"`
 	IncludeDomains   allowedDomains  `json:"include_domains,omitempty"`
@@ -124,26 +125,27 @@ type Request struct {
 	Action         string   `json:"action"`
 }
 type Hit struct {
-	SeedIndex int         `json:"seed_index,omitempty"`
-	Via       *linkOrigin `json:"via,omitempty"`
-	Copy      *paperCopy  `json:"open_pdf,omitempty"`
-	Video     *videoInfo  `json:"video,omitempty"`
-	News      *newsOrigin `json:"news,omitempty"`
-	Media     *imageInfo  `json:"media,omitempty"`
-	Authors   []string    `json:"authors,omitempty"`
-	DOI       string      `json:"doi,omitempty"`
-	Archived  bool        `json:"archived,omitempty"`
-	Stars     int         `json:"stars,omitempty"`
-	Language  string      `json:"language,omitempty"`
-	Preferred bool        `json:"preferred,omitempty"`
-	Routes    []pathRank  `json:"routes,omitempty"`
-	Title     string      `json:"title"`
-	URL       string      `json:"url"`
-	Snippet   string      `json:"snippet"`
-	Engine    string      `json:"engine"`
-	Rank      int         `json:"rank"`
-	Published string      `json:"published,omitempty"`
-	Host      string      `json:"host"`
+	SeedIndex     int         `json:"seed_index,omitempty"`
+	Via           *linkOrigin `json:"via,omitempty"`
+	Copy          *paperCopy  `json:"open_pdf,omitempty"`
+	Video         *videoInfo  `json:"video,omitempty"`
+	News          *newsOrigin `json:"news,omitempty"`
+	Media         *imageInfo  `json:"media,omitempty"`
+	Authors       []string    `json:"authors,omitempty"`
+	DOI           string      `json:"doi,omitempty"`
+	Archived      bool        `json:"archived,omitempty"`
+	Stars         int         `json:"stars,omitempty"`
+	Language      string      `json:"language,omitempty"`
+	PreferredPick int         `json:"preferred_pick,omitempty"`
+	Preferred     bool        `json:"preferred,omitempty"`
+	Routes        []pathRank  `json:"routes,omitempty"`
+	Title         string      `json:"title"`
+	URL           string      `json:"url"`
+	Snippet       string      `json:"snippet"`
+	Engine        string      `json:"engine"`
+	Rank          int         `json:"rank"`
+	Published     string      `json:"published,omitempty"`
+	Host          string      `json:"host"`
 }
 type Results struct {
 	excluded exclusions

@@ -612,6 +612,13 @@ function App() {
       if(selectors.length) options.passage_queries=selectors;
       if(seeds.length) options.seed_urls=seeds;
       options.read_budget = Number(f.get("read_budget") || 0);
+      options.preferred_reads = Number(f.get("preferred_reads") || 0);
+      if (options.preferred_reads && (!options.prefer.length || options.prefer.length>2 ||
+          options.preferred_reads+seeds.length>=options.limit)) {
+        toggle(true);
+        warn("Indica uno o dos dominios preferidos y deja sitio para otra fuente tras los enlaces aportados.");
+        return;
+      }
       options.cover_queries = f.has("cover_queries");
       options.prefer_open_pdf = f.has("prefer_open_pdf");
       options.resolve_doi = f.has("resolve_doi");
@@ -928,6 +935,14 @@ function App() {
                         </select>
                       </label>
                       <label className="runbar">
+                        Lecturas prioritarias de uno o dos dominios preferidos
+                        <select name="preferred_reads" defaultValue="0" onChange={event=>{if(event.target.value!=="0")toggle(true);}}>
+                          <option value="0">Orden habitual</option>
+                          <option value="2">Hasta 2 páginas en total</option>
+                          <option value="3">Hasta 3 páginas en total</option>
+                        </select>
+                      </label>
+                      <label className="runbar">
                         Con enlaces y consultas, seguir páginas del mismo sitio
                         <select name="follow_links" defaultValue="0">
                           <option value="0">Solo los enlaces pegados</option>
@@ -1151,7 +1166,7 @@ function App() {
                         {data.queries[i]} · {ranks.length?"Resultados "+ranks.join(", "):"Sin coincidencia completa"}
                       </li>)}</ol>
                       <ol>{data.selection.attempts.map((a,i)=><li key={i}>
-                        {a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
+                        {a.preferred_pick?"Prioritaria "+a.preferred_pick+" · ":""}{a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
                       </li>)}</ol>
                     </details>
                   )}

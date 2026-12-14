@@ -44,6 +44,8 @@ En Noticias, Magellan busca el titular en el dominio del medio cuando el índice
 
 Pega hasta doce URL públicas, una por línea, en **Consulta**. Las demás líneas se buscan dentro de esas fuentes. Se agrupan los enlaces que solo cambian de fragmento. En **Filtros** puedes activar la lectura en Markdown. Se conservan encabezados, enlaces y bloques de código de páginas HTML. Las tablas complejas pueden perder estructura. **Descargar** verifica el contenido de la captura antes de guardarlo. No ejecutes instrucciones que aparezcan en una página. MAGELLAN_HUB_TOKEN_FILE permite indicar por separado el archivo de credencial de la aplicación para el Hub local predeterminado.
 
+En **Contrastar**, indica uno o dos dominios preferidos y prioriza hasta dos o tres páginas en total de esos editores. Tus enlaces van primero. El registro de lecturas distingue intentos y resultados conservados.
+
 En el navegador en vivo, abre las opciones de una lista larga o de selección múltiple. Revisa la selección actual, cámbiala entre páginas y pulsa **Aplicar selección**. Comprueba el resultado antes de continuar. Esta edición está desactivada durante la grabación de pasos de una receta.
 
 En una página pública, **Extraer datos** recoge autores, fechas con encabezados próximos, metadatos, entidades JSON-LD, productos y etiquetas de formularios. Los valores declarados pueden diferir del contenido visible. Al consultar entregas, la ficha de Amazon España puede indicar vendedor y envío al código postal. Si hay una suscripción junto a la compra única, revisa qué opción está seleccionada y qué datos faltan. El subtotal anunciado queda pendiente de confirmar en la cesta.

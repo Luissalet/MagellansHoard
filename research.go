@@ -356,6 +356,19 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	if r.Query != "" {
 		queries = append([]string{r.Query}, queries...)
 	}
+	if r.PassageQueries != nil {
+		if len(r.PassageQueries) < 1 || len(r.PassageQueries) > 5 || r.URLs != nil {
+			return nil, fmt.Errorf("passage_queries requires discovery and one to five distinct phrases")
+		}
+		seen := map[string]bool{}
+		for _, q := range r.PassageQueries {
+			key := strings.ToLower(clean(q))
+			if key == "" || len(q) > 3000 || seen[key] {
+				return nil, fmt.Errorf("use distinct non-empty passage queries")
+			}
+			seen[key] = true
+		}
+	}
 	if !validFormat(r.Format) {
 		return nil, fmt.Errorf("use text or markdown")
 	}
@@ -396,6 +409,7 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 		wg.Go(func() {
 			sub := r
 			sub.Query = q
+			sub.PassageQueries = nil
 			sub.Limit = 24
 			v, err := e.search(ctx, sub)
 			if err != nil {
@@ -439,12 +453,19 @@ func (e *Engine) research(ctx context.Context, r Request) (any, error) {
 	}
 	picks = append(picks, extra...)
 	picks = append(picks, indirect...)
+	searches := queries
+	if r.PassageQueries != nil {
+		queries = r.PassageQueries
+	}
 	picks, pages, selection := e.selectSources(ctx, r, queries, picks)
 	for i := range picks {
 		picks[i].Rank = i + 1
 	}
 	merged.Hits = picks
 	result := M{"hits": picks, "pages": pages, "errors": issues, "at": merged.At, "engines": merged.Engines, "queries": queries}
+	if r.PassageQueries != nil {
+		result["search_queries"] = searches
+	}
 	if r.ContextChars > 0 {
 		result["context"] = compactResearch(pages, picks, len(queries), r.ContextChars)
 	}

@@ -4,6 +4,8 @@ In **Navigate by goal**, choose up to five alternatives from the same observatio
 
 In a saved investigation, choose **Investigate from this edition** to draft a follow-up. Expand a suggestion to compare its rationale with the cited passage. Review the public queries and page budget before starting a separate investigation with the same filters. This can search beyond the original URLs.
 
+In **Contrastar**, enter search queries in the main box and optionally specify up to five different phrases to find within the sources. The phrases are used locally to select passages. With direct URLs, include the phrases in the main box instead. The temporary archive holds up to 128 readings or 96 MiB of serialized data. Images leave this archive after 32 newer entries at the latest. Save a case to keep evidence.
+
 In the reader, check **Exacta** and use **Localizar** to highlight a phrase of up to 480 characters. Step through its non-overlapping matches within the same snapshot. The count covers only the text read and excludes matches across document pages.
 
 Passage searches can locate multi-character Japanese and Chinese terms within continuous text. Use spaces between search terms. Full-width digits in these terms match their ordinary equivalents. Exact phrases keep digit width significant. Quotes and character positions refer to the unchanged text.

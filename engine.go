@@ -28,6 +28,7 @@ type Config struct {
 	RemotePort int
 }
 type Request struct {
+	PassageQueries   []string       `json:"passage_queries,omitempty"`
 	ProductPaths     bool           `json:"product_paths,omitempty"`
 	FollowLinks      int            `json:"follow_links,omitempty"`
 	PreferPDF        bool           `json:"prefer_open_pdf,omitempty"`

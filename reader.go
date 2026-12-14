@@ -24,12 +24,64 @@ type Coverage struct {
 	Match   string   `json:"match"`
 	Missing []string `json:"missing_terms,omitempty"`
 }
+
+// Store immutable serialized readings, bounded by both count and payload
+// size. A visual capture cannot survive more than 31 newer insertions.
+const archiveLimit = 128
+const archiveBytes = 96 << 20
+
+type archivedPage struct {
+	body   []byte
+	visual bool
+}
 type archive struct {
 	sync.Mutex
-	items map[string]Page
+	items map[string]archivedPage
 	order []string
+	bytes int
 }
 
+func (a *archive) insert(id string, entry archivedPage, capacity int) bool {
+	a.Lock()
+	defer a.Unlock()
+	if len(entry.body) > capacity {
+		return false
+	}
+	if a.items == nil {
+		a.items = make(map[string]archivedPage)
+	}
+	// Refreshing a key must not count its bytes twice.
+	keep := a.order[:0]
+	for _, key := range a.order {
+		if key == id {
+			a.bytes -= len(a.items[key].body)
+			delete(a.items, key)
+		} else {
+			keep = append(keep, key)
+		}
+	}
+	a.items[id] = entry
+	a.bytes += len(entry.body)
+	a.order = append(keep, id)
+	keep = a.order[:0]
+	for i, key := range a.order {
+		v := a.items[key]
+		if len(a.order)-i > 32 && v.visual {
+			a.bytes -= len(v.body)
+			delete(a.items, key)
+		} else {
+			keep = append(keep, key)
+		}
+	}
+	a.order = keep
+	for len(a.order) > archiveLimit || a.bytes > capacity {
+		first := a.order[0]
+		a.bytes -= len(a.items[first].body)
+		delete(a.items, first)
+		a.order = a.order[1:]
+	}
+	return true
+}
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
 func (e *Engine) remember(p *Page) {
 	if (p.State != "readable" || p.Text == "") && (p.State != "visual" || p.Image == "") {
@@ -42,27 +94,19 @@ func (e *Engine) remember(p *Page) {
 		table = p.Table.Revision
 	}
 	p.Snapshot = digest(table + p.URL + "\x00" + p.Final + "\x00" + p.TextSHA + "\x00" + p.FileSHA + p.ImageSHA + p.CaptionSHA + p.Format + fmt.Sprint(p.At))
-	a := &e.archive
-	a.Lock()
-	defer a.Unlock()
-	if a.items == nil {
-		a.items = make(map[string]Page)
+	body, err := json.Marshal(p)
+	if err != nil || !e.archive.insert(p.Snapshot, archivedPage{body, p.Image != ""}, archiveBytes) {
+		p.Snapshot = ""
+		p.Warning = strings.TrimSpace(p.Warning + " No se pudo conservar esta captura.")
 	}
-	if _, ok := a.items[p.Snapshot]; !ok {
-		if len(a.order) >= 32 {
-			delete(a.items, a.order[0])
-			a.order = a.order[1:]
-		}
-		a.order = append(a.order, p.Snapshot)
-	}
-	a.items[p.Snapshot] = *p
 }
 func (e *Engine) snapshot(id, url string) (Page, error) {
 	a := &e.archive
 	a.Lock()
-	defer a.Unlock()
-	p, ok := a.items[id]
-	if !ok || url != p.URL {
+	v, ok := a.items[id]
+	a.Unlock()
+	var p Page
+	if !ok || json.Unmarshal(v.body, &p) != nil || p.Snapshot != id || url != p.URL {
 		return Page{}, fmt.Errorf("snapshot unavailable for this URL; read again without revision")
 	}
 	return p, nil
@@ -399,4 +443,10 @@ func (e *Engine) document(ctx context.Context, r Request, p Page) (Page, error) 
 	verified.URL = p.Final
 	p.State = pageState(verified, false, true)
 	return p, nil
+}
+
+func (a *archive) stats() M {
+	a.Lock()
+	defer a.Unlock()
+	return M{"count": len(a.order), "max_count": archiveLimit, "payload_bytes": a.bytes, "max_payload_bytes": archiveBytes}
 }

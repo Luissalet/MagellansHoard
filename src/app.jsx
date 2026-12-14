@@ -335,6 +335,11 @@ function App() {
     const lines=q.split("\n").map(x=>x.trim()).filter(Boolean);
     const isURL=x=>/^https?:\/\//i.test(x);
     const urls=lines.filter(isURL);
+    const selectors=(f.get("passage_queries")||"").split("\n").map(x=>x.trim()).filter(Boolean);
+    if(selectors.length && (urls.length || selectors.length>5 || new Set(selectors.map(x=>x.toLowerCase())).size!==selectors.length)){
+      warn("Usa hasta cinco frases distintas para buscar dentro de los resultados. Con enlaces, añade las frases en la consulta principal.");
+      return;
+    }
     const format=f.has("markdown")?"markdown":"text";
     const dates={published_from:f.get("published_from")||"",published_through:f.get("published_through")||""};
     const domains=domainOptions(f);
@@ -383,6 +388,7 @@ function App() {
     if (advanced) {
       Object.assign(options,dates);
       options.queries = queries;
+      if(selectors.length) options.passage_queries=selectors;
       options.read_budget = Number(f.get("read_budget") || 0);
       options.cover_queries = f.has("cover_queries");
       options.prefer_open_pdf = f.has("prefer_open_pdf");
@@ -666,6 +672,9 @@ function App() {
                         se buscan las demás líneas en esas páginas. Puedes incluir
                         enlaces de esas páginas hasta sumar doce fuentes. Pulsa Ctrl + Intro para investigar.
                       </p>
+                      <label>Frases para localizar en las fuentes (opcional)
+                        <textarea name="passage_queries" rows={2} placeholder="Hasta cinco, una por línea. Se buscan solo en el texto leído."/>
+                      </label>
                       <label className="runbar">
                         Páginas que comprobar al buscar
                         <select name="read_budget" defaultValue="6">
@@ -824,6 +833,7 @@ function App() {
                       ["Cambios sin leer", alert],
                       ["Consultas del motor", status.queries ?? "—"],
                       ["Respuestas reutilizadas", status.cache_hits ?? "—"],
+                      ["Capturas en memoria",status.archive?status.archive.count+" / "+status.archive.max_count:"—"],
                     ].map(([k, v]) => (
                       <div key={k}>
                         <dt>{k}</dt>
@@ -885,6 +895,9 @@ function App() {
                     {[data.domainRules.include_domains?.length && "Solo · "+data.domainRules.include_domains.join(", "),
                       data.domainRules.exclude_domains?.length && "Excluidos · "+data.domainRules.exclude_domains.join(", ")]
                       .filter(Boolean).join(" · ")}
+                  </p>}
+                  {tab==="search"&&data?.search_queries&&<p className="providers" style={{overflowWrap:"anywhere"}}>
+                    Búsquedas · {data.search_queries.join(" / ")}<br/>Frases en las fuentes · {data.queries.join(" / ")}
                   </p>}
                   {tab === "search" && data?.selection && (
                     <details className="providers" style={{overflowWrap:"anywhere"}}>

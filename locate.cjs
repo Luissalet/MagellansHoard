@@ -13,17 +13,23 @@ function textRanges({query,exact,index}) {
       for(let hit; (hit=pattern.exec(text));){
         count++;
         if(count!==index)continue;
-        const range=document.createRange(), start=hit.index, end=pattern.lastIndex;
+        const range=document.createRange(), start=hit.index, end=pattern.lastIndex, pieces=[];
         let pos=0;
         for(const node of nodes){
           const next=pos+node.length;
           if(pos<=start&&start<next)range.setStart(node,start-pos);
+          if(pos<end&&start<next){
+            const part=document.createRange();
+            part.setStart(node,Math.max(0,start-pos));
+            part.setEnd(node,Math.min(node.length,end-pos));
+            pieces.push(part);
+          }
           if(pos<end&&end<=next){range.setEnd(node,end-pos);break;}
           pos=next;
         }
         const trim=s=>s.replace(/\s+/g," ");
         target={
-          range,
+          range,pieces,
           context:{
             before:trim(Array.from(text.slice(0,start)).slice(-180).join("")),
             match:trim(hit[0]),
@@ -51,7 +57,12 @@ function textRanges({query,exact,index}) {
     if(style.display==="none"||style.visibility!=="visible"||style.opacity==="0"||style.contentVisibility==="hidden")return;
     const stop=tag==="br"||!["inline","contents"].includes(style.display);
     if(stop)flush();
-    if(node.shadowRoot){
+    if(tag==="details"&&!node.open){
+      flush();
+      const summary=node.querySelector(":scope > summary");
+      if(summary)visit(summary,depth+1);
+      flush();
+    }else if(node.shadowRoot){
       flush();
       for(const child of node.shadowRoot.childNodes)visit(child,depth+1);
       flush();
@@ -95,13 +106,21 @@ async function locateText(r,frame,hash,observe) {
         el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
         // An entire paragraph may extend over several viewports.
         for(let node=el;node;node=node.parentElement||node.getRootNode()?.host){
-          if(node===document.scrollingElement||node.scrollHeight<=node.clientHeight||
-              !/auto|scroll/.test(getComputedStyle(node).overflowY))continue;
-          const pos=target.range.getClientRects()[0];
-          if(pos)node.scrollBy({top:pos.top-node.getBoundingClientRect().top-node.clientHeight/2,behavior:"instant"});
+          if(node===document.scrollingElement)continue;
+          const style=getComputedStyle(node);
+          const x=node.scrollWidth>node.clientWidth&&/auto|scroll/.test(style.overflowX);
+          const y=node.scrollHeight>node.clientHeight&&/auto|scroll/.test(style.overflowY);
+          if(!x&&!y)continue;
+          const pos=target.range.getClientRects()[0], clip=node.getBoundingClientRect();
+          if(pos)node.scrollBy({
+            top:y?pos.top-clip.top-node.clientHeight/2:0,
+            left:x?pos.left+pos.width/2-clip.left-node.clientWidth/2:0,
+            behavior:"instant",
+          });
         }
         const box=target.range.getClientRects()[0];
-        if(box)window.scrollBy({top:box.top-innerHeight/2,behavior:"instant"});
+        if(box)window.scrollBy({top:box.top-innerHeight/2,
+          left:box.left<0||box.right>innerWidth?box.left+box.width/2-innerWidth/2:0,behavior:"instant"});
       });
       await frame.waitForTimeout(150);
     }
@@ -112,9 +131,10 @@ async function locateText(r,frame,hash,observe) {
     if(first.revision!==last.revision)throw changed();
     const result={query,exact:params.exact,index,total:last.total,revision:last.revision,found:index<=last.total};
     if(result.found)Object.assign(result,await last.handle.evaluate(({target})=>{
-      const rects=[...target.range.getClientRects()].filter(b=>b.width>0&&b.height>0);
-      const boxes=rects.slice(0,40).map(b=>[b.x,b.y,b.width,b.height].map(Math.round));
-      const visible=rects.some(b=>{
+      const rects=target.pieces.flatMap(piece=>[...piece.getClientRects()]
+        .filter(b=>b.width>0&&b.height>0).map(b=>({b,owner:piece.startContainer.parentElement})));
+      const boxes=rects.slice(0,40).map(({b})=>[b.x,b.y,b.width,b.height].map(Math.round));
+      const visible=rects.some(({b,owner})=>{
         const x=b.x+b.width/2, y=b.y+b.height/2;
         if(x<0||y<0||x>=innerWidth||y>=innerHeight)return false;
         let el=document.elementFromPoint(x,y);
@@ -123,7 +143,7 @@ async function locateText(r,frame,hash,observe) {
           if(!child||el===child)break;
           el=child;
         }
-        return !!el&&target.range.intersectsNode(el);
+        return !!el&&el===owner;
       });
       return {...target.context,boxes,visible};
     }));

@@ -114,6 +114,8 @@ Under **Contrastar**, choose **Contexto de lectura** to receive whole passages w
 
 ## Investigations
 
+For a recent reading or an archived edition, select exact phrases and enter a second phrase in **Junto a esta frase**. The closest pairs in either order must fit in a passage of 480 characters within one page. The gap counts Unicode characters between them. The occurrence count still covers every match of the main phrase.
+
 Open **Buscar en la edición guardada** to search the selected edition without revisiting its sources. Enter up to five lines. Exact search samples up to three passages per phrase and source. **Abrir cita guardada** highlights the original text. The view limits quotes to 12,000 characters and counts omitted passages.
 
 In a saved investigation, set **Citas del informe** and choose **Informe PDF** after the reading stops. The PDF contains the selected edition’s questions, quotations, source numbers, local evidence references, recorded changes and notices. Only public HTTPS source links are clickable. Look up evidence references in the original collection. Chrome prints the report locally without revisiting the sources. Keep report-pdf.cjs next to the executable.

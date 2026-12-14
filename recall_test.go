@@ -213,3 +213,66 @@ func TestRecallCaseEdition(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestNearbyPassages(t *testing.T) {
+	gap := strings.Repeat("x", 700)
+	p := Page{State: "readable", Text: "🌐 α  東京" + gap + "東京🌞α" + gap + "α" + gap + "東京"}
+	r := Request{Queries: []string{"α", "missing"}, Exact: true, Near: "東京"}
+	if err := r.validateRecall(); err != nil {
+		t.Fatal(err)
+	}
+	p.recallPassages(r)
+	if len(p.Passages) != 1 || p.Coverage[1].Match != "none" {
+		t.Fatal(p.Passages)
+	}
+	v := p.Passages[0]
+	if v.Nearby.Gap != 1 || v.Ordinal != 2 || v.Total != 3 || v.Nearby.NearStart >= v.Nearby.Start {
+		t.Fatal(v)
+	}
+	r.Limit = 3
+	p.recallPassages(r)
+	if len(p.Passages) != 2 || p.Passages[0].Nearby.Gap != 2 || p.Passages[0].End > p.Passages[1].Start {
+		t.Fatal(p.Passages)
+	}
+	for _, v := range p.Passages {
+		pair := v.Nearby
+		if string([]rune(p.Text)[pair.Start:pair.End]) != "α" || string([]rune(p.Text)[pair.NearStart:pair.NearEnd]) != "東京" || v.Text != string([]rune(p.Text)[v.Start:v.End]) {
+			t.Fatal(v)
+		}
+	}
+	r.Exact = false
+	if r.validateRecall() == nil {
+		t.Fatal("requires exact")
+	}
+	r.Exact = true
+	r.Near = strings.Repeat("i", 241)
+	if r.validateRecall() == nil {
+		t.Fatal("long phrase")
+	}
+	r.Near = "  "
+	if r.validateRecall() == nil {
+		t.Fatal("blank")
+	}
+}
+func TestNearbyBoundaries(t *testing.T) {
+	p := Page{State: "readable", Text: "one two ONE", Units: []Unit{{1, 0, 4}, {2, 4, 11}}}
+	p.nearbyPhrases([]string{"one"}, "two", 1)
+	if len(p.Passages) != 1 || p.Passages[0].Page != 2 || p.Passages[0].Ordinal != 2 || p.Passages[0].Text != "two ONE" {
+		t.Fatal(p.Passages)
+	}
+	p.Units = nil
+	p.Cues = []cue{{0, 3, interval{0, 500}}, {4, 7, interval{600, 900}}, {8, 11, interval{1200, 1600}}}
+	p.nearbyPhrases([]string{"one"}, "two", 1)
+	if len(p.Passages) != 1 || p.Passages[0].Time == nil || *p.Passages[0].Time != (interval{0, 900}) || p.Passages[0].Text != "one two" {
+		t.Fatal(p.Passages)
+	}
+	p = Page{State: "readable", Text: "AlphaBeta"}
+	p.nearbyPhrases([]string{"Alpha"}, "aBe", 1)
+	if len(p.Passages) != 0 {
+		t.Fatal("overlapping ranges")
+	}
+	p.nearbyPhrases([]string{"Alpha"}, "Beta", 1)
+	if len(p.Passages) != 1 || p.Passages[0].Nearby.Gap != 0 {
+		t.Fatal("adjacent ranges")
+	}
+}

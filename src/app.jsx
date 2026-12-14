@@ -216,7 +216,7 @@ function downloadSource(file) {
 }
 function RecallReadings({data,apply}){
   const [limit,change]=useState(1);
-  const [terms,edit]=useState(""), [exact,match]=useState(false);
+  const [terms,edit]=useState(""), [exact,match]=useState(false), [near,setNear]=useState("");
   const [answer,set]=useState(null), [busy,wait]=useState(false), [error,warn]=useState("");
   const pages=data.pages.filter(x=>x.state==="readable"&&x.snapshot);
   if(!pages.length) return null;
@@ -227,7 +227,7 @@ function RecallReadings({data,apply}){
     wait(true);
     try {
       const result=await api("recall",{
-        urls:pages.map(p=>p.url),revisions:pages.map(p=>p.snapshot),queries,exact,limit:exact?limit:1,
+        urls:pages.map(p=>p.url),revisions:pages.map(p=>p.snapshot),queries,exact,near:exact?near.trim():"",limit:exact?limit:1,
         published_from:data.publication_window?.from||"",published_through:data.publication_window?.through||"",
         ...data.domainRules,
       });
@@ -243,9 +243,13 @@ function RecallReadings({data,apply}){
     </label>
     <label className="check"><input type="checkbox" checked={exact} disabled={busy}
       onChange={e=>{match(e.target.checked);set(null);warn("")}}/>Solo frases exactas</label>
+    {exact&&<label>Junto a esta frase (opcional)
+      <input maxLength={240} disabled={busy} value={near} onChange={e=>{setNear(e.target.value);set(null);warn("")}}/>
+      <small>Busca las parejas más cercanas dentro de 480 caracteres de la misma página.</small>
+    </label>}
     {exact&&<label>Pasajes por frase y documento
       <select value={limit} disabled={busy} onChange={e=>{change(Number(e.target.value));set(null);warn("")}}>
-        {[1,2,3,4,5].map(x=><option key={x} value={x}>{x===1?"Primera coincidencia":"Hasta "+x+" pasajes separados"}</option>)}
+        {[1,2,3,4,5].map(x=><option key={x} value={x}>{x===1?(near.trim()?"Pareja más cercana":"Primera coincidencia"):"Hasta "+x+" pasajes separados"}</option>)}
       </select>
     </label>}
     <button type="button" disabled={busy||!terms.trim()} onClick={recall}>Buscar sin descargar</button>
@@ -257,7 +261,7 @@ function RecallReadings({data,apply}){
           !p.passages?.length?<p>Sin coincidencias</p>:p.passages.map(q=>
             <div className="passage" key={q.query_index+"-"+q.start}>
               <small>{answer.queries[q.query_index-1]} · {q.occurrence_index?"Aparición "+q.occurrence_index+" de "+q.occurrence_total+" · ":""}
-                {q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
+                {q.nearby&&"Separación "+q.nearby.gap+" · "}{q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
                 {q.page?"Página "+q.page+" · ":""}[{q.start}, {q.end})</small>
               <blockquote>{q.text}</blockquote>
             </div>)}

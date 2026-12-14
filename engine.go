@@ -68,6 +68,7 @@ type Request struct {
 	language         string
 	X                *int       `json:"x,omitempty"`
 	Y                *int       `json:"y,omitempty"`
+	Near             string     `json:"near,omitempty"`
 	RankControls     bool       `json:"rank_controls,omitempty"`
 	Annotate         bool       `json:"annotate,omitempty"`
 	Version          int        `json:"version,omitempty"`

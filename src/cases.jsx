@@ -1306,6 +1306,7 @@ function Reading({ page, close, more }) {
 }
 
 function ArchiveSearch({c,call,busy,run,open}) {
+  const [literal,setLiteral]=useState(false);
   const [results,setResults]=useState(null);
   function search(event) {
     event.preventDefault();
@@ -1315,7 +1316,7 @@ function ArchiveSearch({c,call,busy,run,open}) {
     setResults(null);
     run(async()=>{
       if (!queries.length || queries.length>5) throw Error("Escribe entre una y cinco búsquedas.");
-      setResults(await call("recall",{id:c.id,version:c.version,queries,exact,limit:exact?3:1,context_chars:12000}));
+      setResults(await call("recall",{id:c.id,version:c.version,queries,exact,near:exact?form.get("near").trim():"",limit:exact?3:1,context_chars:12000}));
     });
   }
   return <details>
@@ -1324,7 +1325,10 @@ function ArchiveSearch({c,call,busy,run,open}) {
       <label>Hasta cinco búsquedas, una por línea
         <textarea required disabled={busy} name="phrases" rows="2" maxLength={3000} />
       </label>
-      <label><input disabled={busy} name="literal" type="checkbox" /> Frase exacta · hasta tres pasajes por fuente</label>
+      <label><input disabled={busy} name="literal" type="checkbox" checked={literal} onChange={e=>setLiteral(e.target.checked)} /> Frase exacta · hasta tres pasajes por fuente</label>
+      <label>Junto a esta frase (solo con frase exacta)
+        <input name="near" maxLength={240} disabled={busy||!literal} placeholder="En los mismos 480 caracteres"/>
+      </label>
       <div className="runbar"><button disabled={busy}>Buscar sin conexión</button></div>
     </form>
     {results && <>
@@ -1333,7 +1337,7 @@ function ArchiveSearch({c,call,busy,run,open}) {
         <section className="passage" key={i+"-"+j}>
           <strong>{results.queries[p.query_index-1]} · {source.title||source.url}</strong>
           <blockquote>{p.text}</blockquote>
-          <small>{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
+          <small>{p.nearby&&"Separación "+p.nearby.gap+" · "}{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
           <div className="runbar"><button disabled={busy} onClick={()=>open(p.ref,source.snapshot,results.version)}>Abrir cita guardada</button></div>
         </section>))}
     </>}

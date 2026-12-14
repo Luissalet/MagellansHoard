@@ -37,13 +37,26 @@ func (r Request) validateRecall() error {
 			return fmt.Errorf("invalid local query")
 		}
 	}
+	if r.Near != "" {
+		size := utf8.RuneCountInString(strings.TrimSpace(r.Near))
+		if !r.Exact || size == 0 || size > 240 {
+			return fmt.Errorf("near requires exact and a second phrase up to 240 characters")
+		}
+		for _, q := range r.Queries {
+			if utf8.RuneCountInString(strings.TrimSpace(q))+size > 480 {
+				return fmt.Errorf("both phrases must fit in 480 characters")
+			}
+		}
+	}
 	if r.Limit < 0 || r.Limit > 5 || r.Limit > 1 && !r.Exact {
 		return fmt.Errorf("use exact with a passage limit of 2 to 5")
 	}
 	return nil
 }
 func (p *Page) recallPassages(r Request) {
-	if r.Limit > 1 {
+	if r.Near != "" {
+		p.nearbyPhrases(r.Queries, r.Near, max(1, r.Limit))
+	} else if r.Limit > 1 {
 		p.samplePhrases(r.Queries, r.Limit)
 	} else {
 		p.find(r.Queries, r.Exact)

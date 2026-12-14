@@ -9,6 +9,8 @@ async function run(){
  ${"<button>Extra</button>".repeat(50)}
  <div role="combobox" tabindex="0" aria-controls="choices" aria-activedescendant="first">Pick</div>
  <ul id="choices" role="listbox"><li id="first" role="option">Apple</li><li id="next" role="option">Pear</li></ul>
+ <div id="host" role="button"></div>
+ <script>document.getElementById("host").attachShadow({mode:"open"}).innerHTML="<button>Inner</button>"</script>
  <span id="unrelated">Secret</span>`;
  await ctx.route("https://form.example.org/**",r=>r.fulfill({contentType:"text/html",body}));
  const v=await act({op:"open",url:"https://form.example.org/"});
@@ -23,8 +25,13 @@ async function run(){
  assert.equal(q.total,1);
  assert.equal(q.items[0].active_descendant,"Apple");
  assert(q.items[0].focused);
+ await p.locator("#next").evaluate(el=>el.innerText="Apple");
  await box.evaluate(el=>el.setAttribute("aria-activedescendant","next"));
  await assert.rejects(act({op:"key",ref:q.items[0].ref,value:"Enter"}),/changed/);
+ const changed=await act({op:"observe",value:"focus",delta:true,revision:q.revision});
+ assert(!changed.unchanged);
+ await p.locator("#next").evaluate(el=>el.replaceWith(el.cloneNode(true)));
+ await assert.rejects(act({op:"key",ref:changed.items[0].ref,value:"Enter"}),/changed/);
  await box.evaluate(el=>el.setAttribute("aria-activedescendant","unrelated"));
  assert.equal((await focus()).items[0].active_descendant,undefined);
  await p.locator("[role=slider]").focus();
@@ -32,6 +39,10 @@ async function run(){
  assert.equal(s.value_now,"50");
  await p.locator("#other").focus();
  await assert.rejects(act({op:"key",ref:s.ref,value:"ArrowRight"}),/changed/);
+ await p.getByText("Inner",{exact:true}).focus();
+ const deep=await focus();
+ assert.equal(deep.total,1);
+ assert.equal(deep.items[0].name,"Inner");
  console.log("Focus, windows, keyboard state and stale references OK");
 }
 run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>stop());

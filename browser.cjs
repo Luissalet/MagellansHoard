@@ -254,9 +254,16 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
     if(n.localName==="td"&&n.closest('[role=grid],[role=treegrid]')) return "gridcell";
     return n.tagName==="A"?"link":n.tagName==="INPUT"?n.type:n.localName;
   }
+  function hasFocus(n) {
+    return n.getRootNode().activeElement===n && !n.shadowRoot?.activeElement;
+  }
+  function activeNode(n) {
+    const id=n.getAttribute("aria-activedescendant");
+    return id&&id.length<=256?n.getRootNode().getElementById(id)||undefined:undefined;
+  }
   function keyboardState(n) {
     const role=roleOf(n);
-    const state={focused:n.getRootNode().activeElement===n||undefined};
+    const state={focused:hasFocus(n)||undefined};
     if(role==="slider"||role==="spinbutton"||n.matches('input[type="range"]')){
       for(const field of ["now","min","max"]) {
         const value=n.matches('input[type="range"]')?(field==="now"?n.value:n[field]):n.getAttribute("aria-value"+field);
@@ -308,11 +315,11 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
   }
   const disabled = (n) => n.matches(":disabled") || !!n.closest('[aria-disabled="true"],[inert]');
   if (verifyControl) {
-    const {node, item} = verifyControl;
+    const {node, item, active} = verifyControl;
     const current = describe(node);
     const state=keyboardState(node);
     return node.isConnected && roleOf(node)===item.role && !disabled(node) && current.name === item.name &&
-      (!keyAction||(!item.focused||state.focused===true)&&
+      (!keyAction||activeNode(node)===active&&(!item.focused||state.focused===true)&&
        state.active_descendant===item.active_descendant&&state.value_now===item.value_now) &&
       !!current.editable === !!item.editable && !!current.read_only === !!item.read_only &&
       (!item.href || node.href.slice(0, 450) === item.href);
@@ -327,7 +334,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
       if (n.shadowRoot) collect(n.shadowRoot);
       if (
         !n.matches(selector) ||
-        (focusOnly&&root.activeElement!==n) ||
+        (focusOnly&&!hasFocus(n)) ||
         disabled(n) ||
         !n.checkVisibility({ visibilityProperty: true, opacityProperty: true })
       )
@@ -392,6 +399,7 @@ function scan({ query, offset, textOffset, protect, verifyControl, focusOnly, ke
   if (/[\uD800-\uDBFF]/.test(full[end - 1] || "")) end++;
   return {
     nodes,
+    activeNodes:Object.fromEntries(nodes.map((n,i)=>[i,activeNode(n)]).filter(([,v])=>v)),
     summary: {
       contextText: protect ? raw.slice(0, 1000000) : undefined,
       total,
@@ -451,6 +459,9 @@ async function observe(r, expectedTable) {
   });
   const nodes = await group.getProperty("nodes");
   const handles = await nodes.getProperties();
+  const activeNodes=await group.getProperty("activeNodes");
+  const activeHandles=await activeNodes.getProperties();
+  await activeNodes.dispose();
   await group.dispose();
   await nodes.dispose();
   if (frame !== page.mainFrame())
@@ -499,14 +510,15 @@ async function observe(r, expectedTable) {
   ) {
     // Identical markup is insufficient. Verify the actual handles before reusing refs.
     const same = await Promise.all(
-      [...refs.values()].map(({ handle }, i) =>
+      [...refs.values()].map(({ handle, active }, i) =>
         handle
-          .evaluate((node, current) => node === current, handles.get(String(i)))
+          .evaluate((node, [current,oldEntry,newEntry]) => node === current && oldEntry===newEntry,
+            [handles.get(String(i)),active,activeHandles.get(String(i))])
           .catch(() => false),
       ),
     );
     if (same.every(Boolean)) {
-      await Promise.all([...handles.values()].map((h) => h.dispose()));
+      await Promise.all([...handles.values(),...activeHandles.values()].map((h) => h.dispose()));
       return {
         url: page.url(),
         revision: previousView.key,
@@ -518,13 +530,13 @@ async function observe(r, expectedTable) {
     }
   }
   await Promise.all(
-    [...refs.values()].map(({ handle }) => handle.dispose().catch(() => {})),
+    [...refs.values()].flatMap(({ handle,active }) => [handle,active].filter(Boolean).map(h=>h.dispose().catch(()=>{}))),
   );
   refs.clear();
   revision++;
   summary.items.forEach((item, i) => {
     item.ref = "r" + revision + "." + i;
-    refs.set(item.ref, { handle: handles.get(String(i)), item, page, frame });
+    refs.set(item.ref, { handle: handles.get(String(i)), active:activeHandles.get(String(i)), item, page, frame });
   });
   previousView = {
     ...documentIdentity,
@@ -788,7 +800,7 @@ async function privateAction(r) {
     target.on("framenavigated", check);
     target.once("close", revoke);
     await Promise.all(
-      [...refs.values()].map(({ handle }) => handle.dispose().catch(() => {})),
+      [...refs.values()].flatMap(({ handle,active }) => [handle,active].filter(Boolean).map(h=>h.dispose().catch(()=>{}))),
     );
     refs.clear();
     last.delete(target.mainFrame());
@@ -858,7 +870,7 @@ async function control(id,keyAction=false) {
   if (!ref || ref.page !== page || ref.frame !== focused())
     throw Error("Stale reference. Observe the page first.");
   const { handle, item } = ref;
-  if (!(await ref.frame.evaluate(scan, { verifyControl: { node: handle, item },keyAction })))
+  if (!(await ref.frame.evaluate(scan, { verifyControl: { node: handle, item, active:ref.active },keyAction })))
     throw Error("Control changed. Observe again.");
   if (!(await handle.isVisible()))
     throw Error("Control no longer visible. Observe again.");

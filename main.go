@@ -277,6 +277,7 @@ func (e *Engine) handler() http.Handler {
 	}
 	mux.HandleFunc("POST /api/agent/call", invoke)
 	mux.HandleFunc("POST /api/ui/call", invoke)
+	e.familyRoutes(mux)
 	static, _ := fs.Sub(assets, "ui")
 	mux.Handle("GET /", http.FileServer(http.FS(static)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

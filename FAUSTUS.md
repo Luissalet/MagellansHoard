@@ -112,6 +112,10 @@ Use `magellan_plan` with `query`, case `id`, `scope` and one-based `version` for
 - magellan_browser supports delta=true with the previous revision on observe, diagnose for network and console indicators, compare with fields, and capture with optional query and image. Use table with table, row and column from table_info, zero-based, including its revision. Check next_row, next_column, spans, declared_rows and truncated_cells. Counts cover only rows in the current DOM. A changed revision invalidates continuation.
 - Use perform with steps containing op, exact name, optional role, value and optional expect for visible text. Inspect stopped_at and reason before continuing. Use handoff and wait for the person to release control from the UI. Observe again before acting. magellan_recipe op=save takes scope, title, url and 1–12 public steps. Use list, run or delete with the same scope and id. Close the returned session after use.
 
+## Materials for the other apps
+
+`GET /api/family/things` lists investigations (`hoard://magellan/case/<id>`), every quote of their current edition (`hoard://magellan/evidence/<ref>`) and saved pages (`hoard://magellan/page/<id>`). `/api/family/things/preview?uri=` shows the content and `/api/family/material?uri=&type=` exports it: `text/markdown`, `document/pdf`, `table/csv` or `data/json` for an investigation, `quote/json` for a quote, `page/markdown` for a page. The routes are read-only.
+
 ## Visual verification and data
 
 - With `magellan_browser` select a frame using `frame(value=id)` or `top` as the value. Use the latest ref for `hover`, `reveal`, `double`, `key(value)` or `drag(target=destination ref)`. With `annotate=true` the visible numbered items correspond to the screenshot. Use `point(x,y,revision)` against an unchanged screenshot at the returned viewport size (1280 × 840 by default). Reobserve if the page changed. `pdf` returns the printed tab as an embedded resource.

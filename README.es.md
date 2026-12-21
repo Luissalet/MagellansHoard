@@ -174,6 +174,8 @@ Puedes pausar el trabajo, continuarlo y crear una nueva edición. Las capturas i
 
 En cada pasaje, **Preparar entrega** permite descargar la cita o comprobar los datos antes de enviarlos a una aplicación del Hub. Elige el proyecto cuando proceda y revisa el contenido. Tras confirmar, conserva el recibo. Si el resultado queda sin confirmar, comprueba el destino antes de volver a actuar.
 
+Las investigaciones, sus citas y las páginas guardadas se listan, se ven y se exportan para las demás apps (`GET /api/family/things`, `/api/family/things/preview`, `/api/family/material`): una investigación en Markdown, PDF, su tabla en CSV o JSON; una cita con la dirección de su fuente; una página en Markdown o su enlace. Un enlace de cualquier app se puede leer y guardar en la biblioteca. `/?case=<id>` y `/?page=<id>` las abren en su colección.
+
 ## Instalación y configuración
 
 Con Go de la versión indicada en `go.mod`, ejecuta `go build -trimpath -o magellan.exe .` y `magellan.exe serve`. Abre http://127.0.0.1:5297. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio.

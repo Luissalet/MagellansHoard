@@ -58,7 +58,89 @@
   "x-family": {
     "auto_start": true,
     "open": [
-      {"uri": "hoard://magellan/evidence/{rest*}", "path": "/?evidence={uri}"}
-    ]
+      {
+        "uri": "hoard://magellan/evidence/{rest*}",
+        "path": "/?evidence={uri}"
+      },
+      {
+        "uri": "hoard://magellan/case/{id}",
+        "path": "/?case={id}"
+      },
+      {
+        "uri": "hoard://magellan/page/{id}",
+        "path": "/?page={id}"
+      }
+    ],
+    "materials": {
+      "v": 1,
+      "things": [
+        {
+          "kind": "case",
+          "type": "text",
+          "label": {
+            "es": "Investigación",
+            "en": "Investigation"
+          },
+          "formats": [
+            "text/markdown",
+            "document/pdf",
+            "table/csv",
+            "data/json"
+          ]
+        },
+        {
+          "kind": "evidence",
+          "type": "quote",
+          "label": {
+            "es": "Cita",
+            "en": "Quote"
+          },
+          "formats": [
+            "quote/json",
+            "text/plain",
+            "link/url"
+          ]
+        },
+        {
+          "kind": "page",
+          "type": "page",
+          "label": {
+            "es": "Página guardada",
+            "en": "Saved page"
+          },
+          "formats": [
+            "page/markdown",
+            "link/url",
+            "text/plain"
+          ]
+        }
+      ],
+      "accepts": [
+        {
+          "id": "save-page",
+          "type": "link/url",
+          "tool": "magellan_library",
+          "args": {
+            "action": "save",
+            "url": "$url",
+            "title": "$title?"
+          },
+          "gives": {
+            "kind": "page",
+            "id": "id",
+            "title": "title"
+          },
+          "does": {
+            "es": "Lee la página y la guarda en la biblioteca",
+            "en": "Reads the page and saves it in the library"
+          },
+          "time": "seconds",
+          "needs": [
+            "internet"
+          ]
+        }
+      ],
+      "delivers": []
+    }
   }
 }

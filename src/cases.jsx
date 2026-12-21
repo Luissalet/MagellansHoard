@@ -203,6 +203,21 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
         route.searchParams.delete("evidence");
         history.replaceState(null, "", route);
       });
+    } else if (route.searchParams.get("case")) {
+      run(async () => {
+        const id = route.searchParams.get("case");
+        const answer = await fetch("/api/family/things?uri=" + encodeURIComponent("hoard://magellan/case/" + id));
+        if (!answer.ok) throw Error("Esa investigación ya no está");
+        const [found] = (await answer.json()).things;
+        if (scope !== found.scope) {
+          route.searchParams.set("scope", found.scope);
+          location.replace(route);
+          return;
+        }
+        await refresh(id);
+        route.searchParams.delete("case");
+        history.replaceState(null, "", route);
+      });
     } else refresh().catch((e) => warn(e.message));
     return () => {
       seq.current++;

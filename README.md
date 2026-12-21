@@ -150,7 +150,25 @@ Investigations, their quotes and saved pages are listed, previewed and exported 
 
 ## Running
 
-Build with the Go toolchain specified in go.mod using `go build -trimpath -o magellan.exe .`. Run `magellan.exe serve` and open http://127.0.0.1:5297. Rebuild the embedded frontend with `npm ci` and `npm run build` before compiling after changes in src. The browser UI is in Spanish.
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/MagellansHoard.git
+cd MagellansHoard
+go build -trimpath -o magellan.exe .
+.\magellan serve   # http://127.0.0.1:5297
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/MagellansHoard.git
+cd MagellansHoard
+go build -trimpath -o magellan .
+./magellan serve   # http://127.0.0.1:5297
+```
+
+It needs the Go version in `go.mod`. The interface comes built and embedded. After changes in `src`, run `npm ci` and `npm run build` before compiling. The browser UI is in Spanish.
 
 Optional settings in data/settings.json include Port, Hub and Searx (JSON-enabled, default http://127.0.0.1:8080). SSH and RemotePort select a preconfigured SSH alias and a remote loopback metasearch port. That mode uses noninteractive SSH and remote curl. Papers and code use Crossref and GitHub. Search terms are sent to the selected providers. News and public page reading require registration with the Hub. Watches check pages while the service is running.
 

@@ -178,7 +178,25 @@ Las investigaciones, sus citas y las páginas guardadas se listan, se ven y se e
 
 ## Instalación y configuración
 
-Con Go de la versión indicada en `go.mod`, ejecuta `go build -trimpath -o magellan.exe .` y `magellan.exe serve`. Abre http://127.0.0.1:5297. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio.
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/MagellansHoard.git
+cd MagellansHoard
+go build -trimpath -o magellan.exe .
+.\magellan serve   # http://127.0.0.1:5297
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/MagellansHoard.git
+cd MagellansHoard
+go build -trimpath -o magellan .
+./magellan serve   # http://127.0.0.1:5297
+```
+
+Necesita la versión de Go indicada en `go.mod`. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio.
 
 Los ajustes opcionales de `data/settings.json` incluyen `Port`, `Hub` (por defecto http://127.0.0.1:8810) y `Searx` (por defecto http://127.0.0.1:8080, con formato JSON habilitado). Para un servidor remoto ya configurado, indica un alias SSH en `SSH` y el puerto local al servidor en `RemotePort`. Requiere autenticación no interactiva y curl remoto. La aplicación no publica el puerto remoto. Estudios consulta Crossref y Código consulta GitHub. Las búsquedas transmiten términos al proveedor elegido. Las páginas, el navegador y las noticias usan el Hub. La caché de consultas en memoria dura diez minutos y se comparte entre aplicaciones. Las colecciones separan el trabajo por tema dentro de la misma instalación local.
 

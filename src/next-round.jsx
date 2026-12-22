@@ -25,7 +25,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
       <button disabled={busy}>Proponer consultas</button>
     </form>
     {draft && <section aria-live="polite">
-      <p>{draft.considered} fragmentos revisados, {draft.discarded} propuestas descartadas
+      <p>{draft.considered} fragmentos revisados · {draft.discarded} propuestas descartadas
         {draft.partial && " · lectura parcial"}</p>
       {!plan && <p>Sin nuevas consultas con cita comprobable. Prueba otra pregunta.</p>}
       {draft.leads.map(({query,reason,evidence:q})=>
@@ -33,7 +33,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
           <summary>{query}</summary>
           <p>{reason}</p>
           <blockquote>{q.text}</blockquote>
-          <p>{q.url}{q.page ? ", página "+q.page : ""} · [{q.start}, {q.end})</p>
+          <p>{q.url}{q.page ? " · página "+q.page : ""} · [{q.start}, {q.end})</p>
           <button disabled={busy} onClick={()=>showSource(q,Math.max(0,q.start-110),draft.version,[q.start,q.end])}>Ver cita en la edición {draft.version}</button>
         </details>)}
       {plan && <form onSubmit={event=>{
@@ -41,7 +41,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
         const budget=Number(new FormData(event.currentTarget).get("budget"));
         start({...plan,queries,budget});
       }}>
-        <label>Consultas públicas, una por línea
+        <label>Consultas públicas · una por línea
           <textarea rows={5} value={terms} required onChange={event=>edit(event.target.value)} />
         </label>
         <label>Máximo de páginas
@@ -49,7 +49,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
         </label>
         <p>Se abrirá otro expediente y se enviarán las consultas al buscador. Se conservan los filtros de la edición.</p>
         {draft.from_direct && <p>La búsqueda puede incluir otras páginas además de los enlaces originales.</p>}
-        <p>Dominios: {plan.include_domains?.join(", ") || plan.domain || "todos"}
+        <p>Dominios · {plan.include_domains?.join(", ") || plan.domain || "todos"}
           {plan.exclude_domains?.length ? " · excepto "+plan.exclude_domains.join(", ") : ""}</p>
         <button disabled={busy || !queries.length || queries.length>5}>Buscar en otro expediente</button>
       </form>}

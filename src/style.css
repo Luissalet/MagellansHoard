@@ -1,3 +1,13 @@
+@font-face {
+  font-family: Manrope;
+  font-display: swap;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
+}
+@font-face {
+  font-family: Source;
+  font-display: swap;
+  src: url("@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2");
+}
 :root {
   --ink: #172e2b;
   --sub: #506765;
@@ -9,7 +19,8 @@
   --amber: #9d4c23;
   --warm: #f6e8d7;
   font:
-    15px/1.5 var(--hoard-sans);
+    15px/1.5 Manrope,
+    sans-serif;
   color: var(--ink);
   background: var(--bg);
 }
@@ -168,6 +179,19 @@ main {
   padding: clamp(60px, 9vh, 112px) 0 42px;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
+}
+canvas {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  mask-image:
+    linear-gradient(to right, transparent, #000),
+    linear-gradient(to bottom, transparent, #000 20%, #000 75%, transparent);
+  mask-composite: intersect;
 }
 .eyebrow {
   letter-spacing: 0.18em;
@@ -604,6 +628,20 @@ del {
   }
   canvas {
     opacity: 0.6;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101c1b;
+    --panel: #172826;
+    --line: #344744;
+    --ink: #f3f5ec;
+    --sub: #b1c6bf;
+    --brand: #8ed6bd;
+    --tint: #1f433e;
+    --warm: #483425;
+    --amber: #ffc693;
+    color-scheme: dark;
   }
 }
 

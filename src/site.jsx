@@ -40,7 +40,7 @@ export function SiteTools({ state, busy, run, warn }) {
               >
                 {menu.map((t, i) => (
                   <option value={i} key={t.ref}>
-                    {t.kind === "form" ? "Formulario" : "WebMCP"}, {t.name}
+                    {t.kind === "form" ? "Formulario" : "WebMCP"} · {t.name}
                   </option>
                 ))}
               </select>
@@ -120,7 +120,7 @@ export function SiteTools({ state, busy, run, warn }) {
       )}
       {state.attachment && (
         <p>
-          Archivo: {state.attachment.name} ·{" "}
+          Archivo · {state.attachment.name} ·{" "}
           {state.attachment.status === "selected"
             ? "Seleccionado"
             : "Comprueba la página antes de repetir"}
@@ -128,7 +128,7 @@ export function SiteTools({ state, busy, run, warn }) {
       )}
       {state.file && (
         <p>
-          Descarga: {state.file.name}, {state.file.size} bytes
+          Descarga · {state.file.name} · {state.file.size} bytes
         </p>
       )}
       {state.accessibility && (

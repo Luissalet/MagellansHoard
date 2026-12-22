@@ -199,7 +199,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                 <option value="-1">Comparar textos</option>
                 {images.map((s) => (
                   <option key={s.i} value={s.i}>
-                    Gráfico: {s.i + 1}. {s.title || s.url}
+                    Gráfico · {s.i + 1} · {s.title || s.url}
                   </option>
                 ))}
               </select>
@@ -300,7 +300,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                               ).length < 2
                           }
                         />
-                        {i + 1} · {s.title || s.url}, {s.final_url || s.url}
+                        {i + 1} · {s.title || s.url} · {s.final_url || s.url}
                       </label>
                     ) : null,
                   )}
@@ -312,7 +312,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                     {c.sources.map((s, i) =>
                       s.snapshot && s.text_length > 0 ? (
                         <option key={i} value={i}>
-                          {i + 1}. {s.title || s.url}
+                          {i + 1} · {s.title || s.url}
                         </option>
                       ) : null,
                     )}
@@ -356,7 +356,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
         return (
           <details key={a.revision} open={a === rows[0]}>
             <summary>
-              {labels[v.status]}, {a.question}
+              {labels[v.status]} · {a.question}
             </summary>
             <p>{v.explanation}</p>
             {v.source_groups?.some((g) => g.length > 1) && (
@@ -365,7 +365,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                 {v.source_groups
                   .filter((g) => g.length > 1)
                   .map((g) => g.map((i) => i + 1).join(", "))
-                  .join(", ")}
+                  .join(" · ")}
                 .
               </p>
             )}
@@ -385,7 +385,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                       {v.rows.map((r) => (
                         <tr key={r.index}>
                           <th scope="row">
-                            {r.index + 1}. {r.url}
+                            {r.index + 1} · {r.url}
                           </th>
                           {r.cells.map((f) => (
                             <td key={f.name} data-label={f.name}>
@@ -471,7 +471,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                                 )
                               }
                             >
-                              {f.citation.source + 1}, {f.citation.text}
+                              {f.citation.source + 1} · {f.citation.text}
                             </button>
                           ) : (
                             "—"
@@ -495,14 +495,14 @@ export function Analysis({ api, scope, c, showSource, download }) {
                   onClick={() => showSource(q, Math.max(0, q.start - 110))}
                 >
                   Fuente {q.source + 1} ·{" "}
-                  {q.page ? "Pág. " + q.page + ", " : ""}Ver contexto{" "}
+                  {q.page ? "Pág. " + q.page + " · " : ""}Ver contexto{" "}
                   <ArrowRight />
                 </button>
               </div>
             ))}
             {a.mode === "chart" && (
               <>
-                <p>{v.axes?.join(", ")}</p>
+                <p>{v.axes?.join(" · ")}</p>
                 {v.values?.length > 0 && (
                   <div className="matrix">
                     <table>

@@ -32,8 +32,6 @@ import {
   VideoCamera,
   Trash,
   FolderOpen,
-  ListChecks,
-  CircleHalf,
 } from "@phosphor-icons/react";
 import "./style.css";
 
@@ -88,6 +86,30 @@ async function api(tool, args = {}) {
   if (!res.ok) throw Error(v.error || "No se pudo completar la consulta");
   return v;
 }
+function Contours() {
+  const canvas = useRef();
+  useEffect(() => {
+    const el = canvas.current,
+      ctx = el.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.strokeStyle = "#317368";
+    ctx.globalAlpha = 0.21;
+    for (let i = 0; i < 57; i++) {
+      ctx.beginPath();
+      for (let j = 0; j <= 360; j++) {
+        const a = (j * Math.PI) / 180,
+          r =
+            14 +
+            i * 5 +
+            Math.cos(3 * a + 0.02 * i) * (3 + i * 0.63) +
+            Math.sin(a * 7 + i * 0.06) * i * 0.25;
+        ctx.lineTo(312 + r * Math.cos(a) * 1.31, 97 + r * Math.sin(a));
+      }
+      ctx.stroke();
+    }
+  }, []);
+  return <canvas aria-hidden ref={canvas} width="940" height="500" />;
+}
 function cueTime(ms) {
   const part=n=>String(Math.floor(n)).padStart(2,"0");
   return part(ms/3600000)+":"+part(ms/60000%60)+":"+part(ms/1000%60)+"."+String(ms%1000).padStart(3,"0");
@@ -111,7 +133,7 @@ function Tracks({tracks, busy, open}) {
     <label>Pistas del medio
       <select value={selected===tracks[ix]?ix:0} onChange={e=>change(Number(e.target.value))}>
         {tracks.map((tr,i)=><option key={i} value={i}>
-          {[tr.media_index,names[tr.kind],tr.label||tr.language].filter(Boolean).join(", ")}
+          {[tr.media_index,names[tr.kind],tr.label||tr.language].filter(Boolean).join(" · ")}
         </option>)}
       </select>
     </label>
@@ -126,12 +148,11 @@ function VideoLabel({video}) {
     video.provider, video.author,
     d > 0 && Math.floor(d/60)+":"+String(d%60).padStart(2,"0")+" min",
     {indexed:"Solo índice",oembed:"Ficha del proveedor",sepia:"Índice Sepia"}[video.metadata_status],
-  ].filter(Boolean).join(", ")}</small>;
+  ].filter(Boolean).join(" · ")}</small>;
 }
 function Source({ h, active, onPick, children }) {
   return (
-    <button className={"row " + (active ? "active" : "")} onClick={onPick}
-      {...(h.id ? { "data-hoard-thing": "hoard://magellan/page/" + h.id, "data-hoard-type": "page", "data-hoard-title": h.title || h.url } : {})}>
+    <button className={"row " + (active ? "active" : "")} onClick={onPick}>
       <small>
         {h.unread && <b className="badge">Cambios</b>}
         {h.host || hostname(h.url)}
@@ -144,23 +165,23 @@ function Source({ h, active, onPick, children }) {
       )}
       <strong>{h.title || h.url}</strong>
       {h.news && <small>
-        {["unresolved","lookup_failed"].includes(h.news.match) ? "Solo índice" : "Titular localizado"}, {h.news.publisher_host}
-        {h.news.feed_published && ", índice del "+h.news.feed_published.slice(0,10)}
+        {["unresolved","lookup_failed"].includes(h.news.match) ? "Solo índice" : "Titular localizado"} · {h.news.publisher_host}
+        {h.news.feed_published && " · Índice del "+h.news.feed_published.slice(0,10)}
       </small>}
       {h.video && <VideoLabel video={h.video} />}
       {h.media && <small>{[
         h.media.width && h.media.height && h.media.width+" × "+h.media.height,
         h.media.license || "Sin licencia indicada", h.media.creator,
-      ].filter(Boolean).join(", ")}</small>}
+      ].filter(Boolean).join(" · ")}</small>}
       {h.snippet && <span className="summary">{h.snippet}</span>}
       {h.routes?.length > 0 && (
         <small>
           {h.preferred ? "Preferido · " : ""}
-          {h.routes.map((r) => r.route + " #" + r.rank).join(", ")}
+          {h.routes.map((r) => r.route + " #" + r.rank).join(" · ")}
         </small>
       )}
       {(h.published || h.language || h.archived || h.stars>0) && <small>
-        {[h.published?.slice(0,10), h.language, h.stars>0 && "★ "+h.stars.toLocaleString("es-ES"), h.archived && "Archivado"].filter(Boolean).join(", ")}
+        {[h.published?.slice(0,10), h.language, h.stars>0 && "★ "+h.stars.toLocaleString("es-ES"), h.archived && "Archivado"].filter(Boolean).join(" · ")}
       </small>}
       {children}
     </button>
@@ -169,8 +190,6 @@ function Source({ h, active, onPick, children }) {
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
 import { SiteMap } from "./map.jsx";
-import { Checks } from "./checks.jsx";
-import "./family.css";
 async function sourceFile(page,rules) {
   let offset=0, parts=[];
   do {
@@ -216,7 +235,7 @@ function RecallReadings({data,apply}){
     } catch(e){warn(e.message);} finally {wait(false);}
   }
   return <details onKeyDown={e=>e.stopPropagation()} style={{overflowWrap:"anywhere"}}>
-    <summary>Buscar en estas capturas: {pages.length}</summary>
+    <summary>Buscar en estas capturas · {pages.length}</summary>
     <p>Busca en el texto ya leído. Las frases no se envían a buscadores ni se vuelven a abrir las páginas.</p>
     <label>Frases locales, una por línea
       <textarea rows={2} maxLength={3000} disabled={busy} value={terms}
@@ -237,13 +256,13 @@ function RecallReadings({data,apply}){
     {error&&<p role="alert">{error}</p>}
     {answer&&<section aria-live="polite">
       {answer.pages.map((p,i)=><section key={i}>
-        <strong>{i+1}. {p.title||new URL(p.url).hostname}</strong>
-        {p.state!=="readable"?<p>Captura no disponible: {p.state}</p>:
+        <strong>{i+1} · {p.title||new URL(p.url).hostname}</strong>
+        {p.state!=="readable"?<p>Captura no disponible · {p.state}</p>:
           !p.passages?.length?<p>Sin coincidencias</p>:p.passages.map(q=>
             <div className="passage" key={q.query_index+"-"+q.start}>
-              <small>{answer.queries[q.query_index-1]}, {q.occurrence_index?"Aparición "+q.occurrence_index+" de "+q.occurrence_total+", ":""}
-                {q.nearby&&"Separación "+q.nearby.gap+" · "}{q.time_range&&cueLabel(q.time_range)+", "}{q.match==="partial"?"Parcial · ":""}
-                {q.page?"Página "+q.page+", ":""}[{q.start}, {q.end})</small>
+              <small>{answer.queries[q.query_index-1]} · {q.occurrence_index?"Aparición "+q.occurrence_index+" de "+q.occurrence_total+" · ":""}
+                {q.nearby&&"Separación "+q.nearby.gap+" · "}{q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
+                {q.page?"Página "+q.page+" · ":""}[{q.start}, {q.end})</small>
               <blockquote>{q.text}</blockquote>
             </div>)}
       </section>)}
@@ -286,7 +305,7 @@ function FollowReading({data,apply}){
       {choices.map((x,i)=><label className="check" key={i}>
         <input type="checkbox" checked={picked.includes(i)} disabled={!picked.includes(i)&&picked.length>=12}
           onChange={e=>{choose(e.target.checked?[...picked,i]:picked.filter(n=>n!==i));set(null);warn("");}}/>
-        <span>{i+1}. {new URL(x.url).hostname} · [{x.start}, {x.end})<br/>{x.text}</span>
+        <span>{i+1} · {new URL(x.url).hostname} · [{x.start}, {x.end})<br/>{x.text}</span>
       </label>)}
       <button type="button" disabled={!picked.length||!goal.trim()} onClick={propose}>
         {busy?"Preparando…":"Proponer otra ronda"}
@@ -299,7 +318,7 @@ function FollowReading({data,apply}){
         <small>Pasaje {picked[x.evidence.source]+1} · [{x.evidence.start}, {x.evidence.end})</small>
         <blockquote>{x.evidence.text}</blockquote>
       </section>)}
-      {draft.plan?<><p>Frases locales: {draft.plan.passage_queries?.join(", ")||"Se usarán las consultas"}</p>
+      {draft.plan?<><p>Frases locales · {draft.plan.passage_queries?.join(" · ")||"Se usarán las consultas"}</p>
         <p>Se sustituirán las consultas y las frases. Comprueba los filtros y referencias antes de buscar.</p>
         <button type="button" onClick={()=>{apply(draft.plan);set(null)}}>Editar nueva ronda</button>
       </>:<p>No se pudo vincular otra consulta a las citas seleccionadas.</p>}
@@ -366,7 +385,7 @@ function TableReader({view,rules,openCapture}) {
   }
   if(!view.table) return <details>
     <summary>Leer como archivo de datos</summary>
-    <p>Descarga directa, UTF-8, hasta 1 MiB. Elige el formato.</p>
+    <p>Descarga directa · UTF-8 · hasta 1 MiB. Elige el formato.</p>
     <label>Ruta JSON Pointer (opcional)
       <input maxLength={512} placeholder="/items o /1" value={pointer} onChange={e=>choose(e.target.value)}/>
     </label>
@@ -380,8 +399,8 @@ function TableReader({view,rules,openCapture}) {
   const w=windowData;
   return <section>
     {view.document_format==="json"&&<p style={{overflowWrap:"anywhere"}}>JSON · {view.table.json_pointer||"raíz"} · La primera fila contiene los campos ordenados. Los textos conservan las comillas. Una celda vacía indica un campo ausente.</p>}
-    <p>Tabla: {view.table.count} filas, {view.table.columns} columnas
-      {view.table.windows>0&&<>, {view.table.windows} vistas consecutivas</>}</p>
+    <p>Tabla · {view.table.count} filas · {view.table.columns} columnas
+      {view.table.windows>0&&<> · {view.table.windows} vistas consecutivas</>}</p>
     {view.file_sha256&&<small style={{overflowWrap:"anywhere"}}>SHA-256 · {view.file_sha256}</small>}
     <div className="runbar">
       <button disabled={busy} onClick={()=>load()}>{w?"Primera fila":"Ver filas"}</button>
@@ -439,9 +458,7 @@ function DocumentPage({view,rules}) {
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
-  const [checkId, seedCheck] = useState(params.get("check") || "");
-  const [drawer, slide] = useState(false);
-  const [tab, setTab] = useState(params.has("check") ? "checks" : params.has("evidence") || params.has("case") ? "cases" : params.has("page") ? "library" : "search"),
+  const [tab, setTab] = useState(params.has("evidence") ? "cases" : "search"),
     [text, input] = useState(""),
     [data, set] = useState(null),
     [item, pick] = useState(null),
@@ -474,7 +491,7 @@ function App() {
     info(status);
   }
   useEffect(() => {
-    load().then(openAddressed).catch((e) => warn(e.message));
+    load().catch((e) => warn(e.message));
     const t = setInterval(() => load().catch(() => {}), 45000);
     return () => clearInterval(t);
   }, []);
@@ -492,7 +509,6 @@ function App() {
     clear();
     find("");
     setTab(t);
-    slide(false);
     if (t !== "cases") seedCase(null);
     load().catch((e) => warn(e.message));
   }
@@ -511,25 +527,6 @@ function App() {
     } finally {
       if (n === counter.current) wait("");
     }
-  }
-  // An item of the library named in the address (`/?page=…`) opens in its own collection.
-  async function openAddressed() {
-    const id = params.get("page");
-    if (!id) return;
-    const answer = await fetch("/api/family/things?uri=" + encodeURIComponent("hoard://magellan/page/" + id));
-    if (!answer.ok) throw Error("Esa página ya no está en la biblioteca");
-    const [found] = (await answer.json()).things;
-    const route = new URL(location.href);
-    if (scope !== found.scope) {
-      route.searchParams.set("scope", found.scope);
-      location.replace(route);
-      return;
-    }
-    route.searchParams.delete("page");
-    history.replaceState(null, "", route);
-    const card = await act("get", { id });
-    pick(card);
-    apply(card);
   }
   function apply(c) {
     record(c);
@@ -766,30 +763,6 @@ function App() {
   }
   const alert = library.filter((x) => x.unread).length;
   const home = tab === "search" && !data;
-  const places = [
-    ["search", "Explorar", MagnifyingGlass],
-    ["checks", "Contrastar", ListChecks],
-    ["cases", "Expedientes", FolderOpen],
-    ["library", "Biblioteca", BookmarkSimple, library.length],
-    ["watch", "Vigilancia", Binoculars, alert],
-    ["places", "Lugares", MapPin],
-  ];
-  // The palette of the family: where to go and what to start.
-  useEffect(() => {
-    window.hoardGestures = Object.assign(window.hoardGestures || {}, {
-      ctrlK: true,
-      actions: (things) => things.length ? [] : [
-        { id: "look", title: { es: "Buscar en la web", en: "Search the web" }, icon: "search", run: () => { go("search"); set(null); requestAnimationFrame(() => form.current?.querySelector("textarea")?.focus()); } },
-        { id: "check", title: { es: "Contrastar un texto", en: "Check a text" }, icon: "ok", keywords: "verificar datos fuentes fact", run: () => go("checks") },
-        ...places.map(([k, label]) => ({ id: "go-" + k, title: label, group: { es: "Ir a", en: "Go to" }, icon: "go", run: () => go(k) })),
-      ],
-      open(target) {
-        if (target.app !== "magellan") return false;
-        if (target.kind === "check") { seedCheck(target.id); go("checks"); return true; }
-        return false;
-      },
-    });
-  });
   return (
     <>
       {live && (
@@ -822,49 +795,48 @@ function App() {
           }}
         />
       )}
-      <div className="h-app" data-sin="inspector" data-ve={drawer ? "lateral" : undefined}>
-      <header className="h-barra h-arriba">
-        <button
-          className="brand"
-          onClick={() => {
-            go("search");
-            set(null);
-            input("");
-          }}
-        >
-          <i className="h-canal" />
-          Magellan
-        </button>
-        <button className="finderKey" onClick={() => window.hoardGestures?.palette?.()}>
-          <MagnifyingGlass />
-          Buscar o hacer
-          <kbd className="h-tecl">Ctrl K</kbd>
-        </button>
-        <span className="scope" title="Colección">{collection}</span>
-        <button className="flat" aria-label="Claro u oscuro" title="Claro u oscuro" onClick={() => {
-          const root = document.documentElement, light = root.dataset.theme === "light";
-          if (light) delete root.dataset.theme; else root.dataset.theme = "light";
-          localStorage.setItem("hoard-theme", light ? "dark" : "light");
-        }}><CircleHalf /></button>
+      <header>
+        <div className="bar">
+          <button
+            className="brand"
+            onClick={() => {
+              go("search");
+              set(null);
+              input("");
+            }}
+          >
+            <img src="/magellan.png" width="33" height="33" alt="" />
+            Magellan
+          </button>
+          <nav>
+            {[
+              ["search", "Explorar", MagnifyingGlass],
+              ["cases", "Expedientes", FolderOpen],
+              ["library", "Biblioteca", BookmarkSimple],
+              ["watch", "Vigilancia", Binoculars],
+              ["places","Lugares",MapPin],
+            ].map(([k, label, Icon]) => (
+              <button
+                key={k}
+                aria-current={tab === k ? "page" : undefined}
+                onClick={() => go(k)}
+              >
+                <Icon />
+                {label}
+                {k === "library" && alert > 0 && (
+                  <b className="badge">{alert}</b>
+                )}
+              </button>
+            ))}
+          </nav>
+          <span className="scope" title="Colección de origen">
+            <FolderOpen />
+            {collection}
+          </span>
+        </div>
       </header>
-      <aside className="h-lateral h-panel" aria-label="Secciones">
-        <nav>
-          {places.map(([k, label, Icon, count]) => (
-            <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
-              <Icon />
-              {label}
-              {count > 0 && <small>{count}</small>}
-            </button>
-          ))}
-        </nav>
-      </aside>
-      <main className={"h-centro" + (item ? " selected" : "")}>
-        {tab === "places" ? <Places api={api}/> : tab === "checks" ? (
-          <Checks api={api} scope={scope} initial={checkId} clearInitial={() => {
-            seedCheck("");
-            if (params.has("check")) { const route = new URL(location.href); route.searchParams.delete("check"); history.replaceState(null, "", route); }
-          }} />
-        ) : tab === "cases" ? (
+      <main className={item ? "selected" : ""}>
+        {tab === "places" ? <Places api={api}/> : tab === "cases" ? (
           <Cases
             api={api}
             scope={scope}
@@ -875,7 +847,14 @@ function App() {
         ) : (
           <>
             {tab === "search" ? (
-              <section className="trim">
+              <section className={home ? "intro" : "trim"}>
+                {home && (
+                  <>
+                    <Contours />
+                    <div className="eyebrow">MESA DE INVESTIGACIÓN</div>
+                    <h1>¿Qué quieres investigar?</h1>
+                  </>
+                )}
                 <form ref={form} onSubmit={search}>
                   <div className="box">
                     <MagnifyingGlass size={23} />
@@ -1007,9 +986,9 @@ function App() {
                         Contexto de lectura
                         <select name="context_chars" defaultValue="0">
                           <option value="0">Con vista previa</option>
-                          <option value="960">Citas: 960 caracteres</option>
-                          <option value="2400">Citas: 2.400 caracteres</option>
-                          <option value="6000">Citas: 6.000 caracteres</option>
+                          <option value="960">Citas · 960 caracteres</option>
+                          <option value="2400">Citas · 2.400 caracteres</option>
+                          <option value="6000">Citas · 6.000 caracteres</option>
                         </select>
                       </label>
                     </>
@@ -1058,7 +1037,15 @@ function App() {
                 </form>
                 <Commerce api={api} />
               </section>
-            ) : null}
+            ) : (
+              <div className="intro sub">
+                <Contours />
+                <div className="eyebrow">{collection.toUpperCase()}</div>
+                <h1>
+                  {tab === "watch" ? "Páginas vigiladas" : "Fuentes guardadas"}
+                </h1>
+              </div>
+            )}
             {err && (
               <div role="alert">
                 <WarningCircle />
@@ -1086,7 +1073,7 @@ function App() {
                 <section>
                   <h2>{library.length ? "Últimas fuentes" : "Para empezar"}</h2>
                   {library.length
-                    ? [...library].sort((a, b) => (b.checked || 0) - (a.checked || 0)).slice(0, 60).map((c) => (
+                    ? library.slice(0, 4).map((c) => (
                         <Source
                           key={c.id}
                           h={c}
@@ -1122,6 +1109,23 @@ function App() {
                         </button>
                       ))}
                 </section>
+                <aside>
+                  <h2>Actividad</h2>
+                  <dl>
+                    {[
+                      ["Fuentes guardadas", library.length],
+                      ["Cambios sin leer", alert],
+                      ["Consultas del motor", status.queries ?? "—"],
+                      ["Respuestas reutilizadas", status.cache_hits ?? "—"],
+                      ["Capturas en memoria",status.archive?status.archive.count+" / "+status.archive.max_count:"—"],
+                    ].map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </aside>
               </div>
             ) : (
               <div className="desk">
@@ -1151,7 +1155,7 @@ function App() {
                   {tab === "search" && data?.context && (
                     <details className="contextBreakdown">
                       <summary>
-                        Citas: {data.context.used_chars} de{" "}
+                        Citas · {data.context.used_chars} de{" "}
                         {data.context.limit_chars} caracteres
                       </summary>
                       <p>
@@ -1162,45 +1166,45 @@ function App() {
                         <p key={q.index}>
                           <strong>{data.queries[q.index - 1]}</strong>
                           <br />
-                          {q.selected} de {q.available} pasajes,{" "}
+                          {q.selected} de {q.available} pasajes ·{" "}
                           {q.full_selected} coincidencias completas incluidas
                         </p>
                       ))}
                       <p>
-                        Pasajes omitidos por espacio: {data.context.omitted}
+                        Pasajes omitidos por espacio · {data.context.omitted}
                       </p>
                     </details>
                   )}
                   {tab === "search" && data?.domainRules && <p className="providers">
-                    {[data.domainRules.include_domains?.length && "Solo: "+data.domainRules.include_domains.join(", "),
+                    {[data.domainRules.include_domains?.length && "Solo · "+data.domainRules.include_domains.join(", "),
                       data.domainRules.exclude_domains?.length && "Excluidos · "+data.domainRules.exclude_domains.join(", ")]
-                      .filter(Boolean).join(", ")}
+                      .filter(Boolean).join(" · ")}
                   </p>}
                   {tab==="search"&&data?.search_queries&&<p className="providers" style={{overflowWrap:"anywhere"}}>
-                    Búsquedas: {data.search_queries.join(" / ")}<br/>Frases en las fuentes: {data.queries.join(" / ")}
+                    Búsquedas · {data.search_queries.join(" / ")}<br/>Frases en las fuentes · {data.queries.join(" / ")}
                   </p>}
                   {tab === "search" && data?.selection && (
                     <details className="providers" style={{overflowWrap:"anywhere"}}>
-                      <summary>Comprobación inicial: {data.selection.matched_pages} seleccionadas con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
+                      <summary>Comprobación inicial · {data.selection.matched_pages} seleccionadas con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
                       <p>{{target:"Objetivo alcanzado",budget:"Límite de páginas alcanzado",exhausted:"Sin más resultados",cancelled:"Lectura interrumpida"}[data.selection.stop_reason]} · antes de recortar citas</p>
                       <ol>{data.selection.query_ranks?.map((ranks,i)=><li key={i}>
-                        {data.queries[i]}, {ranks.length?"Resultados "+ranks.join(", "):"Sin coincidencia completa"}
+                        {data.queries[i]} · {ranks.length?"Resultados "+ranks.join(", "):"Sin coincidencia completa"}
                       </li>)}</ol>
                       <ol>{data.selection.attempts.map((a,i)=><li key={i}>
-                        {a.preferred_pick?"Prioritaria "+a.preferred_pick+", ":""}{a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state}, {a.url}
+                        {a.preferred_pick?"Prioritaria "+a.preferred_pick+" · ":""}{a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
                       </li>)}</ol>
                     </details>
                   )}
-                  {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo, {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
+                  {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">
-                      {data.pages.length} fuentes{data.hits.some(h=>h.via) ? ", "+data.hits.filter(h=>h.via).length+" enlazadas" : " directas"}, {data.states.readable||0} leídas
-                      {data.states.blocked ? ", "+data.states.blocked+" con acceso limitado" : ""}
+                      {data.pages.length} fuentes{data.hits.some(h=>h.via) ? " · "+data.hits.filter(h=>h.via).length+" enlazadas" : " directas"} · {data.states.readable||0} leídas
+                      {data.states.blocked ? " · "+data.states.blocked+" con acceso limitado" : ""}
                     </p>
                   )}
                   {tab === "search" && data?.engines?.length > 0 && (
                     <p className="providers">
-                      Motores: {data.engines.join(", ")}
+                      Motores · {data.engines.join(" · ")}
                     </p>
                   )}
                   {tab === "search" &&
@@ -1209,7 +1213,7 @@ function App() {
                         <summary>Algunos motores no respondieron</summary>
                         {Object.entries(data.errors).map(([k, v]) => (
                           <p key={k}>
-                            {k}, {v}
+                            {k} · {v}
                           </p>
                         ))}
                       </details>
@@ -1328,9 +1332,9 @@ function App() {
                           {hostname(item.url)} <ArrowUpRight />
                         </a>
                         <h2>{view?.title || item.title}</h2>
-                        {item.via && <p className="providers">Enlace de la fuente {item.via.parent_rank} · consulta {item.via.query_index}, {item.via.anchor}</p>}
+                        {item.via && <p className="providers">Enlace de la fuente {item.via.parent_rank} · consulta {item.via.query_index} · {item.via.anchor}</p>}
                         {item.open_pdf && <p className="providers">
-                          Documento abierto según {item.open_pdf.index}, {[item.open_pdf.version,item.open_pdf.license,item.doi].filter(Boolean).join(", ")}
+                          Documento abierto según {item.open_pdf.index} · {[item.open_pdf.version,item.open_pdf.license,item.doi].filter(Boolean).join(" · ")}
                           <br/>{view?.matched_paper_title?"Título cotejado en la página "+view.title_page:"Título sin confirmar"}
                         </p>}
                         {dateWindow && <p className="caution">
@@ -1349,12 +1353,12 @@ function App() {
                           }}
                         />}
                         {view?.publication && <details className="dateClaims">
-                          <summary>Publicación: {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
-                            {view.publication.modified && ", actualizada "+view.publication.modified}
+                          <summary>Publicación · {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
+                            {view.publication.modified && " · Actualizada "+view.publication.modified}
                           </summary>
                           {view.publication.partial && <p>Lectura parcial de metadatos.</p>}
                           {view.publication.modified_conflict && <p>Las fechas de modificación difieren.</p>}
-                          {view.publication.signals?.map((s,i)=><div key={i}>{s.source}, {s.value}</div>)}
+                          {view.publication.signals?.map((s,i)=><div key={i}>{s.source} · {s.value}</div>)}
                         </details>}
                         {item.news && <p className="caution">
                           {["unresolved","lookup_failed"].includes(item.news.match) ? "Sin enlace directo comprobado." : "Comprueba el artículo y su fecha en el medio."}{" "}
@@ -1371,11 +1375,11 @@ function App() {
                                 referrerPolicy="no-referrer" onError={e => {e.currentTarget.hidden = true}} />
                             )}
                             <figcaption>
-                              {item.media.creator || "Autor sin identificar"}, {item.media.provider}
+                              {item.media.creator || "Autor sin identificar"} · {item.media.provider}
                               <br />
                               <a href={item.media.url} target="_blank" rel="noopener noreferrer">
                                 Original {item.media.width && item.media.height ? item.media.width+" × "+item.media.height : ""} ↗
-                              </a>{", "}
+                              </a>{" · "}
                               {item.media.license_url ?
                                 <a href={item.media.license_url} target="_blank" rel="noopener noreferrer">{item.media.license || "Licencia"} ↗</a>
                                 : item.media.license || "Sin licencia indicada"}
@@ -1443,7 +1447,7 @@ function App() {
                         {saved?.last_attempt &&
                           saved.last_attempt !== state && (
                             <p role="alert">
-                              Último intento: {tags[saved.last_attempt]}. Se
+                              Último intento · {tags[saved.last_attempt]}. Se
                               conserva la lectura anterior.
                             </p>
                           )}
@@ -1453,14 +1457,14 @@ function App() {
                               <span className={"tag " + state}>
                                 {tags[state]}
                               </span>{" "}
-                              {view.status || ""} {view.tier}, {stamp(view.at)}
+                              {view.status || ""} {view.tier} · {stamp(view.at)}
                             </div>
                             {view.reader==="figure"&&view.image&&<>
                               <img src={"data:image/jpeg;base64,"+view.image} style={{maxWidth:"100%"}} alt={view.title||"Figura capturada"}/>
-                              <small style={{overflowWrap:"anywhere"}}>Captura: SHA-256 {view.image_sha256}</small>
+                              <small style={{overflowWrap:"anywhere"}}>Captura · SHA-256 {view.image_sha256}</small>
                               <p>Comprueba la imagen y las etiquetas del documento. Puedes guardarla en un expediente para analizar el gráfico.</p>
                             </>}
-                            {view.resolved_doi && <p>DOI declarado por el destino, {view.resolved_doi}</p>}
+                            {view.resolved_doi && <p>DOI declarado por el destino · {view.resolved_doi}</p>}
                             {state === "redirect" && (
                               <p className="caution">
                                 El destino ha cambiado. Comprueba que sea la
@@ -1477,7 +1481,7 @@ function App() {
                               </a>
                             )}
                             {view.error && <p>{view.error}</p>}
-                            {view.section_id&&<p style={{overflowWrap:"anywhere"}}>Sección HTML, #{view.section_id}</p>}
+                            {view.section_id&&<p style={{overflowWrap:"anywhere"}}>Sección HTML · #{view.section_id}</p>}
                             {tab==="search"&&!dateWindow&&!saved&&!item.open_pdf&&!view.resolved_doi&&view.url?.startsWith("https://")&&<SectionReader key={view.url} view={view}
                               open={url=>run("Leyendo sección",()=>api("read",{url,value:"section",...sourceRules}),p=>{
                                 if(!p.section_id||p.url!==url||p.state!=="readable") throw Error("No se pudo verificar la sección.");
@@ -1546,7 +1550,7 @@ function App() {
                                 {view.format==="markdown" && "Markdown · "}
                                 {view.reader}{" "}
                                 {view.units?.length
-                                  ? view.units.length + " secciones: "
+                                  ? view.units.length + " secciones · "
                                   : ""}
                                 {view.text_length} caracteres
                                 {view.source_truncated
@@ -1586,7 +1590,7 @@ function App() {
                               ?.filter((c) => c.match === "none")
                               .map((c) => (
                                 <p key={c.query_index}>
-                                  Sin coincidencia en el texto leído,{" "}
+                                  Sin coincidencia en el texto leído ·{" "}
                                   {view.query ||
                                     data?.queries?.[c.query_index - 1]}
                                 </p>
@@ -1655,9 +1659,9 @@ function App() {
                                 {passage.match === "partial"
                                   ? "Coincidencia parcial · "
                                   : ""}
-                                {passage.time_range && cueLabel(passage.time_range)+", "}
+                                {passage.time_range && cueLabel(passage.time_range)+" · "}
                                 {passage.page
-                                  ? "Pág. " + passage.page + ", "
+                                  ? "Pág. " + passage.page + " · "
                                   : ""}
                                 Caracteres {passage.start + 1}–{passage.end} de{" "}
                                 {view.text_length}
@@ -1665,9 +1669,9 @@ function App() {
                               <button
                                 onClick={async () => {
                                   const ref =
-                                    (passage.time_range ? cueLabel(passage.time_range)+", " : "") +
+                                    (passage.time_range ? cueLabel(passage.time_range)+" · " : "") +
                                     (passage.page
-                                      ? "Pág. " + passage.page + ", "
+                                      ? "Pág. " + passage.page + " · "
                                       : "") +
                                     `${view.title || item.title} — ${view.section_id?view.url:view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}` +
                                     (passage.time_range && view.caption_sha256 ? "\nWebVTT · SHA-256 "+view.caption_sha256 : "") +
@@ -1771,7 +1775,7 @@ function App() {
                         {view?.links?.length > 0 && (
                           <details>
                             <summary>
-                              Enlaces de la página: {view.links.length}
+                              Enlaces de la página · {view.links.length}
                             </summary>
                             {view.links.map((h) => (
                               <a
@@ -1795,17 +1799,6 @@ function App() {
           </>
         )}
       </main>
-      <footer className="h-estado h-barra h-abajo">
-        <span>{library.length} {library.length === 1 ? "fuente guardada" : "fuentes guardadas"}</span>
-        {alert > 0 && <span>{alert} con cambios sin leer</span>}
-        {status.queries > 0 && <span>{status.queries} consultas, {status.cache_hits || 0} reutilizadas</span>}
-        {status.archive && <span>{status.archive.count} de {status.archive.max_count} capturas en memoria</span>}
-      </footer>
-      <nav className="abajo" aria-label="Secciones">
-        {places.slice(0, 3).map(([k, label]) => <button key={k} aria-current={tab === k && !drawer ? "page" : undefined} onClick={() => go(k)}>{label}</button>)}
-        <button aria-current={drawer || !places.slice(0, 3).some(([k]) => k === tab) ? "page" : undefined} onClick={() => slide(!drawer)}>Más</button>
-      </nav>
-      </div>
     </>
   );
 }

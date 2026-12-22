@@ -132,7 +132,7 @@ export function Personal({ api }) {
               {active.documents.map((d) => (
                 <div key={d.id}>
                   <p>
-                    {d.id} · {d.title}, {d.origin}
+                    {d.id} · {d.title} · {d.origin}
                   </p>
                   <button
                     disabled={busy}

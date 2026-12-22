@@ -117,7 +117,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
           </label>
           <button disabled={busy}>Proponer acción</button>
         </form>
-        {state.suggestion&&state.control_terms&&<small>Palabras utilizadas: {state.control_terms}</small>}
+        {state.suggestion&&state.control_terms&&<small>Palabras utilizadas · {state.control_terms}</small>}
         {(state.suggestions?.length ? state.suggestions : state.suggestion ? [state.suggestion] : []).map((suggestion,index)=>(
           <React.Fragment key={suggestion.ref || "none"}>
           {state.suggestions?.length>1 && <strong>Opción {index+1}</strong>}
@@ -152,7 +152,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
                   · {suggestion.name}
                 </strong>
                 {suggestion.destination && (
-                  <small>Destino: {suggestion.destination}</small>
+                  <small>Destino · {suggestion.destination}</small>
                 )}
                 <input
                   name="expect"
@@ -215,7 +215,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
                 b = m.end - m.text_offset;
               return (
                 <p key={m.line} style={{ overflowWrap: "anywhere" }}>
-                  <strong>{m.line}</strong>, {m.text_offset > 0 ? "…" : ""}
+                  <strong>{m.line}</strong> · {m.text_offset > 0 ? "…" : ""}
                   {t.slice(0, a).join("")}
                   <mark>{t.slice(a, b).join("")}</mark>
                   {t.slice(b).join("")}
@@ -336,7 +336,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
           {draft?.tabs.map((t, i) => (
             <p key={i}>
               {t.active ? "● " : ""}
-              {t.url} · {t.width} × {t.height}: {t.y} px
+              {t.url} · {t.width} × {t.height} · {t.y} px
             </p>
           ))}
           {draft?.id && <p role="status">Grupo guardado en Expedientes</p>}
@@ -357,7 +357,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
               }{" "}
               · {r.url}
               {!r.position_restored && r.state !== "unavailable"
-                ? ", posición diferente"
+                ? " · Posición diferente"
                 : ""}
             </p>
           ))}
@@ -502,7 +502,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
         </form>
         {state.network?.rules?.map((r) => (
           <p key={r.url}>
-            {r.url} · HTTP {r.status}, {r.hits}{" "}
+            {r.url} · HTTP {r.status} · {r.hits}{" "}
             {r.hits === 1 ? "solicitud" : "solicitudes"}
           </p>
         ))}

@@ -104,8 +104,8 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
           {changes && (
             <section>
               <p>
-                {changes.added.count} enlaces nuevos, {changes.not_seen.count}{" "}
-                fuera de la muestra actual, {changes.changed_pages.length}{" "}
+                {changes.added.count} enlaces nuevos · {changes.not_seen.count}{" "}
+                fuera de la muestra actual · {changes.changed_pages.length}{" "}
                 páginas con cambios
               </p>
               <small>
@@ -140,7 +140,7 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
             </button>
             {chosen.length > 0 && (
               <button disabled={busy} onClick={() => choose([])}>
-                Quitar selección
+                Limpiar selección
               </button>
             )}
           </div>

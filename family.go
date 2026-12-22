@@ -51,7 +51,12 @@ func (e *Engine) lookRoutes(mux *http.ServeMux) {
 			_, _ = w.Write(body)
 		}
 	}
-	mux.HandleFunc("GET /api/family/gestures.js", file("gestures.js", "application/javascript; charset=utf-8", "no-cache"))
+	scripts, _ := familyFiles.ReadDir("ui/family") // the gestures, how things move and the comparison of two versions
+	for _, script := range scripts {
+		if name := script.Name(); strings.HasSuffix(name, ".js") {
+			mux.HandleFunc("GET /api/family/"+name, file(name, "application/javascript; charset=utf-8", "no-cache"))
+		}
+	}
 	mux.HandleFunc("GET /api/family/theme.css", file("hoard-theme.css", "text/css; charset=utf-8", "no-cache"))
 	for _, name := range []string{"radio-canada.woff2", "literata.woff2", "literata-italic.woff2"} {
 		mux.HandleFunc("GET /api/family/fonts/"+name, file(name, "font/woff2", "public, max-age=2592000"))

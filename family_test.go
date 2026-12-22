@@ -26,7 +26,7 @@ func TestTheLookAndTheWayToTheHub(t *testing.T) {
 		e.handler().ServeHTTP(w, r)
 		return w
 	}
-	for path, kind := range map[string]string{"/api/family/gestures.js": "javascript", "/api/family/theme.css": "css", "/api/family/fonts/literata.woff2": "woff2", "/api/family/gestures/info": "json"} {
+	for path, kind := range map[string]string{"/api/family/gestures.js": "javascript", "/api/family/motion.js": "javascript", "/api/family/compare-view.js": "javascript", "/api/family/theme.css": "css", "/api/family/fonts/literata.woff2": "woff2", "/api/family/gestures/info": "json"} {
 		if w := get("GET", path, ""); w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), kind) || w.Body.Len() < 100 {
 			t.Error(path, w.Code)
 		}

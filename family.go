@@ -17,8 +17,8 @@ import (
 var familyFiles embed.FS
 
 var (
-	hubGet  = regexp.MustCompile(`^/api/(apps|open|(things|materials|tray|night|proposals)(/.*)?)$`)
-	hubPost = regexp.MustCompile(`^/api/(search|open|apps/[^/]+/open|things/refresh|materials/(convert|convert/resume|redo)|tray/.*|night/.*|proposals/.*)$`)
+	hubGet  = regexp.MustCompile(`^/api/(apps|open|arrival|find|(can|compare|things|materials|embeds|tray|night|proposals|world|places|matters|capture|listen|shortcuts|talk|prose)(/.*)?)$`)
+	hubPost = regexp.MustCompile(`^/api/(can|can/.*|search|find|find/(picked|which)|open|arrival/back|compare|apps/[^/]+/open|things/refresh|materials/(convert|convert/resume|redo)|shortcuts/(run|decide|write)|tray/.*|night/.*|proposals/.*|capture/.*|prose/.*|world/.*|listen(/.*)?|talk/.*|places(/open)?)$`)
 )
 
 func (e *Engine) gestureInfo() M {

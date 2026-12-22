@@ -161,7 +161,7 @@ export function Checks({ api, scope, initial, clearInitial }) {
       <div className="h-herr">
         <button className="flat" onClick={() => { setCheck(null); list(); }} aria-label={T("Todos los contrastes", "All checks")} title={T("Todos los contrastes", "All checks")}><ArrowLeft /></button>
         <b>{check.title}</b>
-        {check.ref && <a href={check.ref} data-hoard-uri={check.ref} onClick={(e) => { e.preventDefault(); fetch("/api/family/hub/api/open?uri=" + encodeURIComponent(check.ref)).then((r) => r.json()).then((v) => v.url && window.open(v.url, "_blank", "noopener")).catch(() => {}); }}>{T("Abrir el original", "Open the original")}</a>}
+        {check.ref && <a href={check.ref} data-hoard-uri={check.ref} onClick={(e) => { e.preventDefault(); window.hoardGestures?.openThing?.({ uri: check.ref }); }}>{T("Abrir el original", "Open the original")}</a>}
         <span className="push" role="status">{err ? <span className="bad">{err}</span> : note || (check.status === "reading" ? T("Leyendo el texto", "Reading the text") : running ? T(`${done} de ${check.claims.length}`, `${done} of ${check.claims.length}`) : "")}</span>
         {running && <button onClick={() => act({ op: "stop" })}>{T("Parar", "Stop")}</button>}
         {check.status === "stopped" && <button onClick={() => act({ op: "resume" })}>{T("Seguir", "Go on")}</button>}

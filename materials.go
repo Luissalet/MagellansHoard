@@ -224,6 +224,10 @@ func (e *Engine) oneThing(kind, id string) M {
 		found := quote.(M)
 		page := found["source"].(Page)
 		return e.quoteThing(M{"ref": evidencePrefix + id, "text": found["quote"], "title": page.Title, "url": page.URL}, page.At)
+	case "check":
+		if c, err := e.readCheck(id, ""); err == nil {
+			return e.checkThing(c)
+		}
 	case "page":
 		e.library.Lock()
 		card, ok := e.library.cards[id]
@@ -297,6 +301,11 @@ func (e *Engine) things(q url.Values) (int, any) {
 			}
 		}
 	}
+	if wants("check") {
+		for _, c := range e.checkRows("") {
+			add(e.checkThing(c), clip(c.Text, 20000))
+		}
+	}
 	if wants("page") {
 		e.library.Lock()
 		for _, card := range e.library.cards {
@@ -311,7 +320,6 @@ func (e *Engine) things(q url.Values) (int, any) {
 	head["things"] = rows
 	return 200, head
 }
-
 
 func label(es, en string) M { return M{"es": es, "en": en} }
 func facts(rows ...any) M {
@@ -359,6 +367,13 @@ func (e *Engine) thingPreview(uri string) (int, any) {
 			blocks = append(blocks, M{"as": "table", "columns": []string{"Página", "Publica", "Lectura"}, "rows": sources[:min(50, len(sources))], "total": len(sources)})
 		}
 		blocks = append(blocks, facts("Edición", "Edition", c.Version, "Actualizada", "Updated", spanishDay(c.Updated), "Se vigila cada", "Watched every", minutesText(c.Watch), "Colección", "Collection", c.Scope))
+	case "check":
+		c, err := e.readCheck(id, "")
+		if err != nil {
+			return 404, M{"ok": false, "reason": "not_found"}
+		}
+		n := c.counts()
+		blocks = append(blocks, facts("No coinciden", "Differ", n["differs"], "Coinciden", "Agree", n["supported"], "Sin decidir", "Undecided", n["unclear"], "Sin fuente", "No source", n["missing"], "Actualizado", "Updated", spanishDay(c.Updated)), textBlock(c.markdown(), "markdown"))
 	case "evidence":
 		quote, _ := e.resolveEvidence(Request{Ref: evidencePrefix + id})
 		found := quote.(M)
@@ -479,6 +494,15 @@ func (e *Engine) exportThing(ctx context.Context, kind, id, format string) (*mat
 			}
 			return &material{Path: target}, nil
 		}
+	case "check":
+		c, err := e.readCheck(id, "")
+		if err != nil {
+			return nil, nil
+		}
+		if format == "table/csv" {
+			return &material{Text: c.csv()}, nil
+		}
+		return &material{Text: c.markdown()}, nil
 	case "evidence":
 		quote, err := e.resolveEvidence(Request{Ref: evidencePrefix + id})
 		if err != nil {

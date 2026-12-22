@@ -126,6 +126,14 @@ In **Expedientes**, **Segundos por ejecución** limits each reading run to 1–4
 
 Under **Contrastar**, choose **Contexto de lectura** to receive whole passages within a character budget. Use **Abrir lectura guardada** to recover the surrounding text from the same in-memory snapshot. **Citas del informe** applies a quote budget to an investigation report. Metadata and change records are separate.
 
+## Check a text
+
+**Contrastar** reads a pasted text, or one from another app (a chapter, minutes, a post), splits it into claims that can be looked up and consults public pages for each. The text is shown whole, each claim underlined by its result: agrees, differs, undecided, to review or no source. Choosing one shows the literal quote, its page and the correction, which can be edited; it can also be searched again with other words and decided by hand.
+
+**Proposing corrections** sends them to the app that owns the text as a proposal, with the quote and address of each source: they are accepted or discarded there one by one. If the text belongs to no app, or its app takes no proposals, **Copy corrected** leaves the text with the changes. A quote that is not in the page word for word decides nothing. Without a model, Magellan picks the sentences with figures and names, shows the passages and leaves the decision to the person.
+
+For agents: `magellan_check`.
+
 ## Investigations
 
 For a recent reading or an archived edition, select exact phrases and enter a second phrase in **Junto a esta frase**. The closest pairs in either order must fit in a passage of 480 characters within one page. The gap counts Unicode characters between them. The occurrence count still covers every match of the main phrase.

@@ -388,6 +388,14 @@ func (e *Engine) retrieve(ctx context.Context, r Request) Results {
 		return e.repositories(ctx, r)
 	default:
 		items, errors = e.meta(ctx, r, q)
+		if len(items) == 0 && errors["web"] != "" && e.cfg.Hub != "" {
+			// The search engine is down: the Hub has its own way to the web.
+			var out struct{ Hits []Hit }
+			body, _ := json.Marshal(M{"query": q, "limit": 24})
+			if e.json(ctx, e.cfg.Hub+"/api/web/search", string(body), e.hubAuth(), &out) == nil && len(out.Hits) > 0 {
+				items, errors = out.Hits, map[string]string{}
+			}
+		}
 	}
 	if err != nil {
 		errors[r.Source] = clip(err.Error(), 120)

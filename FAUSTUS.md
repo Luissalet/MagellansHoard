@@ -112,6 +112,10 @@ Use `magellan_plan` with `query`, case `id`, `scope` and one-based `version` for
 - magellan_browser supports delta=true with the previous revision on observe, diagnose for network and console indicators, compare with fields, and capture with optional query and image. Use table with table, row and column from table_info, zero-based, including its revision. Check next_row, next_column, spans, declared_rows and truncated_cells. Counts cover only rows in the current DOM. A changed revision invalidates continuation.
 - Use perform with steps containing op, exact name, optional role, value and optional expect for visible text. Inspect stopped_at and reason before continuing. Use handoff and wait for the person to release control from the UI. Observe again before acting. magellan_recipe op=save takes scope, title, url and 1–12 public steps. Use list, run or delete with the same scope and id. Close the returned session after use.
 
+## Checking a text
+
+`magellan_check` with op=start takes `value` (the text) or `ref` (the `hoard://` address of a text in another app). Poll `get` until `check.status` is `done`. Each claim has `status` (supported, differs, unclear, review without a model, missing), the literal `quote`, its source and `fix`. `resume(id, indices, query)` looks again, `set(id, indices, role, value)` records a decision and its correction, and `propose(id, indices)` sends the corrections to the app that owns the text as a proposal. Nothing is applied. `list`, `stop` and `delete` complete it. On screen it is the section Contrastar (`/?check=ID`).
+
 ## Materials for the other apps
 
 `GET /api/family/things` lists investigations (`hoard://magellan/case/<id>`), every quote of their current edition (`hoard://magellan/evidence/<ref>`) and saved pages (`hoard://magellan/page/<id>`). `/api/family/things/preview?uri=` shows the content and `/api/family/material?uri=&type=` exports it: `text/markdown`, `document/pdf`, `table/csv` or `data/json` for an investigation, `quote/json` for a quote, `page/markdown` for a page. The routes are read-only.

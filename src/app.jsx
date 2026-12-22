@@ -32,6 +32,8 @@ import {
   VideoCamera,
   Trash,
   FolderOpen,
+  ListChecks,
+  CircleHalf,
 } from "@phosphor-icons/react";
 import "./style.css";
 
@@ -86,30 +88,6 @@ async function api(tool, args = {}) {
   if (!res.ok) throw Error(v.error || "No se pudo completar la consulta");
   return v;
 }
-function Contours() {
-  const canvas = useRef();
-  useEffect(() => {
-    const el = canvas.current,
-      ctx = el.getContext("2d");
-    ctx.scale(2, 2);
-    ctx.strokeStyle = "#317368";
-    ctx.globalAlpha = 0.21;
-    for (let i = 0; i < 57; i++) {
-      ctx.beginPath();
-      for (let j = 0; j <= 360; j++) {
-        const a = (j * Math.PI) / 180,
-          r =
-            14 +
-            i * 5 +
-            Math.cos(3 * a + 0.02 * i) * (3 + i * 0.63) +
-            Math.sin(a * 7 + i * 0.06) * i * 0.25;
-        ctx.lineTo(312 + r * Math.cos(a) * 1.31, 97 + r * Math.sin(a));
-      }
-      ctx.stroke();
-    }
-  }, []);
-  return <canvas aria-hidden ref={canvas} width="940" height="500" />;
-}
 function cueTime(ms) {
   const part=n=>String(Math.floor(n)).padStart(2,"0");
   return part(ms/3600000)+":"+part(ms/60000%60)+":"+part(ms/1000%60)+"."+String(ms%1000).padStart(3,"0");
@@ -152,7 +130,8 @@ function VideoLabel({video}) {
 }
 function Source({ h, active, onPick, children }) {
   return (
-    <button className={"row " + (active ? "active" : "")} onClick={onPick}>
+    <button className={"row " + (active ? "active" : "")} onClick={onPick}
+      {...(h.id ? { "data-hoard-thing": "hoard://magellan/page/" + h.id, "data-hoard-type": "page", "data-hoard-title": h.title || h.url } : {})}>
       <small>
         {h.unread && <b className="badge">Cambios</b>}
         {h.host || hostname(h.url)}
@@ -190,6 +169,8 @@ function Source({ h, active, onPick, children }) {
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
 import { SiteMap } from "./map.jsx";
+import { Checks } from "./checks.jsx";
+import "./family.css";
 async function sourceFile(page,rules) {
   let offset=0, parts=[];
   do {
@@ -458,7 +439,9 @@ function DocumentPage({view,rules}) {
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
-  const [tab, setTab] = useState(params.has("evidence") || params.has("case") ? "cases" : params.has("page") ? "library" : "search"),
+  const [checkId, seedCheck] = useState(params.get("check") || "");
+  const [drawer, slide] = useState(false);
+  const [tab, setTab] = useState(params.has("check") ? "checks" : params.has("evidence") || params.has("case") ? "cases" : params.has("page") ? "library" : "search"),
     [text, input] = useState(""),
     [data, set] = useState(null),
     [item, pick] = useState(null),
@@ -509,6 +492,7 @@ function App() {
     clear();
     find("");
     setTab(t);
+    slide(false);
     if (t !== "cases") seedCase(null);
     load().catch((e) => warn(e.message));
   }
@@ -782,6 +766,30 @@ function App() {
   }
   const alert = library.filter((x) => x.unread).length;
   const home = tab === "search" && !data;
+  const places = [
+    ["search", "Explorar", MagnifyingGlass],
+    ["checks", "Contrastar", ListChecks],
+    ["cases", "Expedientes", FolderOpen],
+    ["library", "Biblioteca", BookmarkSimple, library.length],
+    ["watch", "Vigilancia", Binoculars, alert],
+    ["places", "Lugares", MapPin],
+  ];
+  // The palette of the family: where to go and what to start.
+  useEffect(() => {
+    window.hoardGestures = Object.assign(window.hoardGestures || {}, {
+      ctrlK: true,
+      actions: (things) => things.length ? [] : [
+        { id: "look", title: { es: "Buscar en la web", en: "Search the web" }, icon: "search", run: () => { go("search"); set(null); requestAnimationFrame(() => form.current?.querySelector("textarea")?.focus()); } },
+        { id: "check", title: { es: "Contrastar un texto", en: "Check a text" }, icon: "ok", keywords: "verificar datos fuentes fact", run: () => go("checks") },
+        ...places.map(([k, label]) => ({ id: "go-" + k, title: label, group: { es: "Ir a", en: "Go to" }, icon: "go", run: () => go(k) })),
+      ],
+      open(target) {
+        if (target.app !== "magellan") return false;
+        if (target.kind === "check") { seedCheck(target.id); go("checks"); return true; }
+        return false;
+      },
+    });
+  });
   return (
     <>
       {live && (
@@ -814,48 +822,49 @@ function App() {
           }}
         />
       )}
-      <header>
-        <div className="bar">
-          <button
-            className="brand"
-            onClick={() => {
-              go("search");
-              set(null);
-              input("");
-            }}
-          >
-            <img src="/magellan.png" width="33" height="33" alt="" />
-            Magellan
-          </button>
-          <nav>
-            {[
-              ["search", "Explorar", MagnifyingGlass],
-              ["cases", "Expedientes", FolderOpen],
-              ["library", "Biblioteca", BookmarkSimple],
-              ["watch", "Vigilancia", Binoculars],
-              ["places","Lugares",MapPin],
-            ].map(([k, label, Icon]) => (
-              <button
-                key={k}
-                aria-current={tab === k ? "page" : undefined}
-                onClick={() => go(k)}
-              >
-                <Icon />
-                {label}
-                {k === "library" && alert > 0 && (
-                  <b className="badge">{alert}</b>
-                )}
-              </button>
-            ))}
-          </nav>
-          <span className="scope" title="Colección de origen">
-            <FolderOpen />
-            {collection}
-          </span>
-        </div>
+      <div className="h-app" data-sin="inspector" data-ve={drawer ? "lateral" : undefined}>
+      <header className="h-barra h-arriba">
+        <button
+          className="brand"
+          onClick={() => {
+            go("search");
+            set(null);
+            input("");
+          }}
+        >
+          <i className="h-canal" />
+          Magellan
+        </button>
+        <button className="finderKey" onClick={() => window.hoardGestures?.palette?.()}>
+          <MagnifyingGlass />
+          Buscar o hacer
+          <kbd className="h-tecl">Ctrl K</kbd>
+        </button>
+        <span className="scope" title="Colección">{collection}</span>
+        <button className="flat" aria-label="Claro u oscuro" title="Claro u oscuro" onClick={() => {
+          const root = document.documentElement, light = root.dataset.theme === "light";
+          if (light) delete root.dataset.theme; else root.dataset.theme = "light";
+          localStorage.setItem("hoard-theme", light ? "dark" : "light");
+        }}><CircleHalf /></button>
       </header>
-      <main className={item ? "selected" : ""}>
-        {tab === "places" ? <Places api={api}/> : tab === "cases" ? (
+      <aside className="h-lateral h-panel" aria-label="Secciones">
+        <nav>
+          {places.map(([k, label, Icon, count]) => (
+            <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}>
+              <Icon />
+              {label}
+              {count > 0 && <small>{count}</small>}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <main className={"h-centro" + (item ? " selected" : "")}>
+        {tab === "places" ? <Places api={api}/> : tab === "checks" ? (
+          <Checks api={api} scope={scope} initial={checkId} clearInitial={() => {
+            seedCheck("");
+            if (params.has("check")) { const route = new URL(location.href); route.searchParams.delete("check"); history.replaceState(null, "", route); }
+          }} />
+        ) : tab === "cases" ? (
           <Cases
             api={api}
             scope={scope}
@@ -866,14 +875,7 @@ function App() {
         ) : (
           <>
             {tab === "search" ? (
-              <section className={home ? "intro" : "trim"}>
-                {home && (
-                  <>
-                    <Contours />
-                    <div className="eyebrow">MESA DE INVESTIGACIÓN</div>
-                    <h1>¿Qué quieres investigar?</h1>
-                  </>
-                )}
+              <section className="trim">
                 <form ref={form} onSubmit={search}>
                   <div className="box">
                     <MagnifyingGlass size={23} />
@@ -1056,15 +1058,7 @@ function App() {
                 </form>
                 <Commerce api={api} />
               </section>
-            ) : (
-              <div className="intro sub">
-                <Contours />
-                <div className="eyebrow">{collection.toUpperCase()}</div>
-                <h1>
-                  {tab === "watch" ? "Páginas vigiladas" : "Fuentes guardadas"}
-                </h1>
-              </div>
-            )}
+            ) : null}
             {err && (
               <div role="alert">
                 <WarningCircle />
@@ -1092,7 +1086,7 @@ function App() {
                 <section>
                   <h2>{library.length ? "Últimas fuentes" : "Para empezar"}</h2>
                   {library.length
-                    ? library.slice(0, 4).map((c) => (
+                    ? [...library].sort((a, b) => (b.checked || 0) - (a.checked || 0)).slice(0, 60).map((c) => (
                         <Source
                           key={c.id}
                           h={c}
@@ -1128,23 +1122,6 @@ function App() {
                         </button>
                       ))}
                 </section>
-                <aside>
-                  <h2>Actividad</h2>
-                  <dl>
-                    {[
-                      ["Fuentes guardadas", library.length],
-                      ["Cambios sin leer", alert],
-                      ["Consultas del motor", status.queries ?? "—"],
-                      ["Respuestas reutilizadas", status.cache_hits ?? "—"],
-                      ["Capturas en memoria",status.archive?status.archive.count+" / "+status.archive.max_count:"—"],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </aside>
               </div>
             ) : (
               <div className="desk">
@@ -1818,6 +1795,17 @@ function App() {
           </>
         )}
       </main>
+      <footer className="h-estado h-barra h-abajo">
+        <span>{library.length} {library.length === 1 ? "fuente guardada" : "fuentes guardadas"}</span>
+        {alert > 0 && <span>{alert} con cambios sin leer</span>}
+        {status.queries > 0 && <span>{status.queries} consultas, {status.cache_hits || 0} reutilizadas</span>}
+        {status.archive && <span>{status.archive.count} de {status.archive.max_count} capturas en memoria</span>}
+      </footer>
+      <nav className="abajo" aria-label="Secciones">
+        {places.slice(0, 3).map(([k, label]) => <button key={k} aria-current={tab === k && !drawer ? "page" : undefined} onClick={() => go(k)}>{label}</button>)}
+        <button aria-current={drawer || !places.slice(0, 3).some(([k]) => k === tab) ? "page" : undefined} onClick={() => slide(!drawer)}>Más</button>
+      </nav>
+      </div>
     </>
   );
 }

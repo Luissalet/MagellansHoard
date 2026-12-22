@@ -146,6 +146,14 @@ En **Mapa del sitio**, empieza con los enlaces de la página. Prioriza términos
 
 En **Contrastar**, elige **Contexto de lectura** para recibir solo citas completas. El límite cuenta caracteres de los pasajes. Se mantiene la cobertura por pregunta y se distinguen los indicios. **Abrir lectura guardada** recupera el contexto de la misma captura mientras siga en memoria. En un expediente, **Citas del informe** permite limitar también los pasajes de la descarga. Los cambios y los metadatos quedan fuera del recuento.
 
+## Contrastar un texto
+
+**Contrastar** lee un texto pegado, o uno de otra app (un capítulo, un acta, una publicación), lo separa en afirmaciones que se pueden buscar y consulta páginas públicas para cada una. El texto se ve entero, con cada afirmación subrayada según el resultado: coincide, no coincide, sin decidir, por revisar o sin fuente. Al elegir una aparecen la cita literal, su página y la corrección, que se puede cambiar; también se puede buscar otra vez con otras palabras y decidir el resultado a mano.
+
+**Proponer correcciones** las manda a la app dueña del texto como propuesta, con la cita y la dirección de cada fuente: allí se aceptan o se descartan una a una. Si el texto no viene de ninguna app o la suya no admite propuestas, **Copiar corregido** deja el texto con los cambios. Una cita que no está palabra por palabra en la página no decide nada. Sin modelo, Magellan elige las frases con cifras y nombres, enseña los pasajes y deja la decisión a la persona.
+
+Para agentes: `magellan_check`.
+
 ## Expedientes
 
 En una captura reciente o una edición guardada, marca frases exactas y completa **Junto a esta frase**. Se buscan las parejas más cercanas en cualquier orden dentro de 480 caracteres de la misma página. La separación cuenta caracteres Unicode entre las dos frases. El número de apariciones sigue contando todas las coincidencias de la frase principal.

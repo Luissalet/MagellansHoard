@@ -600,7 +600,7 @@ def check():
                         assert json.loads(downloading.value.path().read_bytes())["samples"]
                         expect(p.locator(".cpuSummary")).to_contain_text("muestras")
                         shot("cpu")
-                        p.get_by_role("button",name="Borrar traza").click()
+                        p.get_by_role("button",name="Eliminar traza").click()
                         p.locator("summary",has_text="Confirmar un diálogo").click()
                         p.get_by_placeholder("Mensaje exacto").fill("Confirm test")
                         p.get_by_role("button",name="Preparar confirmación").click()

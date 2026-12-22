@@ -124,13 +124,13 @@ export function Planner({ api, busy, run, apply }) {
           <p>
             {draft.prefer?.length > 0 && (
               <>
-                Dominios sugeridos · {draft.prefer.join(", ")}
+                Dominios sugeridos: {draft.prefer.join(", ")}
                 <br />
               </>
             )}
-            {draft.fields.join(" · ")}
+            {draft.fields.join(", ")}
             <br />
-            {draft.channels.join(", ")} · {draft.languages?.join(", ")}
+            {draft.channels.join(", ")}, {draft.languages?.join(", ")}
           </p>
           <button
             type="button"

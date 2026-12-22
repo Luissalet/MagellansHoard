@@ -27,16 +27,16 @@ const statuses = {
   matched: "Coincidencia",
   partial: "Solo indicios",
   missing: "Pendiente",
-  review: "Textos distintos · revisar",
+  review: "Textos distintos, revisar",
 };
 const targets = {
   pack: "Descargar citas",
   writer: "Writers · importar cita",
-  hermes: "Hermes · crear vigilancia",
-  coase: "Coase · añadir fuente",
+  hermes: "Hermes: crear vigilancia",
+  coase: "Coase: añadir fuente",
   mopple: "Mopple · indexar",
-  darwin: "Darwin · crear idea",
-  nightingale: "Nightingale · crear conjunto",
+  darwin: "Darwin: crear idea",
+  nightingale: "Nightingale: crear conjunto",
   hypatia: "Hypatia · importar pasaje",
   jobhunter: "JobHunter · registrar oferta",
   atlas: "Atlas · archivar citas",
@@ -64,17 +64,17 @@ function markdown(report) {
     "# " + plain(report.title),
     "Edición " +
       report.version +
-      " · " +
+      ", " +
       (names[report.status] || report.status),
     report.notice,
   ];
   if (report.context)
     lines.push(
-      "Caracteres de citas incluidos · " +
+      "Caracteres de citas incluidos: " +
         report.context.used_chars +
         " de " +
         report.context.limit_chars +
-        " · Citas omitidas por espacio · " +
+        ", citas omitidas por espacio · " +
         report.context.omitted,
     );
   for (const [index, row] of report.rows.entries()) {
@@ -82,7 +82,7 @@ function markdown(report) {
       "## " + plain(row.question),
       (statuses[row.status] || row.status) +
         (row.group_count != null
-          ? " · Grupos de fuentes " + row.group_count
+          ? ", grupos de fuentes " + row.group_count
           : ""),
     );
     const q = report.context?.questions[index];
@@ -107,14 +107,14 @@ function markdown(report) {
   }
   if (report.deltas?.length) lines.push("## Cambios");
   for (const d of report.deltas || []) {
-    lines.push("### " + plain(d.field) + " · " + plain(d.url));
+    lines.push("### " + plain(d.field) + ", " + plain(d.url));
     for (const [label, text, ref] of [
       ["Antes", d.before, d.old_ref],
       ["Ahora", d.after, d.new_ref],
     ])
       lines.push(
         (ref ? "[" + label + "](" + ref + ")" : label) +
-          " · " +
+          ", " +
           plain(text || "Sin dato"),
       );
     for (const target of d.deliveries || [])
@@ -366,9 +366,9 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
           >
             <strong>{x.title}</strong>
             <small>
-              {names[x.status]} · {x.count}{" "}
+              {names[x.status]}, {x.count}{" "}
               {x.count === 1 ? "fuente" : "fuentes"}{" "}
-              {x.changes > 0 ? " · " + x.changes + " cambios" : ""}
+              {x.changes > 0 ? ", " + x.changes + " cambios" : ""}
             </small>
           </button>
         ))}
@@ -430,7 +430,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   <li key={i}>
                     {[s.op, s.name, s.value, s.expect]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </li>
                 ))}
               </ol>
@@ -483,7 +483,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
         {error && <div role="alert">{error}</div>}
         {!c ? (
           <form onSubmit={start} key={initial?.snapshot || "new"}>
-            <small>INVESTIGACIÓN · {scope}</small>
+            <small>INVESTIGACIÓN: {scope}</small>
             <h1>{initial ? "Conservar esta lectura" : "Nuevo expediente"}</h1>
             <p>
               Indica qué quieres contrastar. Si añades direcciones, la
@@ -509,7 +509,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               />
             </label>
             <label>
-              Consultas · hasta cinco, una por línea
+              Consultas: hasta cinco, una por línea
               <textarea
                 name="queries"
                 rows={3}
@@ -518,7 +518,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               />
             </label>
             <label>
-              Direcciones · una por línea
+              Direcciones: una por línea
               <textarea
                 name="urls"
                 rows={2}
@@ -532,7 +532,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
               />
             </label>
             <label>
-              Campos para comparar · separados por comas
+              Campos para comparar, separados por comas
               <input
                 name="fields"
                 defaultValue={initial?.fields}
@@ -615,7 +615,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
         ) : (
           <>
             <small>
-              EDICIÓN {c.version} · {names[c.status]} · {c.sources.length} de{" "}
+              EDICIÓN {c.version} · {names[c.status]}, {c.sources.length} de{" "}
               {c.plan.budget} páginas posibles
             </small>
             <h1>{c.title}</h1>
@@ -627,7 +627,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 })}{" "}
                 s · {c.timing.runs}{" "}
                 {c.timing.runs === 1 ? "ejecución" : "ejecuciones"} · Límite de{" "}
-                {c.plan.time_budget_s} s por ejecución · {c.queue?.length || 0}{" "}
+                {c.plan.time_budget_s} s por ejecución, {c.queue?.length || 0}{" "}
                 en cola
               </p>
             )}
@@ -834,7 +834,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 {c.deltas.map((d, i) => (
                   <details key={i}>
                     <summary>
-                      {d.field} · {d.url}
+                      {d.field}, {d.url}
                     </summary>
                     <div>
                       {d.before || "Sin dato"}{" "}
@@ -946,7 +946,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     {c.sources.map((s, i) => (
                       <tr key={i}>
                         <th>
-                          {i + 1} · {s.publisher}
+                          {i + 1}. {s.publisher}
                         </th>
                         {c.plan.fields.map((x, j) => (
                           <td key={j}>
@@ -979,7 +979,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             {c.sources.map((s, i) => (
               <div className="record" id={"source" + i} key={s.url}>
                 <small>
-                  {i + 1} · {s.engine} · {s.state}{" "}
+                  {i + 1} · {s.engine}, {s.state}{" "}
                   {s.source_truncated ? " · Lectura parcial" : ""}
                 </small>
                 <h2>
@@ -994,7 +994,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 </h2>
                 {s.similar_to?.map((rel) => (
                   <p key={rel.source}>
-                    Posible republicación · {rel.percent}% de coincidencia en
+                    Posible republicación: {rel.percent}% de coincidencia en
                     secuencias de palabras con la fuente {rel.source + 1}
                   </p>
                 ))}
@@ -1006,9 +1006,9 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                 {s.table && (
                   <section>
                     <p>
-                      Tabla guardada · {s.table.count} filas · {s.table.columns}{" "}
+                      Tabla guardada: {s.table.count} filas, {s.table.columns}{" "}
                       columnas
-                      {s.table.windows>0&&<> · {s.table.windows} vistas consecutivas</>}
+                      {s.table.windows>0&&<>, {s.table.windows} vistas consecutivas</>}
                     </p>
                     <div className="runbar">
                       <button
@@ -1106,7 +1106,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   ?.filter((x) => x.match === "none")
                   .map((x) => (
                     <p key={x.query_index}>
-                      Sin coincidencia · {c.plan.queries[x.query_index - 1]}
+                      Sin coincidencia: {c.plan.queries[x.query_index - 1]}
                     </p>
                   ))}
                 {[...(s.passages || []), ...(s.facts || [])].map((p, j) => (
@@ -1117,7 +1117,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     <blockquote>{p.text || p.quote}</blockquote>
                     <small>
                       {p.match === "partial" ? "Coincidencia parcial · " : ""}
-                      {p.page ? "Pág. " + p.page + " · " : ""}Caracteres{" "}
+                      {p.page ? "Pág. " + p.page + ", " : ""}Caracteres{" "}
                       {p.start + 1}–{p.end}
                     </small>
                     <div className="runbar">
@@ -1292,7 +1292,7 @@ function Reading({ page, close, more }) {
       <small>SHA-256 · {page.text_sha256}</small>
       {page.image && (
         <details>
-          <summary>Captura original · {page.image_sha256}</summary>
+          <summary>Captura original: {page.image_sha256}</summary>
           <img
             width="100%"
             alt="Página al guardar la cita"
@@ -1340,19 +1340,19 @@ function ArchiveSearch({c,call,busy,run,open}) {
       <label>Hasta cinco búsquedas, una por línea
         <textarea required disabled={busy} name="phrases" rows="2" maxLength={3000} />
       </label>
-      <label><input disabled={busy} name="literal" type="checkbox" checked={literal} onChange={e=>setLiteral(e.target.checked)} /> Frase exacta · hasta tres pasajes por fuente</label>
+      <label><input disabled={busy} name="literal" type="checkbox" checked={literal} onChange={e=>setLiteral(e.target.checked)} /> Frase exacta, hasta tres pasajes por fuente</label>
       <label>Junto a esta frase (solo con frase exacta)
         <input name="near" maxLength={240} disabled={busy||!literal} placeholder="En los mismos 480 caracteres"/>
       </label>
       <div className="runbar"><button disabled={busy}>Buscar sin conexión</button></div>
     </form>
     {results && <>
-      <p>Edición {results.version} · {results.context.selected} pasajes · {results.context.omitted} omitidos por espacio · {results.pages.length-(results.states.readable||0)} fuentes sin texto disponible</p>
+      <p>Edición {results.version}, {results.context.selected} pasajes, {results.context.omitted} omitidos por espacio, {results.pages.length-(results.states.readable||0)} fuentes sin texto disponible</p>
       {results.pages.map((source,i)=>(source.passages||[]).map((p,j)=>
         <section className="passage" key={i+"-"+j}>
-          <strong>{results.queries[p.query_index-1]} · {source.title||source.url}</strong>
+          <strong>{results.queries[p.query_index-1]}, {source.title||source.url}</strong>
           <blockquote>{p.text}</blockquote>
-          <small>{p.nearby&&"Separación "+p.nearby.gap+" · "}{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
+          <small>{p.nearby&&"Separación "+p.nearby.gap+" · "}{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+", ":""}Caracteres {p.start+1}–{p.end}</small>
           <div className="runbar"><button disabled={busy} onClick={()=>open(p.ref,source.snapshot,results.version)}>Abrir cita guardada</button></div>
         </section>))}
     </>}

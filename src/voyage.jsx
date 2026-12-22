@@ -21,19 +21,19 @@ function OptionPicker({item, page, run, busy, recording}) {
   const selected = picked ?? page?.selected ?? [];
   const load = offset => run("options", {ref:item.ref,offset,revision:page?.revision});
   if (!page) return <button disabled={busy||recording} onClick={()=>load(0)}>
-    {item.name||"Opciones"} · {item.option_count} opciones{item.multiple?" · selección múltiple":""}
+    {item.name||"Opciones"}, {item.option_count} opciones{item.multiple?", selección múltiple":""}
   </button>;
   const choose = () => run("choose", {ref:item.ref,revision:page.revision,
     ...(selected.length ? {indices:selected} : {value:"clear"})});
   return <div className="optionPicker">
     <strong>{item.name||"Opciones"}</strong>
-    <p>{page.offset+1}–{page.offset+page.rows.length} de {page.total} · {selected.length} seleccionadas</p>
+    <p>{page.offset+1}–{page.offset+page.rows.length} de {page.total}, {selected.length} seleccionadas</p>
     <div className="optionRows">
       {page.rows.map(o=><label key={o.index}>
         <input type={page.multiple?"checkbox":"radio"} checked={selected.includes(o.index)}
           disabled={busy||o.disabled||recording} onChange={event=>pick(!page.multiple?[o.index]:
             event.target.checked?[...selected,o.index]:selected.filter(i=>i!==o.index))}/>
-        <span>{o.group&&o.group+" · "}{o.name||o.value||"(sin etiqueta)"}{o.truncated?"…":""} · {o.index}</span>
+        <span>{o.group&&o.group+", "}{o.name||o.value||"(sin etiqueta)"}{o.truncated?"…":""}, {o.index}</span>
       </label>)}
     </div>
     <div>
@@ -61,7 +61,7 @@ function LocateText({run,busy,result}) {
       <button disabled={busy||!query.trim()}>Ir al texto</button>
     </form>
     {current&&<div role="status">
-      {current.found?<><p>{current.index} de {current.total} · {current.visible?"Visible en el marco":"Fuera de vista u oculto"}</p>
+      {current.found?<><p>{current.index} de {current.total}, {current.visible?"Visible en el marco":"Fuera de vista u oculto"}</p>
         <p>{current.before}<mark>{current.match}</mark>{current.after}</p>
         <div className="runbar">
           <button type="button" disabled={busy||current.index<=1} onClick={()=>locate(current.index-1,current.revision)}>Anterior</button>
@@ -107,7 +107,7 @@ function WaitFor({ run, busy, result }) {
           <button disabled={busy}>Esperar</button>
         </label>
       </form>
-      {result && <p role="status">{({met:"Condición cumplida",timeout:"Tiempo agotado",changed:"Cambió durante la lectura"})[result.outcome]} · {result.elapsed_ms} ms
+      {result && <p role="status">{({met:"Condición cumplida",timeout:"Tiempo agotado",changed:"Cambió durante la lectura"})[result.outcome]}, {result.elapsed_ms} ms
         {result.matches != null && " · Coincidencias visibles "+result.matches}</p>}
     </details>
   );
@@ -386,7 +386,7 @@ export function Voyage({
                   title={t.url}
                   onClick={() => run("switch", { value: t.id })}
                 >
-                  {t.id} · {t.url.split("/")[2] || "Pestaña"}
+                  {t.id}: {t.url.split("/")[2] || "Pestaña"}
                 </button>
                 {state.tabs.length > 1 && (
                   <button
@@ -402,7 +402,7 @@ export function Voyage({
           </div>
           {state.network?.testing && (
             <div className="testNotice">
-              Sesión de prueba ·{" "}
+              Sesión de prueba:{" "}
               {state.network.offline ? "Sin conexión" : "En línea"} · Evidencia
               desactivada
             </div>
@@ -505,7 +505,7 @@ export function Voyage({
                       <li key={i}>
                         {[s.op, s.name, s.value, s.expect]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(", ")}
                       </li>
                     ))}
                   </ol>
@@ -595,7 +595,7 @@ export function Voyage({
                       }
                     >
                       {state.tracing
-                        ? "Borrar traza"
+                        ? "Eliminar traza"
                         : "Registrar red y consola"}
                     </button>
                   )}
@@ -646,7 +646,7 @@ export function Voyage({
                         <ol>
                           {state.cpu.hot.map((item, i) => (
                             <li key={i}>
-                              {item.name} · {item.samples} muestras{" "}
+                              {item.name}, {item.samples} muestras{" "}
                               {item.origin}
                             </li>
                           ))}
@@ -657,9 +657,7 @@ export function Voyage({
                 )}
                 {state.tracing && (
                   <p>
-                    Diagnóstico muestra las últimas 60 entradas, con rutas y
-                    mensajes de consola de esta pestaña. Borra la traza al
-                    terminar.
+                    Diagnóstico muestra las últimas 60 entradas, con rutas y mensajes de consola de esta pestaña. Elimina la traza al terminar.
                   </p>
                 )}
                 <details>
@@ -787,7 +785,7 @@ export function Voyage({
                         </option>
                         {state.items.map((i) => (
                           <option key={i.ref} value={i.ref}>
-                            {i.label ? i.label + " · " : ""}
+                            {i.label ? i.label + ", " : ""}
                             {i.focused?"Foco · ":""}{i.name || i.href || i.role}
                           </option>
                         ))}
@@ -808,9 +806,9 @@ export function Voyage({
                 {state.locator && (
                   <p role="status">
                     {state.locator.unique
-                      ? "Localizador único · " +
+                      ? "Localizador único: " +
                         state.locator.by +
-                        " · " +
+                        ", " +
                         (state.locator.role || "") +
                         " " +
                         state.locator.name
@@ -976,7 +974,7 @@ export function Voyage({
               {rec && (
                 <form className="recorder" onSubmit={save}>
                   <p>
-                    Grabando · {rec.steps.length} de 12 pasos. Revisa los
+                    Grabando: {rec.steps.length} de 12 pasos. Revisa los
                     valores antes de guardarlos en esta colección.
                   </p>
                   <input
@@ -989,7 +987,7 @@ export function Voyage({
                       <label>
                         {[i + 1, s.op, s.name, s.value]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join(", ")}
                         <input
                           name={"expect" + i}
                           placeholder="Texto que debe aparecer después del paso"
@@ -1093,7 +1091,7 @@ export function Voyage({
                               {m
                                 ? m.value +
                                   (k === "CLS" ? "" : " ms") +
-                                  " · " +
+                                  ", " +
                                   ({
                                     good: "bueno",
                                     "needs-improvement": "mejorable",
@@ -1116,11 +1114,11 @@ export function Voyage({
               {state.data && (
                 <>
                   {!!state.data.figures?.length&&<details>
-                    <summary>Figuras e imágenes · {state.data.figures.length}{state.data.figures_truncated?" o más":""}</summary>
+                    <summary>Figuras e imágenes: {state.data.figures.length}{state.data.figures_truncated?" o más":""}</summary>
                     <p>La captura desplaza la página. Comprueba que otros elementos no oculten la figura. Las etiquetas proceden del documento.</p>
                     {state.data.figures.map(g=><section key={g.index} style={{overflowWrap:"anywhere"}}>
                       <strong>{g.title||g.caption||g.kind}</strong>
-                      <p>{g.kind} · {g.width} × {g.height} · {g.label_count} etiquetas{g.truncated?" · Parcial":""}</p>
+                      <p>{g.kind} · {g.width} × {g.height}, {g.label_count} etiquetas{g.truncated?" · Parcial":""}</p>
                       <button type="button" disabled={busy} onClick={()=>run("figure",{index:g.index,revision:state.revision,annotate:false})}>
                         Capturar figura {g.index+1}
                       </button>
@@ -1131,7 +1129,7 @@ export function Voyage({
                     <summary>Tablas dentro de componentes</summary>
                     <div className="runbar">
                       {state.data.component_tables.map(t=><button type="button" disabled={busy} key={t.index}
-                        onClick={()=>run("table",{table:t.index})}>Tabla {t.index+1} · {t.host}</button>)}
+                        onClick={()=>run("table",{table:t.index})}>Tabla {t.index+1}. {t.host}</button>)}
                     </div>
                   </details>}
                   {state.data.table_info.map((t, i) => {
@@ -1146,15 +1144,14 @@ export function Voyage({
                       <section key={i}>
                         <h3>{t.caption || "Tabla " + (t.index + 1)}</h3>
                         <small>
-                          {t.role && "ARIA "+t.role+" · "}
-                          {t.rows} filas en el documento · {t.columns} columnas
-                          · Desde fila {t.row + 1}, columna {t.column + 1}
-                          {t.spans ? " · Celdas combinadas" : ""}
+                          {t.role && "ARIA "+t.role+", "}
+                          {t.rows} filas en el documento, {t.columns} columnas: Desde fila {t.row + 1}, columna {t.column + 1}
+                          {t.spans ? ", celdas combinadas" : ""}
                           {t.truncated_cells.length
-                            ? " · Celdas abreviadas"
+                            ? ", celdas abreviadas"
                             : ""}
                           {t.declared_rows
-                            ? " · Filas declaradas " + (t.declared_rows==="-1"?"desconocidas":t.declared_rows)
+                            ? ", filas declaradas " + (t.declared_rows==="-1"?"desconocidas":t.declared_rows)
                             : ""}
                         </small>
                         <button
@@ -1176,12 +1173,12 @@ export function Voyage({
                           </>}
                           {t.settled===false&&<p role="status">La tabla sigue cambiando. Vuelve a leerla antes de continuar.</p>}
                           <button type="button" disabled={busy} onClick={()=>run("table",{table:t.index})}>Releer tabla</button>
-                          <small>Desplazamiento vertical · {Math.round(t.scroll.top)} / {t.scroll.maximum} px</small>
+                          <small>Desplazamiento vertical: {Math.round(t.scroll.top)} / {t.scroll.maximum} px</small>
                           {[["first","Arriba"],["previous","Subir"],["next","Bajar"],["last","Abajo"]].map(([value,label],i)=>
                             <button key={value} type="button" disabled={busy||(i<2?t.scroll.top<=0:t.scroll.top>=t.scroll.maximum-0.5)}
                               onClick={()=>run("table_scroll",{table:t.index,revision:t.revision,value})}>{label}</button>)}
                         </div>}
-                        {t.partial && <p role="status">Vista parcial · Pueden faltar filas o columnas.</p>}
+                        {t.partial && <p role="status">Vista parcial. Pueden faltar filas o columnas.</p>}
                         {t.declared_columns && <small>Columnas declaradas {t.declared_columns===-1?"desconocidas":t.declared_columns}</small>}
                         <div className="matrix">
                           <table>
@@ -1190,8 +1187,8 @@ export function Voyage({
                                 <tr key={j}>
                                   {row.map((v, k) => (
                                     <td key={k}>
-                                      {k===0 && !!t.row_indices?.[j] && <small>Fila {t.row_indices[j]} · </small>}
-                                      {!!t.column_indices?.[j]?.[k] && <small>Col. {t.column_indices[j][k]} · </small>}
+                                      {k===0 && !!t.row_indices?.[j] && <small>Fila {t.row_indices[j]}, </small>}
+                                      {!!t.column_indices?.[j]?.[k] && <small>Col. {t.column_indices[j][k]}, </small>}
                                       {v}
                                     </td>
                                   ))}
@@ -1297,18 +1294,18 @@ export function Voyage({
                 <button type="button" disabled={busy} onClick={()=>{filter("");run("observe",{value:"focus"});}}>Ver foco</button>
               </form>
               <small>
-                {state.total} {state.total === 1 ? "control" : "controles"} · {state.control_terms && "Por relevancia · "}
+                {state.total} {state.total === 1 ? "control" : "controles"}, {state.control_terms && "Por relevancia: "}
                 Sesión temporal
               </small>
               {state.choice_result&&<p role="status">{state.choice_result.verified
-                ?"Selección comprobada · "+state.choice_result.indices.length+" opciones"
+                ?"Selección comprobada: "+state.choice_result.indices.length+" opciones"
                 :"No se pudo comprobar la selección. Revisa la página antes de repetir."}</p>}
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
                   {i.label && <b>{i.label}</b>}
                   {i.focused&&<b>Foco</b>}
-                  {i.active_descendant&&<small>Opción activa · {i.active_descendant}</small>}
-                  {i.value_now!=null&&<small>Valor · {i.value_now}{i.value_min!=null&&i.value_max!=null?" ("+i.value_min+" – "+i.value_max+")":""}{i.value_text&&" · "+i.value_text}</small>}
+                  {i.active_descendant&&<small>Opción activa: {i.active_descendant}</small>}
+                  {i.value_now!=null&&<small>Valor: {i.value_now}{i.value_min!=null&&i.value_max!=null?" ("+i.value_min+" – "+i.value_max+")":""}{i.value_text&&", "+i.value_text}</small>}
                   {i.expanded!=null&&<small>{i.expanded==="true"?"Desplegado":"Plegado"}</small>}
                   {i.read_only && <small>Solo lectura</small>}
                   {i.role === "file" ? (
@@ -1473,8 +1470,8 @@ function History({ state, api, run, busy }) {
   return (
     <details className="advanced trail">
       <summary>
-        Historial visual{state.recording ? " · Grabando" : ""}
-        {frames.length ? " · " + frames.length + " capturas" : ""}
+        Historial visual{state.recording ? ", grabando" : ""}
+        {frames.length ? ", " + frames.length + " capturas" : ""}
       </summary>
       <p>
         Conserva hasta 32 observaciones públicas en memoria, incluido lo visible
@@ -1536,7 +1533,7 @@ function History({ state, api, run, busy }) {
                     {visible.map((f) => (
                       <option key={f.index} value={f.index}>
                         {f.index} · {new Date(f.at_ms).toLocaleTimeString()} ·{" "}
-                        {f.op} · {f.title}
+                        {f.op}, {f.title}
                       </option>
                     ))}
                   </select>
@@ -1563,11 +1560,11 @@ function History({ state, api, run, busy }) {
                         sample.sample.index +
                         " y " +
                         sample.after.index +
-                        " · " +
+                        ", " +
                         (sample.pixel_comparison === "different_dimensions"
                           ? "Tamaños distintos. Sin comparación de píxeles."
                           : sample.changed_pixels.toLocaleString("es") +
-                            " píxeles · " +
+                            " píxeles: " +
                             (
                               (100 * sample.changed_pixels) /
                               sample.pixels
@@ -1575,7 +1572,7 @@ function History({ state, api, run, busy }) {
                             " %")
                       : "Captura " +
                         sample.sample.index +
-                        " · " +
+                        ", " +
                         sample.sample.title}
                   </figcaption>
                   {sample.image && (
@@ -1587,7 +1584,7 @@ function History({ state, api, run, busy }) {
                   {sample.tree_added && (
                     <details>
                       <summary>
-                        Árbol de accesibilidad ·{" "}
+                        Árbol de accesibilidad:{" "}
                         {sample.tree_changed ? "cambios" : "sin cambios"}
                         {sample.tree_partial ? " · tramo parcial" : ""}
                       </summary>

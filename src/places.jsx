@@ -24,10 +24,10 @@ function Source({url,children}) {
 function Days({data}){
   const p=data.place, now=data.current;
   return <article className="forecast">
-    <small>{[p.admin1,p.country,p.timezone].filter(Boolean).join(" · ")}</small>
+    <small>{[p.admin1,p.country,p.timezone].filter(Boolean).join(", ")}</small>
     <h2>{p.name}</h2>
-    <p>{data.local_time.slice(0,16).replace("T"," · ")} hora local
-      {now && <> · {weather(now.weather_code)} · {format(now.temperature_c," °C")} a las {now.time.slice(11)}</>}
+    <p>{data.local_time.slice(0,16).replace("T",", ")} hora local
+      {now && <> · {weather(now.weather_code)}, {format(now.temperature_c," °C")} a las {now.time.slice(11)}</>}
     </p>
     <div className="dayLine dayLabels"><span>Día</span><span>Previsión</span><span>Mín / máx</span><span>Precip.</span><span>Viento</span><span>Sol</span></div>
     {data.daily.map(d=><div key={d.date} className="dayLine">
@@ -66,7 +66,7 @@ export function Places({api}){
     </form>
     {busy&&<p role="status">Consultando…</p>}
     {error&&<p role="alert">{error}</p>}
-    {results?.attempts?.length>0&&<p className="placeNote" style={{overflowWrap:"anywhere"}}>Consultas realizadas · {results.attempts.map(a=>a.name+" ("+a.language+")").join(" → ")}</p>}
+    {results?.attempts?.length>0&&<p className="placeNote" style={{overflowWrap:"anywhere"}}>Consultas realizadas: {results.attempts.map(a=>a.name+" ("+a.language+")").join(" → ")}</p>}
     {results?.places.length===0&&<p role="status">Sin coincidencias. Comprueba el nombre y el país.</p>}
     {results?.places.length>0&&<div className="placeGrid">
       <div>
@@ -78,13 +78,13 @@ export function Places({api}){
         {results.places.map(p=><button type="button" className="placeChoice" key={p.id} disabled={busy}
             aria-pressed={p.id===data?.place.id} onClick={()=>lookup({place_id:p.id,country:p.country_code,place_language:results.place_language,forecast_days:days})}>
           <MapPin/><span><strong>{p.name}</strong>
-          <small>{[p.admin2,p.admin1,p.country].filter(Boolean).join(" · ")}</small>
-          <small>{p.feature_code} · {p.latitude.toFixed(3)}, {p.longitude.toFixed(3)}</small></span>
+          <small>{[p.admin2,p.admin1,p.country].filter(Boolean).join(", ")}</small>
+          <small>{p.feature_code}, {p.latitude.toFixed(3)}, {p.longitude.toFixed(3)}</small></span>
         </button>)}
       </div>
       {data && <Days data={data}/>}
     </div>}
-    <footer><Source url="https://open-meteo.com/">Open-Meteo</Source> · <Source url="https://www.geonames.org/">GeoNames</Source> · <Source url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Source>
-    {results&&<> · <Source url={results.lookup_url}>Consulta al proveedor</Source></>}</footer>
+    <footer><Source url="https://open-meteo.com/">Open-Meteo</Source> · <Source url="https://www.geonames.org/">GeoNames</Source>, <Source url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Source>
+    {results&&<>, <Source url={results.lookup_url}>Consulta al proveedor</Source></>}</footer>
   </section>
 }

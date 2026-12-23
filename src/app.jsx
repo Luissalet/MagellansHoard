@@ -32,6 +32,7 @@ import {
   VideoCamera,
   Trash,
   FolderOpen,
+  ListChecks,
 } from "@phosphor-icons/react";
 import "./style.css";
 
@@ -189,6 +190,7 @@ function Source({ h, active, onPick, children }) {
 }
 import { Voyage } from "./voyage.jsx";
 import { Cases } from "./cases.jsx";
+import { Checks } from "./checks.jsx";
 import { SiteMap } from "./map.jsx";
 async function sourceFile(page,rules) {
   let offset=0, parts=[];
@@ -458,7 +460,16 @@ function DocumentPage({view,rules}) {
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
-  const [tab, setTab] = useState(params.has("evidence") ? "cases" : "search"),
+  const [checkId, seedCheck] = useState(params.get("check") || "");
+  const [tab, setTab] = useState(
+      params.has("check")
+        ? "checks"
+        : params.has("evidence") || params.has("case")
+          ? "cases"
+          : params.has("page")
+            ? "library"
+            : "search",
+    ),
     [text, input] = useState(""),
     [data, set] = useState(null),
     [item, pick] = useState(null),
@@ -491,7 +502,9 @@ function App() {
     info(status);
   }
   useEffect(() => {
-    load().catch((e) => warn(e.message));
+    load()
+      .then(openAddressed)
+      .catch((e) => warn(e.message));
     const t = setInterval(() => load().catch(() => {}), 45000);
     return () => clearInterval(t);
   }, []);
@@ -527,6 +540,28 @@ function App() {
     } finally {
       if (n === counter.current) wait("");
     }
+  }
+  // An item of the library named in the address (`/?page=…`) opens in its own collection.
+  async function openAddressed() {
+    const id = params.get("page");
+    if (!id) return;
+    const answer = await fetch(
+      "/api/family/things?uri=" +
+        encodeURIComponent("hoard://magellan/page/" + id),
+    );
+    if (!answer.ok) throw Error("Esa página ya no está en la biblioteca");
+    const [found] = (await answer.json()).things;
+    const route = new URL(location.href);
+    if (scope !== found.scope) {
+      route.searchParams.set("scope", found.scope);
+      location.replace(route);
+      return;
+    }
+    route.searchParams.delete("page");
+    history.replaceState(null, "", route);
+    const card = await act("get", { id });
+    pick(card);
+    apply(card);
   }
   function apply(c) {
     record(c);
@@ -815,6 +850,7 @@ function App() {
               ["library", "Biblioteca", BookmarkSimple],
               ["watch", "Vigilancia", Binoculars],
               ["places","Lugares",MapPin],
+              ["checks", "Contrastar", ListChecks],
             ].map(([k, label, Icon]) => (
               <button
                 key={k}
@@ -836,7 +872,19 @@ function App() {
         </div>
       </header>
       <main className={item ? "selected" : ""}>
-        {tab === "places" ? <Places api={api}/> : tab === "cases" ? (
+        {tab === "places" ? <Places api={api}/> : tab === "checks" ? (
+          <Checks
+            api={api}
+            scope={scope}
+            initial={checkId}
+            clearInitial={() => {
+              seedCheck("");
+              const route = new URL(location.href);
+              route.searchParams.delete("check");
+              history.replaceState(null, "", route);
+            }}
+          />
+        ) : tab === "cases" ? (
           <Cases
             api={api}
             scope={scope}

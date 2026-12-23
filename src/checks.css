@@ -1,0 +1,41 @@
+.checkText {
+  white-space: pre-wrap;
+}
+.checkText mark {
+  color: inherit;
+  background: var(--warm);
+  border-bottom: 2px solid var(--amber);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.checkText mark.v-supported {
+  background: var(--tint);
+  border-color: var(--brand);
+}
+.checkText mark.v-waiting,
+.checkText mark.v-checking {
+  background: transparent;
+  border-bottom: 2px dotted var(--sub);
+}
+.checkText mark[aria-current] {
+  outline: 2px solid var(--brand);
+}
+.checks .claim summary .tag {
+  margin-right: 6px;
+}
+.checks .claim summary {
+  color: var(--ink);
+}
+.checks .claim .tag.readable {
+  background: var(--tint);
+  color: var(--brand);
+}
+.checks section > .runbar {
+  margin: 14px 0;
+}
+/* Six sections still fit across a phone. */
+@media (max-width: 460px) {
+  header nav button {
+    padding-inline: 1px;
+  }
+}

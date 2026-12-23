@@ -153,7 +153,8 @@ function VideoLabel({video}) {
 }
 function Source({ h, active, onPick, children }) {
   return (
-    <button className={"row " + (active ? "active" : "")} onClick={onPick}>
+    <button className={"row " + (active ? "active" : "")} onClick={onPick}
+      {...(h.id ? { "data-hoard-thing": "hoard://magellan/page/" + h.id, "data-hoard-type": "page", "data-hoard-title": h.title || h.url } : {})}>
       <small>
         {h.unread && <b className="badge">Cambios</b>}
         {h.host || hostname(h.url)}

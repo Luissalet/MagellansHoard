@@ -371,6 +371,9 @@ export function Checks({ api, scope, initial, clearInitial }) {
         {rows.map((r) => (
           <button
             key={r.id}
+            data-hoard-thing={"hoard://magellan/check/" + r.id}
+            data-hoard-type="text"
+            data-hoard-title={r.title}
             aria-pressed={r.id === check?.id}
             onClick={() => open(r.id)}
           >

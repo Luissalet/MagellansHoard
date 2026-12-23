@@ -365,6 +365,9 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
         {rows.map((x) => (
           <button
             key={x.id}
+            data-hoard-thing={"hoard://magellan/case/" + x.id}
+            data-hoard-type="text"
+            data-hoard-title={x.title}
             aria-pressed={x.id === current?.id}
             onClick={() => change(x.id)}
           >

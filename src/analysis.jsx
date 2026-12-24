@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import { FieldEditor } from "./options";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -495,7 +496,7 @@ export function Analysis({ api, scope, c, showSource, download }) {
                   onClick={() => showSource(q, Math.max(0, q.start - 110))}
                 >
                   Fuente {q.source + 1} ·{" "}
-                  {q.page ? "Pág. " + q.page + " · " : ""}Ver contexto{" "}
+                  {q.page ? inLang("Pág. ") + q.page + " · " : ""}Ver contexto{" "}
                   <ArrowRight />
                 </button>
               </div>

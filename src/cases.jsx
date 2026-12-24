@@ -1,3 +1,4 @@
+import { inLang, LOCALE } from "./lang.js";
 import { NextRound } from "./next-round";
 import { Follow } from "./follow";
 import { SearchOptions, searchOptions, Planner, FieldEditor } from "./options";
@@ -62,7 +63,7 @@ function markdown(report) {
       .replace(/[\\`*_{}[\]()#+.!|<>~&$-]/gu, "\\$&");
   const lines = [
     "# " + plain(report.title),
-    "Edición " +
+    inLang("Edición ") +
       report.version +
       " · " +
       (names[report.status] || report.status),
@@ -70,11 +71,11 @@ function markdown(report) {
   ];
   if (report.context)
     lines.push(
-      "Caracteres de citas incluidos · " +
+      inLang("Caracteres de citas incluidos · ") +
         report.context.used_chars +
-        " de " +
+        inLang(" de ") +
         report.context.limit_chars +
-        " · Citas omitidas por espacio · " +
+        inLang(" · Citas omitidas por espacio · ") +
         report.context.omitted,
     );
   for (const [index, row] of report.rows.entries()) {
@@ -82,28 +83,28 @@ function markdown(report) {
       "## " + plain(row.question),
       (statuses[row.status] || row.status) +
         (row.group_count != null
-          ? " · Grupos de fuentes " + row.group_count
+          ? inLang(" · Grupos de fuentes ") + row.group_count
           : ""),
     );
     const q = report.context?.questions[index];
     if (q && q.available > q.selected)
-      lines.push("Citas incluidas · " + q.selected + " de " + q.available);
+      lines.push(inLang("Citas incluidas · ") + q.selected + inLang(" de ") + q.available);
     for (const item of row.citations) {
       const ids = [item.source, ...(item.also || [])]
         .map((i) => i + 1)
         .join(", ");
       lines.push(
         "> " + plain(item.quote),
-        "[Ver cita](" +
+        inLang("[Ver cita](") +
           item.ref +
-          ") · Grupo " +
+          inLang(") · Grupo ") +
           item.group +
-          " · Fuentes " +
+          inLang(" · Fuentes ") +
           ids,
       );
     }
     if (row.leads?.length)
-      lines.push("Solo indicios en " + row.leads.map((i) => i + 1).join(", "));
+      lines.push(inLang("Solo indicios en ") + row.leads.map((i) => i + 1).join(", "));
   }
   if (report.deltas?.length) lines.push("## Cambios");
   for (const d of report.deltas || []) {
@@ -118,7 +119,7 @@ function markdown(report) {
           plain(text || "Sin dato"),
       );
     for (const target of d.deliveries || [])
-      lines.push("Revisar entrega a " + plain(target));
+      lines.push(inLang("Revisar entrega a ") + plain(target));
   }
   lines.push(
     "## Fuentes",
@@ -375,7 +376,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             <small>
               {names[x.status]} · {x.count}{" "}
               {x.count === 1 ? "fuente" : "fuentes"}{" "}
-              {x.changes > 0 ? " · " + x.changes + " cambios" : ""}
+              {x.changes > 0 ? " · " + x.changes + inLang(" cambios") : ""}
             </small>
           </button>
         ))}
@@ -629,7 +630,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
             {c.timing?.runs > 0 && (
               <p className="caseClock">
                 Tiempo activo{" "}
-                {(c.timing.elapsed_ms / 1000).toLocaleString("es-ES", {
+                {(c.timing.elapsed_ms / 1000).toLocaleString(LOCALE, {
                   maximumFractionDigits: 1,
                 })}{" "}
                 s · {c.timing.runs}{" "}
@@ -656,7 +657,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                   Se alcanzó el límite de páginas.{" "}
                   {c.queue.length === 1
                     ? "Queda una dirección sin leer."
-                    : "Quedan " + c.queue.length + " direcciones sin leer."}
+                    : inLang("Quedan ") + c.queue.length + inLang(" direcciones sin leer.")}
                 </p>
                 {!historic && c.plan.budget < 30 && (
                   <form
@@ -1124,7 +1125,7 @@ export function Cases({ api, scope, openLive, initial, clearInitial }) {
                     <blockquote>{p.text || p.quote}</blockquote>
                     <small>
                       {p.match === "partial" ? "Coincidencia parcial · " : ""}
-                      {p.page ? "Pág. " + p.page + " · " : ""}Caracteres{" "}
+                      {p.page ? inLang("Pág. ") + p.page + " · " : ""}Caracteres{" "}
                       {p.start + 1}–{p.end}
                     </small>
                     <div className="runbar">
@@ -1359,7 +1360,7 @@ function ArchiveSearch({c,call,busy,run,open}) {
         <section className="passage" key={i+"-"+j}>
           <strong>{results.queries[p.query_index-1]} · {source.title||source.url}</strong>
           <blockquote>{p.text}</blockquote>
-          <small>{p.nearby&&"Separación "+p.nearby.gap+" · "}{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?"Pág. "+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
+          <small>{p.nearby&&inLang("Separación ")+p.nearby.gap+" · "}{p.match==="partial"?"Coincidencia parcial · ":""}{p.page?inLang("Pág. ")+p.page+" · ":""}Caracteres {p.start+1}–{p.end}</small>
           <div className="runbar"><button disabled={busy} onClick={()=>open(p.ref,source.snapshot,results.version)}>Abrir cita guardada</button></div>
         </section>))}
     </>}

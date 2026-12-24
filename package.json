@@ -3,7 +3,7 @@
   "version": "1.67.0",
   "scripts": {
     "test": "go test ./...",
-    "build": "esbuild src/app.jsx --bundle --minify --legal-comments=external --loader:.woff2=file --asset-names=[name] --outfile=ui/app.js"
+    "build": "esbuild src/app.jsx --bundle --jsx-factory=magellanElement --jsx-fragment=React.Fragment --inject:src/lang.js --minify --legal-comments=external --loader:.woff2=file --asset-names=[name] --outfile=ui/app.js"
   },
   "license": "MIT",
   "dependencies": {

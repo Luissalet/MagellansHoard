@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import React, { useState } from "react";
 const channels = [
   ["web", "Web"],
@@ -163,7 +164,7 @@ export function FieldEditor({ schema, change }) {
       {schema.map((field, i) => (
         <div className="specRow" key={i}>
           <input
-            aria-label={"Campo " + (i + 1)}
+            aria-label={inLang("Campo ") + (i + 1)}
             required
             maxLength={90}
             value={field.name}
@@ -178,7 +179,7 @@ export function FieldEditor({ schema, change }) {
           />
           <select
             value={field.type}
-            aria-label={"Tipo " + (i + 1)}
+            aria-label={inLang("Tipo ") + (i + 1)}
             onChange={(e) =>
               change(
                 schema.map((f, k) =>
@@ -194,7 +195,7 @@ export function FieldEditor({ schema, change }) {
           </select>
           <button
             type="button"
-            aria-label={"Quitar campo " + (i + 1)}
+            aria-label={inLang("Quitar campo ") + (i + 1)}
             onClick={() => change(schema.filter((_, k) => k !== i))}
           >
             ×

@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import React, { useState } from "react";
 import "./map.css";
 export function SiteMap({ url, api, run, busy, select, investigate }) {
@@ -35,7 +36,7 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
       }}
     >
       <summary>
-        Mapa del sitio {map ? "· " + map.total + " enlaces" : ""}
+        Mapa del sitio {map ? "· " + map.total + inLang(" enlaces") : ""}
       </summary>
       <form onSubmit={build}>
         <label>
@@ -85,7 +86,7 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
           <p role="status">
             {map.pages.length === 1
               ? "1 página consultada"
-              : map.pages.length + " páginas consultadas"}{" "}
+              : map.pages.length + inLang(" páginas consultadas")}{" "}
             · {map.total} enlaces del sitio
             {map.truncated ? " · Muestra parcial" : ""}
           </p>
@@ -95,7 +96,7 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
               <p key={i}>
                 {i + 1} · {p.url} ·{" "}
                 {p.state === "readable"
-                  ? p.links + " enlaces"
+                  ? p.links + inLang(" enlaces")
                   : "Lectura no disponible"}
                 {p.partial ? " · Parcial" : ""}
               </p>
@@ -148,7 +149,7 @@ export function SiteMap({ url, api, run, busy, select, investigate }) {
             <div key={h.url} className="mapLink">
               <input
                 type="checkbox"
-                aria-label={"Seleccionar " + h.url}
+                aria-label={inLang("Seleccionar ") + h.url}
                 checked={chosen.includes(h.url)}
                 disabled={
                   busy || (chosen.length >= 30 && !chosen.includes(h.url))

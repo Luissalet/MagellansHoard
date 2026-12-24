@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowsClockwise,
@@ -27,10 +28,10 @@ const verdicts = {
   checking: "Buscando",
   waiting: "En espera",
 };
-const count = (n, one, many) => n + " " + (n === 1 ? one : many);
+const count = (n, one, many) => n + " " + inLang(n === 1 ? one : many);
 const summary = (r) =>
   [
-    states[r.status],
+    inLang(states[r.status]),
     count(r.counts.claims, "afirmación", "afirmaciones"),
     r.counts.differs ? count(r.counts.differs, "no coincide", "no coinciden") : "",
     r.counts.supported ? count(r.counts.supported, "coincide", "coinciden") : "",
@@ -296,7 +297,7 @@ export function Checks({ api, scope, initial, clearInitial }) {
             ? v.sent.length +
                 " propuestas; " +
                 v.left.length +
-                " no se han encontrado en su app"
+                inLang(" no se han encontrado en su app")
             : "Propuestas en su app",
         );
     });
@@ -415,7 +416,7 @@ export function Checks({ api, scope, initial, clearInitial }) {
             <small>
               CONTRASTE · {states[check.status]}
               {running && check.claims.length > 0
-                ? " · " + done + " de " + check.claims.length
+                ? " · " + done + inLang(" de ") + check.claims.length
                 : ""}
             </small>
             <h1>{check.title}</h1>
@@ -458,7 +459,7 @@ export function Checks({ api, scope, initial, clearInitial }) {
               <button
                 disabled={busy}
                 onClick={() => {
-                  if (!window.confirm("¿Borrar este contraste?")) return;
+                  if (!window.confirm(inLang("¿Borrar este contraste?"))) return;
                   run(async () => {
                     await call({ op: "delete", id: check.id });
                     show(null);

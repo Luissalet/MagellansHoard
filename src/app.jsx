@@ -1,3 +1,4 @@
+import { inLang, LOCALE } from "./lang.js";
 import { Places } from "./places";
 import { Commerce } from "./commerce";
 import { SearchOptions, searchOptions, domainOptions } from "./options";
@@ -65,7 +66,7 @@ const kinds = [
 ];
 const stamp = (t) =>
   t
-    ? new Date(t * 1000).toLocaleString("es-ES", {
+    ? new Date(t * 1000).toLocaleString(LOCALE, {
         dateStyle: "medium",
         timeStyle: "short",
       })
@@ -134,7 +135,7 @@ function Tracks({tracks, busy, open}) {
     <label>Pistas del medio
       <select value={selected===tracks[ix]?ix:0} onChange={e=>change(Number(e.target.value))}>
         {tracks.map((tr,i)=><option key={i} value={i}>
-          {[tr.media_index,names[tr.kind],tr.label||tr.language].filter(Boolean).join(" · ")}
+          {[tr.media_index,inLang(names[tr.kind]),tr.label||tr.language].filter(Boolean).join(" · ")}
         </option>)}
       </select>
     </label>
@@ -158,7 +159,7 @@ function Source({ h, active, onPick, children }) {
       <small>
         {h.unread && <b className="badge">Cambios</b>}
         {h.host || hostname(h.url)}
-        {h.engine && <span>{h.seed_index?"Aportada "+h.seed_index:h.engine}</span>}
+        {h.engine && <span>{h.seed_index?inLang("Aportada ")+h.seed_index:h.engine}</span>}
         {h.minutes > 0 && <ClockCounterClockwise />}
       </small>
       {h.media?.thumbnail && (
@@ -168,12 +169,12 @@ function Source({ h, active, onPick, children }) {
       <strong>{h.title || h.url}</strong>
       {h.news && <small>
         {["unresolved","lookup_failed"].includes(h.news.match) ? "Solo índice" : "Titular localizado"} · {h.news.publisher_host}
-        {h.news.feed_published && " · Índice del "+h.news.feed_published.slice(0,10)}
+        {h.news.feed_published && inLang(" · Índice del ")+h.news.feed_published.slice(0,10)}
       </small>}
       {h.video && <VideoLabel video={h.video} />}
       {h.media && <small>{[
         h.media.width && h.media.height && h.media.width+" × "+h.media.height,
-        h.media.license || "Sin licencia indicada", h.media.creator,
+        h.media.license || inLang("Sin licencia indicada"), h.media.creator,
       ].filter(Boolean).join(" · ")}</small>}
       {h.snippet && <span className="summary">{h.snippet}</span>}
       {h.routes?.length > 0 && (
@@ -183,7 +184,7 @@ function Source({ h, active, onPick, children }) {
         </small>
       )}
       {(h.published || h.language || h.archived || h.stars>0) && <small>
-        {[h.published?.slice(0,10), h.language, h.stars>0 && "★ "+h.stars.toLocaleString("es-ES"), h.archived && "Archivado"].filter(Boolean).join(" · ")}
+        {[h.published?.slice(0,10), h.language, h.stars>0 && "★ "+h.stars.toLocaleString(LOCALE), h.archived && inLang("Archivado")].filter(Boolean).join(" · ")}
       </small>}
       {children}
     </button>
@@ -252,7 +253,7 @@ function RecallReadings({data,apply}){
     </label>}
     {exact&&<label>Pasajes por frase y documento
       <select value={limit} disabled={busy} onChange={e=>{change(Number(e.target.value));set(null);warn("")}}>
-        {[1,2,3,4,5].map(x=><option key={x} value={x}>{x===1?(near.trim()?"Pareja más cercana":"Primera coincidencia"):"Hasta "+x+" pasajes separados"}</option>)}
+        {[1,2,3,4,5].map(x=><option key={x} value={x}>{x===1?(near.trim()?"Pareja más cercana":"Primera coincidencia"):inLang("Hasta ")+x+inLang(" pasajes separados")}</option>)}
       </select>
     </label>}
     <button type="button" disabled={busy||!terms.trim()} onClick={recall}>Buscar sin descargar</button>
@@ -263,9 +264,9 @@ function RecallReadings({data,apply}){
         {p.state!=="readable"?<p>Captura no disponible · {p.state}</p>:
           !p.passages?.length?<p>Sin coincidencias</p>:p.passages.map(q=>
             <div className="passage" key={q.query_index+"-"+q.start}>
-              <small>{answer.queries[q.query_index-1]} · {q.occurrence_index?"Aparición "+q.occurrence_index+" de "+q.occurrence_total+" · ":""}
-                {q.nearby&&"Separación "+q.nearby.gap+" · "}{q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
-                {q.page?"Página "+q.page+" · ":""}[{q.start}, {q.end})</small>
+              <small>{answer.queries[q.query_index-1]} · {q.occurrence_index?inLang("Aparición ")+q.occurrence_index+inLang(" de ")+q.occurrence_total+" · ":""}
+                {q.nearby&&inLang("Separación ")+q.nearby.gap+" · "}{q.time_range&&cueLabel(q.time_range)+" · "}{q.match==="partial"?"Parcial · ":""}
+                {q.page?inLang("Página ")+q.page+" · ":""}[{q.start}, {q.end})</small>
               <blockquote>{q.text}</blockquote>
             </div>)}
       </section>)}
@@ -452,7 +453,7 @@ function DocumentPage({view,rules}) {
     {result&&<>
       <p>Página {result.page} · PDF cotejado por SHA-256</p>
       <div style={{overflow:"auto",maxHeight:"75vh"}}>
-        <img src={"data:image/jpeg;base64,"+result.image} alt={"Página "+result.page+" del PDF"} style={{width:result.width,maxWidth:"none",display:"block"}}/>
+        <img src={"data:image/jpeg;base64,"+result.image} alt={inLang("Página ")+result.page+inLang(" del PDF")} style={{width:result.width,maxWidth:"none",display:"block"}}/>
       </div>
     </>}
   </>;
@@ -1225,8 +1226,8 @@ function App() {
                     </details>
                   )}
                   {tab === "search" && data?.domainRules && <p className="providers">
-                    {[data.domainRules.include_domains?.length && "Solo · "+data.domainRules.include_domains.join(", "),
-                      data.domainRules.exclude_domains?.length && "Excluidos · "+data.domainRules.exclude_domains.join(", ")]
+                    {[data.domainRules.include_domains?.length && inLang("Solo · ")+data.domainRules.include_domains.join(", "),
+                      data.domainRules.exclude_domains?.length && inLang("Excluidos · ")+data.domainRules.exclude_domains.join(", ")]
                       .filter(Boolean).join(" · ")}
                   </p>}
                   {tab==="search"&&data?.search_queries&&<p className="providers" style={{overflowWrap:"anywhere"}}>
@@ -1237,18 +1238,18 @@ function App() {
                       <summary>Comprobación inicial · {data.selection.matched_pages} seleccionadas con coincidencias completas de {data.selection.attempts.length} fuentes</summary>
                       <p>{{target:"Objetivo alcanzado",budget:"Límite de páginas alcanzado",exhausted:"Sin más resultados",cancelled:"Lectura interrumpida"}[data.selection.stop_reason]} · antes de recortar citas</p>
                       <ol>{data.selection.query_ranks?.map((ranks,i)=><li key={i}>
-                        {data.queries[i]} · {ranks.length?"Resultados "+ranks.join(", "):"Sin coincidencia completa"}
+                        {data.queries[i]} · {ranks.length?inLang("Resultados ")+ranks.join(", "):"Sin coincidencia completa"}
                       </li>)}</ol>
                       <ol>{data.selection.attempts.map((a,i)=><li key={i}>
-                        {a.preferred_pick?"Prioritaria "+a.preferred_pick+" · ":""}{a.selected_rank?"Resultado "+a.selected_rank:"Descartada"} · {a.query_indices.length?"Coincide con consulta "+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
+                        {a.preferred_pick?inLang("Prioritaria ")+a.preferred_pick+" · ":""}{a.selected_rank?inLang("Resultado ")+a.selected_rank:"Descartada"} · {a.query_indices.length?inLang("Coincide con consulta ")+a.query_indices.join(", "):a.partial_indices?.length?"Coincidencia parcial":a.state==="readable"?"Sin pasajes":a.state} · {a.url}
                       </li>)}</ol>
                     </details>
                   )}
                   {tab === "search" && data?.publication_window && <p className="providers">{data.publication_window.states.readable||0} de {data.pages.length} fuentes con publicación dentro del periodo · {data.publication_window.from||"…"} – {data.publication_window.through||"…"}</p>}
                   {tab === "search" && data?.states && (
                     <p className="providers">
-                      {data.pages.length} fuentes{data.hits.some(h=>h.via) ? " · "+data.hits.filter(h=>h.via).length+" enlazadas" : " directas"} · {data.states.readable||0} leídas
-                      {data.states.blocked ? " · "+data.states.blocked+" con acceso limitado" : ""}
+                      {data.pages.length} fuentes{data.hits.some(h=>h.via) ? " · "+data.hits.filter(h=>h.via).length+inLang(" enlazadas") : " directas"} · {data.states.readable||0} leídas
+                      {data.states.blocked ? " · "+data.states.blocked+inLang(" con acceso limitado") : ""}
                     </p>
                   )}
                   {tab === "search" && data?.engines?.length > 0 && (
@@ -1384,7 +1385,7 @@ function App() {
                         {item.via && <p className="providers">Enlace de la fuente {item.via.parent_rank} · consulta {item.via.query_index} · {item.via.anchor}</p>}
                         {item.open_pdf && <p className="providers">
                           Documento abierto según {item.open_pdf.index} · {[item.open_pdf.version,item.open_pdf.license,item.doi].filter(Boolean).join(" · ")}
-                          <br/>{view?.matched_paper_title?"Título cotejado en la página "+view.title_page:"Título sin confirmar"}
+                          <br/>{view?.matched_paper_title?inLang("Título cotejado en la página ")+view.title_page:"Título sin confirmar"}
                         </p>}
                         {dateWindow && <p className="caution">
                           {state==="readable"?"Publicación dentro del periodo.":"Fuente excluida de las citas."} {dateWindow.from||"…"} – {dateWindow.through||"…"}
@@ -1403,7 +1404,7 @@ function App() {
                         />}
                         {view?.publication && <details className="dateClaims">
                           <summary>Publicación · {view.publication.published_conflict?"Fechas contradictorias":view.publication.published||"Sin confirmar"}
-                            {view.publication.modified && " · Actualizada "+view.publication.modified}
+                            {view.publication.modified && inLang(" · Actualizada ")+view.publication.modified}
                           </summary>
                           {view.publication.partial && <p>Lectura parcial de metadatos.</p>}
                           {view.publication.modified_conflict && <p>Las fechas de modificación difieren.</p>}
@@ -1599,7 +1600,7 @@ function App() {
                                 {view.format==="markdown" && "Markdown · "}
                                 {view.reader}{" "}
                                 {view.units?.length
-                                  ? view.units.length + " secciones · "
+                                  ? view.units.length + inLang(" secciones · ")
                                   : ""}
                                 {view.text_length} caracteres
                                 {view.source_truncated
@@ -1710,7 +1711,7 @@ function App() {
                                   : ""}
                                 {passage.time_range && cueLabel(passage.time_range)+" · "}
                                 {passage.page
-                                  ? "Pág. " + passage.page + " · "
+                                  ? inLang("Pág. ") + passage.page + " · "
                                   : ""}
                                 Caracteres {passage.start + 1}–{passage.end} de{" "}
                                 {view.text_length}
@@ -1720,11 +1721,11 @@ function App() {
                                   const ref =
                                     (passage.time_range ? cueLabel(passage.time_range)+" · " : "") +
                                     (passage.page
-                                      ? "Pág. " + passage.page + " · "
+                                      ? inLang("Pág. ") + passage.page + " · "
                                       : "") +
                                     `${view.title || item.title} — ${view.section_id?view.url:view.final_url}\n[${passage.start}, ${passage.end}) · SHA-256 ${view.text_sha256}` +
                                     (passage.time_range && view.caption_sha256 ? "\nWebVTT · SHA-256 "+view.caption_sha256 : "") +
-                                    (item.trackParent ? "\nPágina del medio · "+item.trackParent.view.final_url : "");
+                                    (item.trackParent ? inLang("\nPágina del medio · ")+item.trackParent.view.final_url : "");
                                   try {
                                     await navigator.clipboard.writeText(
                                       `«${passage.text}»\n${ref}`,

@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import { FileControl } from "./site";
 import React, { useState } from "react";
 
@@ -207,7 +208,7 @@ export function Workbench({ api, state, scope, busy, run, warn }) {
             <p role="status">
               {state.found.total === 1
                 ? "1 línea encontrada"
-                : state.found.total + " líneas encontradas"}
+                : state.found.total + inLang(" líneas encontradas")}
             </p>
             {state.found.matches.map((m) => {
               const t = Array.from(m.text),

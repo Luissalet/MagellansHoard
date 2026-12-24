@@ -1,3 +1,4 @@
+import { inLang, LOCALE } from "./lang.js";
 import { Broadcast } from "./follow";
 import { Workbench } from "./workbench";
 import { SiteTools, FileControl } from "./site";
@@ -108,7 +109,7 @@ function WaitFor({ run, busy, result }) {
         </label>
       </form>
       {result && <p role="status">{({met:"Condición cumplida",timeout:"Tiempo agotado",changed:"Cambió durante la lectura"})[result.outcome]} · {result.elapsed_ms} ms
-        {result.matches != null && " · Coincidencias visibles "+result.matches}</p>}
+        {result.matches != null && inLang(" · Coincidencias visibles ")+result.matches}</p>}
     </details>
   );
 }
@@ -159,7 +160,7 @@ export function Voyage({
           f.has("manual" + i)
             ? {
                 op: "checkpoint",
-                value: "Completa el paso " + (i + 1) + " en la página.",
+                value: inLang("Completa el paso ") + (i + 1) + inLang(" en la página."),
                 expect: f.get("expect" + i),
               }
             : {
@@ -281,7 +282,7 @@ export function Voyage({
       if (recipe && ["recipe", "inspect", "resume"].includes(op))
         pause(!!next.recovery);
       if (next.reason && !next.recovery)
-        warn("Paso " + (next.stopped_at + 1) + " detenido · " + next.reason);
+        warn(inLang("Paso ") + (next.stopped_at + 1) + inLang(" detenido · ") + next.reason);
       if (
         rec &&
         [
@@ -391,7 +392,7 @@ export function Voyage({
                 {state.tabs.length > 1 && (
                   <button
                     disabled={busy || !!rec}
-                    aria-label={"Cerrar pestaña " + t.id}
+                    aria-label={inLang("Cerrar pestaña ") + t.id}
                     onClick={() => run("drop", { value: t.id })}
                   >
                     <X />
@@ -418,7 +419,7 @@ export function Voyage({
                         {state.steps.length === 1
                           ? "1 paso anterior completado. "
                           : state.steps.length +
-                            " pasos anteriores completados. "}
+                            inLang(" pasos anteriores completados. ")}
                         {state.recovery.attempted
                           ? "La acción pudo surtir efecto. Comprueba el resultado antes de continuar."
                           : "La acción no se ha ejecutado."}
@@ -808,7 +809,7 @@ export function Voyage({
                 {state.locator && (
                   <p role="status">
                     {state.locator.unique
-                      ? "Localizador único · " +
+                      ? inLang("Localizador único · ") +
                         state.locator.by +
                         " · " +
                         (state.locator.role || "") +
@@ -875,7 +876,7 @@ export function Voyage({
                 {point && (
                   <small>
                     {origin
-                      ? "Elige el segundo punto desde " +
+                      ? inLang("Elige el segundo punto desde ") +
                         origin.x +
                         ", " +
                         origin.y +
@@ -1144,7 +1145,7 @@ export function Voyage({
                       });
                     return (
                       <section key={i}>
-                        <h3>{t.caption || "Tabla " + (t.index + 1)}</h3>
+                        <h3>{t.caption || inLang("Tabla ") + (t.index + 1)}</h3>
                         <small>
                           {t.role && "ARIA "+t.role+" · "}
                           {t.rows} filas en el documento · {t.columns} columnas
@@ -1154,7 +1155,7 @@ export function Voyage({
                             ? " · Celdas abreviadas"
                             : ""}
                           {t.declared_rows
-                            ? " · Filas declaradas " + (t.declared_rows==="-1"?"desconocidas":t.declared_rows)
+                            ? inLang(" · Filas declaradas ") + (t.declared_rows==="-1"?inLang("desconocidas"):t.declared_rows)
                             : ""}
                         </small>
                         <button
@@ -1301,7 +1302,7 @@ export function Voyage({
                 Sesión temporal
               </small>
               {state.choice_result&&<p role="status">{state.choice_result.verified
-                ?"Selección comprobada · "+state.choice_result.indices.length+" opciones"
+                ?inLang("Selección comprobada · ")+state.choice_result.indices.length+inLang(" opciones")
                 :"No se pudo comprobar la selección. Revisa la página antes de repetir."}</p>}
               {state.items.map((i) => (
                 <div key={i.ref} className="voyageRow">
@@ -1331,7 +1332,7 @@ export function Voyage({
                     >
                       <input
                         name="value"
-                        placeholder={(i.name || "Texto")+(i.required?" *":"")}
+                        placeholder={(i.name || inLang("Texto"))+(i.required?" *":"")}
                         aria-invalid={i.invalid||undefined}
                         aria-label={i.name || "Texto"}
                         autoComplete="off"
@@ -1379,7 +1380,7 @@ export function Voyage({
                       {i.href &&
                         i.href.startsWith(new URL(state.url).origin + "/") && (
                           <button
-                            aria-label={"Descargar enlace " + i.name}
+                            aria-label={inLang("Descargar enlace ") + i.name}
                             disabled={busy || !!rec}
                             onClick={() =>
                               run("download", {
@@ -1474,7 +1475,7 @@ function History({ state, api, run, busy }) {
     <details className="advanced trail">
       <summary>
         Historial visual{state.recording ? " · Grabando" : ""}
-        {frames.length ? " · " + frames.length + " capturas" : ""}
+        {frames.length ? " · " + frames.length + inLang(" capturas") : ""}
       </summary>
       <p>
         Conserva hasta 32 observaciones públicas en memoria, incluido lo visible
@@ -1559,21 +1560,21 @@ function History({ state, api, run, busy }) {
                 <figure>
                   <figcaption>
                     {sample.after
-                      ? "Cambios entre " +
+                      ? inLang("Cambios entre ") +
                         sample.sample.index +
                         " y " +
                         sample.after.index +
                         " · " +
                         (sample.pixel_comparison === "different_dimensions"
-                          ? "Tamaños distintos. Sin comparación de píxeles."
-                          : sample.changed_pixels.toLocaleString("es") +
-                            " píxeles · " +
+                          ? inLang("Tamaños distintos. Sin comparación de píxeles.")
+                          : sample.changed_pixels.toLocaleString(LOCALE) +
+                            inLang(" píxeles · ") +
                             (
                               (100 * sample.changed_pixels) /
                               sample.pixels
                             ).toFixed(2) +
                             " %")
-                      : "Captura " +
+                      : inLang("Captura ") +
                         sample.sample.index +
                         " · " +
                         sample.sample.title}

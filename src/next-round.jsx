@@ -1,3 +1,4 @@
+import { inLang } from "./lang.js";
 import React, { useState } from "react";
 
 export function NextRound({ c, scope, api, busy, run, start, showSource }) {
@@ -33,7 +34,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
           <summary>{query}</summary>
           <p>{reason}</p>
           <blockquote>{q.text}</blockquote>
-          <p>{q.url}{q.page ? " · página "+q.page : ""} · [{q.start}, {q.end})</p>
+          <p>{q.url}{q.page ? inLang(" · página ")+q.page : ""} · [{q.start}, {q.end})</p>
           <button disabled={busy} onClick={()=>showSource(q,Math.max(0,q.start-110),draft.version,[q.start,q.end])}>Ver cita en la edición {draft.version}</button>
         </details>)}
       {plan && <form onSubmit={event=>{
@@ -50,7 +51,7 @@ export function NextRound({ c, scope, api, busy, run, start, showSource }) {
         <p>Se abrirá otro expediente y se enviarán las consultas al buscador. Se conservan los filtros de la edición.</p>
         {draft.from_direct && <p>La búsqueda puede incluir otras páginas además de los enlaces originales.</p>}
         <p>Dominios · {plan.include_domains?.join(", ") || plan.domain || "todos"}
-          {plan.exclude_domains?.length ? " · excepto "+plan.exclude_domains.join(", ") : ""}</p>
+          {plan.exclude_domains?.length ? inLang(" · excepto ")+plan.exclude_domains.join(", ") : ""}</p>
         <button disabled={busy || !queries.length || queries.length>5}>Buscar en otro expediente</button>
       </form>}
     </section>}

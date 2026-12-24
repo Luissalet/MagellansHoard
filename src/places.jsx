@@ -1,8 +1,9 @@
+import { LOCALE } from "./lang.js";
 import React, { useState } from "react";
 import { MapPin, ArrowSquareOut } from "@phosphor-icons/react";
 import "./places.css";
 
-const format = (v, suffix="") => v == null ? "—" : v.toLocaleString("es-ES") + suffix;
+const format = (v, suffix="") => v == null ? "—" : v.toLocaleString(LOCALE) + suffix;
 const weather = code => {
   if(code==null) return "Sin dato";
   if(code===0) return "Despejado";
@@ -31,7 +32,7 @@ function Days({data}){
     </p>
     <div className="dayLine dayLabels"><span>Día</span><span>Previsión</span><span>Mín / máx</span><span>Precip.</span><span>Viento</span><span>Sol</span></div>
     {data.daily.map(d=><div key={d.date} className="dayLine">
-      <strong>{new Date(d.date+"T12:00Z").toLocaleDateString("es-ES",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"})}</strong>
+      <strong>{new Date(d.date+"T12:00Z").toLocaleDateString(LOCALE,{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"})}</strong>
       <span>{weather(d.weather_code)}</span>
       <span>{format(d.low_c,"°")} / {format(d.high_c,"°")}</span>
       <span>{format(d.precipitation_probability_max_pct," %")}</span>

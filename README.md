@@ -1,6 +1,6 @@
 # Magellan's Hoard
 
-A local desk for web research: search, read, check and keep sources, with the literal quote and the address of each one. The interface is in Spanish.
+A local desk for web research: search, read, check and keep sources, with the literal quote and the address of each one. The interface is in Spanish, or in English when the browser is set to another language. On a phone, the microphone in the top bar talks to the family when the Hub can listen.
 
 [Castellano](README.es.md) · [Everything it does, in detail](docs/FEATURES.md) · [Agent tools](FAUSTUS.md)
 
@@ -43,7 +43,7 @@ go build -trimpath -o magellan .
 ./magellan serve   # http://127.0.0.1:5297
 ```
 
-It needs the Go version in `go.mod`. The interface comes built and embedded. After changes in `src`, run `npm ci` and `npm run build` before compiling. The browser UI is in Spanish.
+It needs the Go version in `go.mod`. The interface comes built and embedded. After changes in `src`, run `npm ci` and `npm run build` before compiling. The screens are written in Spanish and `src/lang-en.js` holds the English of each sentence: add it there when you add one.
 
 Optional settings in data/settings.json include Port, Hub and Searx (JSON-enabled, default http://127.0.0.1:8080). SSH and RemotePort select a preconfigured SSH alias and a remote loopback metasearch port. That mode uses noninteractive SSH and remote curl. Papers and code use Crossref and GitHub. Search terms are sent to the selected providers. News and public page reading require registration with the Hub. Watches check pages while the service is running.
 

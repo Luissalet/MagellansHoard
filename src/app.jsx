@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CompassRose,
+  Microphone,
   MapPin,
   Copy,
   Check,
@@ -459,6 +460,27 @@ function DocumentPage({view,rules}) {
   </>;
 }
 
+/** The microphone of the family, on a phone: held, it talks (there is no Ctrl K there). Only where the computer can listen. */
+function TalkKey() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return undefined;
+    let alive = true;
+    const ask = () => window.hoardGestures?.canDictate().then((can) => alive && setReady(can));
+    document.addEventListener("hoard-gestures", ask);
+    ask();
+    return () => {
+      alive = false;
+      document.removeEventListener("hoard-gestures", ask);
+    };
+  }, []);
+  return ready ? (
+    <button type="button" className="talk" data-hoard-talk="" aria-label="Hablar: mantén pulsado" title="Hablar: mantén pulsado">
+      <Microphone />
+    </button>
+  ) : null;
+}
+
 function App() {
   const [seed, seedCase] = useState(null);
   const [live, setLive] = useState("");
@@ -871,6 +893,7 @@ function App() {
             <FolderOpen />
             {collection}
           </span>
+          <TalkKey />
         </div>
       </header>
       <main className={item ? "selected" : ""}>

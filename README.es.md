@@ -1,6 +1,6 @@
 # Magellan's Hoard
 
-Una mesa local para investigar en la web: buscar, leer, contrastar y guardar fuentes, con la cita literal y la dirección de cada una.
+Una mesa local para investigar en la web: buscar, leer, contrastar y guardar fuentes, con la cita literal y la dirección de cada una. La interfaz sale en castellano, o en inglés si el navegador está en otro idioma. En el móvil, el micrófono de la barra de arriba habla con la familia cuando el Hub puede escuchar.
 
 [English](README.md) · [Todo lo que hace, en detalle](docs/FEATURES.es.md) · [Herramientas para agentes](FAUSTUS.md)
 
@@ -43,7 +43,7 @@ go build -trimpath -o magellan .
 ./magellan serve   # http://127.0.0.1:5297
 ```
 
-Necesita la versión de Go indicada en `go.mod`. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio.
+Necesita la versión de Go indicada en `go.mod`. La interfaz compilada se distribuye en `ui/`. Para regenerarla desde `src/`, ejecuta `npm ci` y `npm run build` antes de compilar el servicio. Las pantallas se escriben en castellano y `src/lang-en.js` guarda el inglés de cada frase: añádelo allí al escribir una nueva.
 
 Los ajustes opcionales de `data/settings.json` incluyen `Port`, `Hub` (por defecto http://127.0.0.1:8810) y `Searx` (por defecto http://127.0.0.1:8080, con formato JSON habilitado). Para un servidor remoto ya configurado, indica un alias SSH en `SSH` y el puerto local al servidor en `RemotePort`. Requiere autenticación no interactiva y curl remoto. La aplicación no publica el puerto remoto. Estudios consulta Crossref y Código consulta GitHub. Las búsquedas transmiten términos al proveedor elegido. Las páginas, el navegador y las noticias usan el Hub. La caché de consultas en memoria dura diez minutos y se comparte entre aplicaciones. Las colecciones separan el trabajo por tema dentro de la misma instalación local.
 
